@@ -83,12 +83,6 @@ pytestmark = pytest.mark.filterwarnings(
     r"ignore:Failed to disconnect \(<bound method BatchScreen\.(_on_validation_complete|_do_cancel) :RuntimeWarning"
 )
 
-TESTS_FIRST = pytest.mark.xfail(
-    strict=True,
-    raises=AssertionError,
-    reason="Story 17.1 tests first: the desktop app writes no processing entry",
-)
-
 ROOT = Path(__file__).resolve().parents[3]
 WAIT_MS = 60000
 PENDING = EntityReviewState.PENDING
@@ -302,7 +296,6 @@ def _seen(row: dict[str, Any]) -> tuple[dict[str, Any], Any]:
 # ---------------------------------------------------------------------------
 
 
-@TESTS_FIRST
 @pytest.mark.parametrize("suffix", FORMATS, ids=FORMAT_IDS)
 def test_a1_desktop_single_writes_the_cli_row(  # type: ignore[no-untyped-def]
     qtbot, main_window, tmp_path, stand_in, dialogs, suffix: str
@@ -320,7 +313,6 @@ def test_a1_desktop_single_writes_the_cli_row(  # type: ignore[no-untyped-def]
     assert rows[0]["entity_count"] == 4
 
 
-@TESTS_FIRST
 @pytest.mark.parametrize("suffix", FORMATS, ids=FORMAT_IDS)
 def test_a2_desktop_batch_review_writes_the_cli_row(  # type: ignore[no-untyped-def]
     qtbot, main_window, tmp_path, stand_in, dialogs, suffix: str
@@ -339,7 +331,6 @@ def test_a2_desktop_batch_review_writes_the_cli_row(  # type: ignore[no-untyped-
     assert rows[0]["entity_count"] == 4
 
 
-@TESTS_FIRST
 def test_a3_desktop_batch_review_two_documents_two_rows(  # type: ignore[no-untyped-def]
     qtbot, main_window, tmp_path, stand_in, dialogs
 ) -> None:
@@ -359,7 +350,6 @@ def test_a3_desktop_batch_review_two_documents_two_rows(  # type: ignore[no-unty
 # ---------------------------------------------------------------------------
 
 
-@TESTS_FIRST
 def test_t1_desktop_single_time_is_analysis_plus_finalize(  # type: ignore[no-untyped-def]
     qtbot, main_window, tmp_path, stand_in, dialogs
 ) -> None:
@@ -377,7 +367,6 @@ def test_t1_desktop_single_time_is_analysis_plus_finalize(  # type: ignore[no-un
     assert analysis <= rows[0]["processing_time_seconds"] <= analysis + took
 
 
-@TESTS_FIRST
 def test_t2_desktop_batch_time_is_without_the_review(  # type: ignore[no-untyped-def]
     qtbot, main_window, tmp_path, stand_in, dialogs
 ) -> None:
@@ -396,7 +385,6 @@ def test_t2_desktop_batch_time_is_without_the_review(  # type: ignore[no-untyped
 # ---------------------------------------------------------------------------
 
 
-@TESTS_FIRST
 def test_b1_desktop_single_write_fails(  # type: ignore[no-untyped-def]
     qtbot, main_window, tmp_path, stand_in, dialogs
 ) -> None:
@@ -411,7 +399,6 @@ def test_b1_desktop_single_write_fails(  # type: ignore[no-untyped-def]
     ]  # expected failure
 
 
-@TESTS_FIRST
 def test_b2_desktop_batch_write_fails(  # type: ignore[no-untyped-def]
     qtbot, main_window, tmp_path, stand_in, dialogs
 ) -> None:
@@ -427,7 +414,6 @@ def test_b2_desktop_batch_write_fails(  # type: ignore[no-untyped-def]
     ]  # expected failure
 
 
-@TESTS_FIRST
 def test_b3_desktop_single_read_fails(  # type: ignore[no-untyped-def]
     qtbot, main_window, tmp_path, stand_in, dialogs
 ) -> None:
@@ -441,7 +427,6 @@ def test_b3_desktop_single_read_fails(  # type: ignore[no-untyped-def]
     assert _seen(rows[0]) == (compared(cli), [str(path)])
 
 
-@TESTS_FIRST
 def test_b4_desktop_single_detection_fails(  # type: ignore[no-untyped-def]
     qtbot, main_window, tmp_path, stand_in, dialogs
 ) -> None:
@@ -455,7 +440,6 @@ def test_b4_desktop_single_detection_fails(  # type: ignore[no-untyped-def]
     assert _seen(rows[0]) == (compared(cli), [str(path)])
 
 
-@TESTS_FIRST
 def test_b5_desktop_batch_read_fails(  # type: ignore[no-untyped-def]
     qtbot, main_window, tmp_path, stand_in, dialogs
 ) -> None:
@@ -469,7 +453,6 @@ def test_b5_desktop_batch_read_fails(  # type: ignore[no-untyped-def]
     assert _seen(rows[0]) == (compared(cli), [str(path)])
 
 
-@TESTS_FIRST
 def test_b6_desktop_batch_detection_fails(  # type: ignore[no-untyped-def]
     qtbot, main_window, tmp_path, stand_in, dialogs
 ) -> None:
@@ -483,7 +466,6 @@ def test_b6_desktop_batch_detection_fails(  # type: ignore[no-untyped-def]
     assert _seen(rows[0]) == (compared(cli), [str(path)])
 
 
-@TESTS_FIRST
 def test_b7_desktop_single_retry_after_failed_write(  # type: ignore[no-untyped-def]
     qtbot, main_window, tmp_path, stand_in, dialogs
 ) -> None:
@@ -525,7 +507,6 @@ def _pseudonyms(db: str) -> list[str]:
         ]
 
 
-@TESTS_FIRST
 def test_n1_no_name_in_the_new_rows(  # type: ignore[no-untyped-def]
     qtbot, main_window, tmp_path, stand_in, dialogs
 ) -> None:
@@ -582,7 +563,6 @@ def _export(tmp_path: Path, db: Path, n: int) -> list[dict[str, Any]]:
     return operations
 
 
-@TESTS_FIRST
 @pytest.mark.parametrize(
     "fixture_path",
     [FIXTURE_V2_2_0, FIXTURE_MAIN_1F35DAE],
@@ -614,7 +594,6 @@ def test_x1_old_database_takes_one_new_row(  # type: ignore[no-untyped-def]
 # ---------------------------------------------------------------------------
 
 
-@TESTS_FIRST
 @pytest.mark.spacy
 def test_r1_desktop_single_real_model_row(  # type: ignore[no-untyped-def]
     qtbot, main_window, tmp_path, dialogs
