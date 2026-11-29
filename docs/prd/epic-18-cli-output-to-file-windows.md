@@ -17,7 +17,7 @@ One story, Story 18.1: the command line prints and exits on Windows with its out
 Lionel's decision, word for word:
 
 - Lionel, 2026-11-29. The question asked: "Should the Windows export error be fixed in its own small story?" The context he was given: the export works, then it reports « Error » and exits 1, every time; a script would be told the export failed. His answer: "yes".
-- His condition, from the same exchange: no text changes. The fix keeps every message's wording; only how it is printed may change. If a symbol truly cannot be printed, the story says what replaces it, and that goes to Lionel.
+The condition given with that decision (the orchestrator's words, not Lionel's): no text changes. The fix keeps every message's wording; only how it is printed may change. If a symbol truly cannot be printed, the story says what replaces it, and that goes to Lionel.
 
 What it means: Story 18.1 fixes the cause, which is shared by every command below, not only the export. The PM measured the export and the other commands (next section); the export is one of nine commands that fail (twelve forms in the table), ten with `replace-pseudonym`, read in the code.
 
@@ -89,7 +89,7 @@ Same cause, not run by the PM (read in the code):
   - table borders are drawn with line characters (« ┌─┐ ») instead of « + - | », as on macOS and Linux and as with `PYTHONUTF8=1`;
   - the spinner's last frame shows before a progress line (« ⠋ ✓ Processor initialized »), as in `process` today.
   The SM writes these in the story and in the CHANGELOG entry.
-- **Unchanged:** output in a console window on Windows; output on a UTF-8 terminal; output on macOS and Linux, redirected or not; what is read from the keyboard and from stdin; exit codes of real failures (a wrong passphrase still exits 1 with « Authentication Failed »).
+- **Unchanged:** output in a console window on Windows; output on a UTF-8 terminal; output on macOS and Linux, redirected or not, when their stream is UTF-8 (the usual case; a mechanism that also acts on a non-UTF-8 stream there says so, Acceptance 1); what is read from the keyboard and from stdin; exit codes of real failures (a wrong passphrase still exits 1 with « Authentication Failed »).
 - Ships with the next release (none planned), with a CHANGELOG `[Unreleased]` entry in the project's usual style.
 - Out of scope: any wording change; the desktop app; Typer's traceback settings (Observations); the structured log lines.
 
@@ -97,9 +97,10 @@ Same cause, not run by the PM (read in the code):
 
 **Acceptance (epic level):**
 
-1. **Tests first on CI**: they fail on `379eb2b` and pass after the fix, on every CI runner. At least:
-   - a test that runs the real CLI entry (`cli_main`, in a child process) with stdout sent through a cp1252 stream (`PYTHONIOENCODING=cp1252`, no `PYTHONUTF8`, so it reproduces on Ubuntu and macOS as on Windows), for each command of the table, including a name with a letter outside cp1252 (an invented one) and the two review commands;
-   - on the Windows runner, the same with stdout sent to a file and no encoding variable at all, the real default;
+1. **Tests first on CI**: they fail on `379eb2b` and pass after the fix on the `windows-latest` runner. At least:
+   - a test that runs the real CLI entry (`cli_main`, in a child process) with stdout sent through a cp1252 stream (`PYTHONIOENCODING=cp1252`, no `PYTHONUTF8`), for each command of the table, including a name with a letter outside cp1252 (an invented one) and the two review commands;
+   - the same with stdout sent to a file and no encoding variable at all, the real Windows default;
+   - on Ubuntu and macOS, the story states which way the mechanism goes, and the tests follow it: if it acts on Windows only, the cp1252 tests are skipped there with that reason written; if it acts on any stream that is not UTF-8, the tests run there too and the Compatibility line names that change for macOS and Linux (Lionel sees it in the story);
    - no test of this story sets `PYTHONIOENCODING=utf-8` or `PYTHONUTF8=1`, and none goes through a path that skips the fix under pytest.
 2. **Exit 0 and the full output for every affected command** of the table (`export` `.json` and `.csv`, `init`, `batch` with and without review, `import-mappings`, `destroy-table`, `list-mappings` with and without `--export`, `list-entities`, `validate-mappings` with and without `--interactive`, `config`) and for `replace-pseudonym` when it replaces: its work done (the files and rows the table names), and its output text equal, line by line, to a UTF-8 run of the same command, apart from times, dates and table borders.
 3. Every symbol of the scope is in the output, unchanged; no message wording changes (a test compares the output to the source strings, or the dev shows the diff of `gdpr_pseudonymizer/` has no change to a message string).
@@ -138,7 +139,7 @@ Story 18.1 lands on main with its CHANGELOG `[Unreleased]` entry and ships with 
 ## Compatibility Requirements
 
 - [ ] No message wording changes; every symbol is kept.
-- [ ] Output on a UTF-8 terminal is unchanged; macOS and Linux are unchanged.
+- [ ] Output on a UTF-8 terminal is unchanged; macOS and Linux are unchanged on a UTF-8 stream; any change on a non-UTF-8 stream there is named in the story (Acceptance 1).
 - [ ] Output in a Windows console window is unchanged.
 - [ ] In a redirected file on Windows only: UTF-8 instead of cp1252, line-drawn table borders, the spinner's last frame, as stated in the story and the CHANGELOG.
 - [ ] Exit codes of real failures are unchanged.
@@ -152,7 +153,7 @@ Story 18.1 lands on main with its CHANGELOG `[Unreleased]` entry and ships with 
   - A program that reads the output in cp1252 now sees UTF-8 for accented letters.
   - A command left out (the table lists those measured; the SM re-measures every command).
 - **Mitigation:**
-  - The cp1252 tests run the real entry in a child process, without the variables that hid it.
+  - The cp1252 tests run the real entry in a child process on the Windows runner, without the variables that hid it; on Ubuntu and macOS they run or are skipped as the story states.
   - A test pins one wrapping and the unchanged output of `process`.
   - The CHANGELOG says the redirected file is UTF-8; Lionel's hand check opens it.
   - The SM's own probe on main repeats the table, with its exit codes, and the story lists every command checked.
@@ -173,13 +174,14 @@ Story 18.1 lands on main with its CHANGELOG `[Unreleased]` entry and ships with 
 
 ## Story Manager Handoff
 
-"Please write Story 18.1 for this epic (Lionel, 2026-11-29: "yes"; no text changes). Key considerations:
+"Please write Story 18.1 for this epic (Lionel, 2026-11-29: "yes"; with the condition of no text changes). Key considerations:
 
 - This changes how an existing Python/Poetry CLI (Typer, Rich) prints when its output goes to a file or a pipe on Windows. Nothing else: no message wording, no desktop app, no detection, no database.
 - The cause: redirected stdout on Windows is cp1252; Rich raises `UnicodeEncodeError` (a `ValueError`) on « ✓ », « ✗ », « ⚠ », « → », spinner frames, emoji and names with letters outside cp1252; each command's `except` turns it into « Error » and exit 1 or 2 (`export.py:220`, `init.py:139`, `batch.py:746`, `destroy_table.py:297`; `config` crashes). Only `process` rewraps stdout in UTF-8 (`cli/commands/process.py:44-59`, skipped under pytest).
 - Integration points: `cli/main.py` (`cli_main` `:767`, the callback `:52`, the lazy command imports), `process.py:44-59`, `scripts/standalone_entry.py:139-141`, the Rich consoles of each command module (`Console()` in `cli/` and `validation/ui.py`).
 - Re-measure every command with your own probe on main, output sent to a file, without `PYTHONUTF8` or `PYTHONIOENCODING`, against a control with `PYTHONUTF8=1`; the PM's scripts are in `rgpd-analysis\r181\pm\`. Do not trust a probe or test that sets either variable.
 - Every symbol kept; any symbol that truly cannot be printed stops the story and goes to Lionel with its replacement.
+- The cp1252 tests must pass on the Windows runner; say whether the mechanism acts on Windows only or on any non-UTF-8 stream, and skip or run those tests on Ubuntu and macOS to match (Acceptance 1).
 - Write in the story what changes in a redirected file on Windows (UTF-8, line-drawn borders, spinner frame) and nothing else.
 - Independent of Stories 17.1 and 16.2; only `CHANGELOG.md` is shared with 17.1.
 - Next release; tests first; QA; read-only Codex review under the stopping rule; Lionel's hand check of `gdpr-pseudo export … > out.txt` before the release.
