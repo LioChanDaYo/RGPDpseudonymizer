@@ -86,6 +86,12 @@
 
 ---
 
+### Epic 18: The CLI Does Not Report a Failure When Its Output Goes to a File on Windows (next release, none planned)
+
+**Goal:** On Windows, every `gdpr-pseudo` command whose output goes to a file or a script prints its messages with every symbol, does its work and exits 0 when it succeeded, as it does in a console window. Today redirected output is cp1252, which has no « ✓ », « ✗ », « ⚠ », « → », spinner frame or « Ł », so nine commands stop with « Error » and exit 1 or 2: `export` after writing the whole export (QA of Story 17.1, INFO-171-01), `init`, `batch` without review and `list-mappings --export` after their work, `batch` with review, `import-mappings` and `destroy-table` before it, `list-mappings`, `list-entities` and `validate-mappings` on a name with a letter outside cp1252, `validate-mappings --interactive` and `config` on their symbols; only `process` passes, as it alone switches to UTF-8 (PM, 2026-11-29, `379eb2b`). One mechanism for every command; no message wording changes and every symbol is kept, any symbol that cannot be printed goes to Lionel; a redirected file on Windows becomes UTF-8; UTF-8 terminals, console windows, macOS and Linux unchanged (Lionel, 2026-11-29: "yes"). Story 18.1 only; independent of Stories 17.1 and 16.2; no tag or PyPI release without Lionel's explicit go.
+
+---
+
 **Timeline: Epics 0-4: 14 weeks (v1.0 MVP). Epic 5: 6-7 weeks (v1.1). Epic 6: 10-14 weeks (v2.0). Epic 7: 4-6 weeks (v2.1). Epic 8: 5-7 weeks (v2.4). Epic 9: 8-12 weeks (v3.0). Epic 10: 13.5-20 weeks + 10.6 in parallel (v2.3 candidate, runs before Epic 9)**
 
 ---
