@@ -50,7 +50,6 @@ REPO = Path(__file__).resolve().parents[2]
 TIMEOUT = 120
 WINDOWS = sys.platform == "win32"
 
-XFAIL_REASON = "Story 18.1 tests first: output sent to a file on Windows is cp1252"
 P_SKIP_REASON = (
     "Story 18.1 acts on Windows only; a cp1252 stream elsewhere keeps "
     "today's behaviour"
@@ -667,17 +666,11 @@ def _k1(tmp_path: Path, fixture_dir: Path, case: Case) -> None:
 
 
 def _f(*ids: str) -> list[Any]:
-    marks = pytest.mark.xfail(
-        WINDOWS, strict=True, raises=AssertionError, reason=XFAIL_REASON
-    )
-    return [pytest.param(i, marks=marks, id=i) for i in ids]
+    return [pytest.param(i, id=i) for i in ids]
 
 
 def _p(*ids: str) -> list[Any]:
-    marks = [
-        pytest.mark.skipif(not WINDOWS, reason=P_SKIP_REASON),
-        pytest.mark.xfail(strict=True, raises=AssertionError, reason=XFAIL_REASON),
-    ]
+    marks = pytest.mark.skipif(not WINDOWS, reason=P_SKIP_REASON)
     return [pytest.param(i, marks=marks, id="P" + i[1:]) for i in ids]
 
 
@@ -897,7 +890,6 @@ class TestFailures:
 
 
 class TestProcess:
-    @pytest.mark.xfail(WINDOWS, strict=True, raises=AssertionError, reason=XFAIL_REASON)
     def test_streams_wrapped_once(self, tmp_path: Path, fixture_dir: Path) -> None:
         """W1: at the end of a ``process`` run both streams are the process's
         original objects, in UTF-8."""

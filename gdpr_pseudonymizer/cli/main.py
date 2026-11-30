@@ -6,6 +6,9 @@ command registration for the CLI interface.
 
 from __future__ import annotations
 
+import codecs
+import io
+import sys
 from pathlib import Path
 from typing import Optional
 
@@ -764,8 +767,30 @@ app.add_typer(
 )
 
 
+def _utf8_output_on_windows() -> None:
+    """Write output sent to a file or a pipe in UTF-8 on Windows (Story 18.1).
+
+    In a console window Python already writes UTF-8. Sent to a file or a
+    pipe, stdout and stderr use the ANSI code page (cp1252 on a French
+    Windows), which has no « ✓ », « ⚠ », spinner frames or letters such as
+    « Ł »: Rich's write raised UnicodeEncodeError, which each command turned
+    into « Error ». Each stream that is not UTF-8 is switched in place
+    (``reconfigure``), so it stays the one object every console and log
+    handler already holds; nothing is wrapped twice.
+    """
+    if sys.platform != "win32":
+        return
+    for stream in (sys.stdout, sys.stderr):
+        if not isinstance(stream, io.TextIOWrapper):
+            continue
+        if codecs.lookup(stream.encoding).name == "utf-8":
+            continue
+        stream.reconfigure(encoding="utf-8", errors="replace", line_buffering=True)
+
+
 def cli_main() -> None:
     """Entry point for CLI with explicit program name for Windows compatibility."""
+    _utf8_output_on_windows()
     app(prog_name="gdpr-pseudo")
 
 
