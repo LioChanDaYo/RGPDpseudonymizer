@@ -278,6 +278,12 @@ class DocumentProcessor:
             )
         return self._detector
 
+    @property
+    def model_version(self) -> str:
+        """The version of the model this processor detected with, as the
+        audit log writes it (Story 17.1)."""
+        return self._get_model_version()
+
     def _detect_and_filter_entities(
         self,
         document_text: str,
@@ -1835,13 +1841,14 @@ class DocumentProcessor:
         input_path: str,
         validated_entities: list[DetectedEntity],
         processing_time: float,
+        model_version: str | None = None,
     ) -> None:
         """Log successful processing operation to audit trail."""
         operation = Operation(
             operation_type="PROCESS",
             files_processed=[input_path],
             model_name=self.model_name,
-            model_version=self._get_model_version(),
+            model_version=model_version or self._get_model_version(),
             theme_selected=self.theme,
             entity_count=len(validated_entities),
             processing_time_seconds=processing_time,
@@ -1891,13 +1898,18 @@ class DocumentProcessor:
         input_path: str,
         output_path: str,
         start_time: float,
+        model_version: str | None = None,
     ) -> ProcessingResult:
         """Format error, log to audit trail, and return failure result."""
         processing_time = time.time() - start_time
         error_message = self._sanitize_error_message(error)
         logger.error("processing_error", error=error_message)
         self._log_failed_operation(
-            input_path, error_message, processing_time, detected_entities=[]
+            input_path,
+            error_message,
+            processing_time,
+            detected_entities=[],
+            model_version=model_version,
         )
         return ProcessingResult(
             success=False,
@@ -2019,6 +2031,9 @@ class DocumentProcessor:
         output_path: str,
         custom_pseudonyms: dict[NameKey, str] | None = None,
         proposals: Mapping[NameKey, Sequence[PseudonymProposal]] | None = None,
+        input_path: str = "",
+        model_version: str | None = None,
+        detection_seconds: float = 0.0,
     ) -> ProcessingResult:
         """Phase 2: Resolve pseudonyms, apply replacements, write output.
 
@@ -2033,11 +2048,20 @@ class DocumentProcessor:
                 by (mapping key, type) of the name sent (Story 10.11)
             proposals: The pseudonyms the review showed for each name sent,
                 in the order of its rows (Story 11.5)
+            input_path: The input document, written in the audit row
+                (Story 17.1)
+            model_version: The version of the model that detected the
+                document, written in the audit row; None reads this
+                processor's own (Story 17.1)
+            detection_seconds: The time the analysis took, counted in the
+                audit row's time with this call's own, so the row counts
+                the app's work without the review (Story 17.1)
 
         Returns:
             ProcessingResult with success/failure details
         """
         start_time = time.time()
+        audit_start = start_time - detection_seconds
         try:
             with open_database(self.db_path, self.passphrase) as db_session:
                 ctx = self._init_processing_context(db_session)
@@ -2057,6 +2081,13 @@ class DocumentProcessor:
                 )
                 write_file(output_path, pseudonymized_text)
                 processing_time = time.time() - start_time
+                self._log_success_operation(
+                    ctx,
+                    input_path,
+                    validated_entities,
+                    time.time() - audit_start,
+                    model_version=model_version,
+                )
                 return ProcessingResult(
                     success=True,
                     input_file="",
@@ -2070,7 +2101,9 @@ class DocumentProcessor:
                     pseudonyms_changed=resolve_result.pseudonyms_changed,
                 )
         except Exception as e:
-            return self._handle_processing_error(e, "", output_path, start_time)
+            return self._handle_processing_error(
+                e, input_path, output_path, audit_start, model_version=model_version
+            )
 
     def process_document(
         self,
@@ -2442,6 +2475,7 @@ class DocumentProcessor:
         error_message: str,
         processing_time: float,
         detected_entities: list[DetectedEntity],
+        model_version: str | None = None,
     ) -> None:
         """Log failed operation to audit trail.
 
@@ -2450,6 +2484,8 @@ class DocumentProcessor:
             error_message: Error description
             processing_time: Processing time before failure
             detected_entities: Entities detected before failure (may be empty)
+            model_version: The version of the model that detected the
+                document; None reads this processor's own (Story 17.1)
         """
         try:
             with open_database(self.db_path, self.passphrase) as db_session:
@@ -2458,7 +2494,7 @@ class DocumentProcessor:
                     operation_type="PROCESS",
                     files_processed=[input_path],
                     model_name=self.model_name,
-                    model_version=self._get_model_version(),
+                    model_version=model_version or self._get_model_version(),
                     theme_selected=self.theme,
                     entity_count=len(detected_entities),
                     processing_time_seconds=processing_time,

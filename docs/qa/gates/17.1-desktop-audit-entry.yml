@@ -1,0 +1,106 @@
+schema: 1
+story: '17.1'
+story_title: 'The Desktop App Writes a Processing Entry in the Audit Log'
+scope: 'QA on head 3341c34 (tests first 5affa89, fix 5f9d8e7, CHANGELOG 3341c34). Branch story/17.1-desktop-audit-entry, draft PR #139, base origin/main 379eb2b. QA folder: rgpd-analysis/r171/qa (scratch trees made with git archive of gdpr_pseudonymizer, tests/unit, tests/integration/gui, tests/conftest.py, tests/helpers.py, pytest.ini and the two erasure_log fixture files named by path: tf 5affa89, head 3341c34, base 379eb2b (package only); mutant copies in mut; probes, batch files and logs, never committed). Every .bat ran qa/env.bat first (USERPROFILE and HOME = qa/home, Poetry folders pinned).'
+gate: PASS
+status_reason: 'Every acceptance check QA can run holds on the head: the tests-first commit fails all 22 marked cases at an AssertionError, QA own end-to-end run of the real app gives one PROCESS row per desktop document (3 of 3, fr_core_news_lg-3.8.0, no name) where the base gives none, the batch without review keeps its 2 rows, six QA mutants are killed, and G2 gives the 31 baseline bracket lines exactly. Three low notes on the story text, one older CLI defect outside the scope, none blocking.'
+reviewer: 'Quinn (Test Architect)'
+updated: '2026-11-29T21:57:00Z'
+
+top_issues:
+  - id: 'DOC-171-01'
+    severity: low
+    finding: 'The Status block of the story (lines 3 to 9) still says « Approved ... The dev may start Task 0 », while Tasks 0 to 2 are ticked and the work is in review.'
+    suggested_action: 'The SM or the PO updates the Status block (QA may only write QA Results).'
+    suggested_owner: sm
+  - id: 'DOC-171-02'
+    severity: low
+    finding: 'The fix commit 5f9d8e7 is titled « fix: the desktop app writes a processing entry in the audit log (Story 17.1) »; Task 2.8 names « ... a processing entry for each document (Story 17.1) ». Wording only; the commit holds exactly the Task 2.1 to 2.5 changes.'
+    suggested_action: 'None (history is not rewritten); noted so the record matches.'
+    suggested_owner: dev
+  - id: 'DOC-171-03'
+    severity: low
+    finding: 'AC12 says git diff --name-only lists only the files of File Locations; it also lists the PM two epic files of this branch (docs/prd/epic-17-desktop-audit-entry.md, docs/prd/epic-list.md), as in Stories 15.1 and 16.1. Nothing else is outside the list.'
+    suggested_action: 'None needed; or add the two epic files to File Locations.'
+    suggested_owner: sm
+  - id: 'DOC-171-04'
+    severity: low
+    finding: 'The AC1 command of the story, git grep -n "Story 17.1 tests first" -- tests/, searches every file under tests/, which the Isolation rule of the same story forbids (QA ran it once, see merge_notes). The same check scoped to the six touched test files gives the same answer.'
+    suggested_action: 'In later stories, scope the marker check to the files the story touches.'
+    suggested_owner: sm
+  - id: 'INFO-171-01'
+    severity: low
+    finding: 'Outside the story (cli/ unchanged; the same on the base). On Windows, when the output of gdpr-pseudo export goes to a file (a cp1252 console code page), the export file is written in full (its operations identical to a UTF-8 run) but the command then prints « X Error: Error », « charmap codec cannot encode ✓ », and exits 1. A user who exports from a script or with « > log.txt » is told the export failed although it did not. Not seen with PYTHONUTF8=1; an interactive console was not tested.'
+    suggested_action: 'The orchestrator tells Lionel; with his word, a backlog line (realism: Windows CLI users who redirect the output; pull trigger: before anyone scripts the audit export on Windows).'
+    suggested_owner: po
+
+waiver: { active: false }
+
+quality_score: 100
+
+expires: '2026-12-13T21:57:00Z'
+
+merge_blockers:
+  - 'CI on the final head: Test Matrix 46312919319 on 3341c34 green on every leg (ubuntu 3.11, ubuntu 3.13, macOS 3889 passed each; Windows 3733 passed, 3 skipped); Code Quality 46312919394 (lint, quality) and CodeQL green. The QA commit on top changes only this gate and the story QA Results; its own CI run must be green too.'
+  - 'One read-only Codex review of the final head (the QA commit) under the story stopping rule; its rule 1 starts with this PASS.'
+  - 'AC8 G1: run 46312986050 on 3341c34 is compared by the orchestrator. QA G2 run 46313177558 on the same head: 31 of 31 bracket lines identical to the baseline.'
+  - 'AC11: Lionel hand check before the release (not a merge gate).'
+
+merge_notes:
+  - 'Rule breaks by QA, reported first: (1) the AC1 marker check was first run as written in the story, git grep -n "Story 17.1 tests first" 3341c34 -- tests/, which searched every file under tests/ at the head, against the brief (greps scoped to the new files) and the story Isolation rule (never search tests/ as a whole). It printed nothing (rc 1); nothing was listed, printed or opened. It was re-run scoped to the six test files the story touches (see the AC1 note). (2) One check beyond the AC commands, git diff --name-only 379eb2b...3341c34 -- tests/accuracy tests/fixtures gdpr_pseudonymizer/gui/workers/processing_worker.py docs/architecture: names only, empty. (3) A typo in a line-ending count made grep -c count carriage returns in every file of docs/ (allowed scope); only the counts were printed. Deviations and incidents: (1) the persona required reading .bmad-core (core-config.yaml, review-story, qa-gate). (2) QA first tests-first run was void: poetry -C moved the working directory into the main checkout, so the relative test paths ran the head tests on the head package (pytest read the checkout pytest.ini; 35 passed both ways). It was discarded; every later run calls the Poetry venv python.exe directly from inside the scratch tree with absolute paths, and each run log names the package it imported. That run wrote nothing (no cache provider, no bytecode): git status showed only Lionel two entries. (3) pytest.ini, tests/conftest.py, tests/helpers.py and the two erasure_log fixture files went into the scratch trees by git archive, named by path (git ls-tree by name checked they exist); none was opened. (4) test_held_out_leakage.py and the project blind check ran on the checkout with poetry run, as the dev did; only the summary lines were printed. The accuracy download accuracy-per-document.json was not opened. No Python in WSL (jq only), no cd in a compound Bash command, no window on a real screen (offscreen), nothing waited on a key or a dialog.'
+  - 'Lionel settings file C:\Users\devea\.gdpr-pseudo.yaml: modification time 2026-11-27 19:06:30.565897900 +0100 after every QA run (tests first, e2e on head and base, the CLI runs, the mutants, AC13), never opened. The app config the e2e runs wrote went to r171/qa/home/.gdpr-pseudo.yaml. git status of the checkout after every run: only Lionel two entries.'
+  - 'AC1, tests first, on tf (5affa89; package imported from tf, configfile its own pytest.ini): 13 passed, 22 xfailed, 0 XPASS. With --runxfail: 22 failed, 13 passed, each at an AssertionError on its expected-failure line (test_desktop_audit_entry.py :316 A1 x4, :335 A2 x4, :352 A3, :376 T1, :390 T2, :409 B1, :425 B2, :440 B3, :454 B4, :468 B5, :482 B6, :501 B7, :554 N1, :601 X1 x2, :628 R1, the lines the dev logged); no TypeError, AttributeError, ImportError, Failed: PRE or timeout. The fix commit changes the Qt file only by removing the 15 @TESTS_FIRST decorators and their definition. On the head git grep -n "Story 17.1 tests first" 3341c34 over the six test files the story touches (the two new files, test_finalization_worker.py, test_detection_worker.py, test_batch_validation_workflow.py, test_batch_5doc_validation.py) prints nothing (rc 1); the same grep at 5affa89 finds the marker in the Qt file (1 line), so the check can see it.'
+  - 'QA end-to-end probe (qa171_e2e.py and qa171_check.py, written apart from the PM, SM and PO probes): the real MainWindow with app._register_screens, French, the real fr_core_news_lg (installed; no download), offscreen; ConfirmDialog.exec answered yes and QFileDialog.getSaveFileName answered, both recorded; the passphrase given through the session cache the app sets when « remember » is ticked (the passphrase dialog itself not driven). Part A, one database: doc.txt opened through the home screen (_on_file_selected), analysis, Continue, every row accepted, the review open 1 s, Finaliser and the confirm dialog, results screen, Enregistrer (file saved); then the batch card, the folder typed, « Valider les entités par document » checked, Démarrer, both reviews validated with « Valider et continuer ▶ » then « Valider et terminer ▶ »; then the database screen opened on that database. Then poetry run gdpr-pseudo export and gdpr-pseudo stats on it (invented passphrase through GDPR_PSEUDO_PASSPHRASE). The text is the story DOC (blind-checked words only).'
+  - 'Part A on the head: export holds 3 operations, 3 PROCESS rows in order doc.txt, doc0.txt, doc1.txt, each files_processed [the input path], spacy, fr_core_news_lg-3.8.0, neutral, entity_count 1, success true, error_message and user_modifications null; every operation has the 12 keys of K8; 0 hits (whole word, case-insensitive) of the four invented names or of the pseudonym saved in the mapping table in any field; the export equals the database own rows. gdpr-pseudo stats: Total Operations 3, Successful 3, Last Operation PROCESS. Database screen: « Créée le 29/11/2026 — 1 entités — Dernière opération : aujourd hui ». The same run on the base (379eb2b): 0 rows after the single document, export 0 operations, stats Total Operations 0, « Dernière opération : aucune ».'
+  - 'Part B, a batch of two WITHOUT review on its own database: 2 PROCESS rows (doc0, doc1, fr_core_news_lg-3.8.0, entity_count 1) on the head and the same 2 on the base; stats Total Operations 2 on both. No double row. Part C, an unreadable doc.pdf (bytes, no words) opened alone: the head writes 1 row (files [the input], fr_not_loaded-unknown, entity_count 0, success false, the CLI sanitized FileProcessingError with the path, as Known limitations says), the base none; the same error dialog text on both, shown 0.259 s after the open on the head against 0.161 s on the base; then the home screen.'
+  - 'What the user sees, base against head: the same dialogs (« Résumé de validation » with the same text, « Erreur de traitement » with the same text), the same batch button texts and checkbox label, the same database-screen label apart from the last-operation word (aucune to aujourd hui). The head run also showed the first-use hint « Bienvenue dans la validation »: run order only, both runs share the scratch home and the head ran first (validation_hints_shown: true in qa/home). 0 uncaught exceptions in either run.'
+  - 'Times (head): the desktop single row processing_time_seconds 8.023 (analysis with the model load, 7.965 s wall, plus the finalize, 0.178 s wall; the review open 1 s is not counted, as « The design » 4 says); batch with review 3.584 (the batch processor loads the model) and 0.105. The extra success write: 6 to 13 ms per document (5 measured); a failure row 84 ms (one database open, as the CLI).'
+  - 'Mutants by QA, each on a fresh copy of the head package (diff checked: exactly one file changed), the two new files run (without a mutant: 35 passed); 6 of 6 killed, every failure in a marked family, the 13 controls green each time. Q1 (= M2) validation.py passes no model_version: A1 x4, B1, B7, R1. Q2 _run_batch except Exception also writes a row (a second row for a batch detection failure): B6 (B5 goes through the other except, untouched, as it should). Q3 the success row written before write_file (a row for a document never written): B1, B2, B7. Q4 the batch row names the output file: A2 x4, A3, B2. Q5 FinalizationWorker does not pass the input file on (files [""]): A1 x4, B1, B7, X1 x2, R1. Q6 the analysis time added the wrong way: T1, T2. Q2 to Q6 are QA own, not in the dev list. The dev 18 mutants are recorded in the Debug Log.'
+  - 'Code read by QA against the design: the success row sits after write_file inside the same session, as process_document has it; a commit failure after it would give a second (failure) row on the CLI too. The validation.py:440 DetectionResult with no model_version is built only in set_context, which only the batch screen calls (batch_mode True); in batch mode _on_finalize emits validation_complete and never reaches _start_finalization, so that result never feeds FinalizationWorker. The batch review re-raise keeps the run loop messages unchanged. DetectionWorker passphrase errors are refused before any analysis; a failure row with a wrong passphrase cannot open the database and goes to the application log only.'
+  - 'The 6 moved tests (git diff 379eb2b 3341c34): the 5 fakes take **_kwargs, the DetectionWorker test runs under patch.object(DocumentProcessor, "_get_model_version", ...) with DocumentProcessor imported; no assert, input or other line changed.'
+  - 'AC10: the CHANGELOG adds one line (numstat 1 0) under the only ### Fixed of [Unreleased], after the Story 14.1 entry; byte-equal (cmp) to the Exact texts draft, the Completion Notes copy and the copy in the story at 5f9d8e7 that Lionel was shown (sha256 63b1c04d39b44546 for all four). Lionel approved it word for word (stopA-answers.md, 2026-11-29, Story 17.1 STOP B: « yes »).'
+  - 'AC8 G2: run 46313177558 (workflow_dispatch on 3341c34, success), artifact accuracy-results downloaded to rgpd-analysis/r171/qa/acc/r46313177558/. Baseline copy r143/acc/r45776619159/accuracy-output.txt checked first (sha256 79478a04ddb12642..., 129 lines, 31 bracketed). The new file: 129 lines, 31 bracketed, identical to the baseline 31. [Overall] P=0.8001 R=0.8474 F1=0.8231 TP=1877 FP=469 FN=338; [PERSON] P=0.9091 R=0.9789; [LOCATION] P=0.7491 R=0.8061; [ORG] P=0.5766 R=0.5849; [HELD-OUT Overall] P=0.7948 R=0.7879; [HELD-OUT PERSON] P=0.8707 R=0.9018; [HELD-OUT LOCATION] P=0.7761 R=0.7647; [HELD-OUT ORG] P=0.6304 R=0.5686.'
+  - 'AC7 and AC12 on 3341c34: git diff --exit-code 379eb2b over gdpr_pseudonymizer/data rc 0; over nlp, resources, cli, validation, data, gui/i18n and tests/test_corpus rc 0; validation.py numstat 2 0; tests/accuracy, tests/fixtures, processing_worker.py and docs/architecture unchanged (empty --name-only). AC13: the project blind check on the SM three word files gives checked=7 not_in_main_corpus=0, checked=5 not_in_main_corpus=5, checked=5 not_in_main_corpus=5; test_held_out_leakage.py 5 passed.'
+  - 'Not checked by QA: the passphrase dialog itself (the probe used the session cache); a real screen, real fonts or the app frozen by PyInstaller; macOS and Linux desktop runs (CI only); .pdf, .docx and .md documents in the e2e run (txt only; the tests cover the four formats); a write that fails on a real disk; a batch cancelled after a document was written; Excel and CSV; the export in an interactive Windows console; the local full-suite run (CI is green on every leg); the G1 run 46312986050 (the orchestrator compares it); CI on the QA commits (not read before the hand-back); Codex.'
+
+evidence:
+  tests_reviewed: 35
+  risks_identified: 5
+  trace:
+    ac_covered: [1, 2, 3, 4, 5, 6, 7, 8, 10, 12, 13]
+    ac_gaps: []
+    ac_pending: [9, 11]
+  ac_notes:
+    AC1: 'Tests first proven on tf: 22 xfailed, 0 XPASS; --runxfail 22 AssertionError at the expected lines; no marker on the head. CI on 5affa89 as the orchestrator recorded.'
+    AC2: 'A1 x4, A2 x4, A3, R1; QA e2e: 3 rows for 3 desktop documents (base 0).'
+    AC3: 'A1, A2, A3, R1 compare with the CLI row; QA e2e: fr_core_news_lg-3.8.0 on every desktop row, the same entity_count, model and theme as the batch without review rows.'
+    AC4: 'B1 to B7, K4a, K4b, K5; QA e2e part C: one failure row with the input file (base none). Mutants Q3, Q5.'
+    AC5: 'K1, K2 x3, K3, K3b, K6a, K6b; QA e2e part B: 2 rows, unchanged from the base. Mutant Q2.'
+    AC6: 'N1; QA e2e: 0 name or pseudonym hits in 6 head rows.'
+    AC7: 'X1 x2, K8, the data diff; QA e2e: 12 keys in every exported operation.'
+    AC8: 'G2 identical; G1 is the orchestrator.'
+    AC9: 'CI green on 3341c34; QA PASS here; Codex pending (after QA by design).'
+    AC10: 'Byte-equal to the approved draft.'
+    AC11: 'Lionel hand check before the release; QA e2e followed its steps 1 to 4 offscreen and got the expected rows.'
+
+nfr_validation:
+  security:
+    status: PASS
+    notes: 'No name or pseudonym in any new row (N1; QA e2e 0 hits); failure rows go through the CLI sanitizer (N1 holds the injected names, mutant M14 of the dev). The input path in files_processed and in a read error is the CLI behaviour, recorded in Known limitations.'
+  performance:
+    status: PASS
+    notes: 'One row inside a session already open: 6 to 13 ms per document; a failure row opens the database once (84 ms), the error dialog 0.1 s later than on the base. No second model load (the version is carried, not re-detected).'
+  reliability:
+    status: PASS
+    notes: 'No crash path: 0 uncaught exceptions in the e2e runs; the new except branches only add a call whose own failures are caught in _log_failed_operation; the batch re-raise keeps the run loop handling unchanged. One row per attempt on a retried finalize (B7).'
+  maintainability:
+    status: PASS
+    notes: 'The change is the design in code, 1 to 8, in 5 files (44, 2, 17, 8, 13 lines); every carrier has a docstring or comment citing Story 17.1; 22 marked cases and 13 controls, 18 dev mutants and 6 QA mutants killed.'
+
+recommendations:
+  immediate: []
+  future:
+    - action: 'INFO-171-01: the export reports failure after writing its file when its output is redirected on Windows (cp1252). For Lionel to decide.'
+      refs: ['gdpr_pseudonymizer/cli/commands/export.py']
+    - action: 'DOC-171-01 and DOC-171-03: update the story Status block and, optionally, File Locations.'
+      refs: ['docs/stories/17.1.desktop-audit-entry.story.md']
