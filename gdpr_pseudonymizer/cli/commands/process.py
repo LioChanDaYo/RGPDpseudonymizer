@@ -40,25 +40,6 @@ from gdpr_pseudonymizer.core.saved_own_words import notice_line, own_word_rows_o
 from gdpr_pseudonymizer.exceptions import FileProcessingError
 from gdpr_pseudonymizer.utils.logger import configure_logging, get_logger
 
-# Configure Windows console to handle Unicode encoding errors gracefully
-# Skip reconfiguration when running under pytest to avoid interfering with capture
-if sys.platform == "win32" and "pytest" not in sys.modules:
-    import io
-
-    # Reconfigure stdout to use UTF-8 with error replacement (instead of charmap)
-    # This allows Unicode characters (spinners, Braille) to be replaced with '?' instead of crashing
-    if hasattr(sys.stdout, "buffer"):
-        sys.stdout = io.TextIOWrapper(
-            sys.stdout.buffer,
-            encoding="utf-8",
-            errors="replace",  # Replace unsupported characters with '?'
-            line_buffering=True,
-        )
-    if hasattr(sys.stderr, "buffer"):
-        sys.stderr = io.TextIOWrapper(
-            sys.stderr.buffer, encoding="utf-8", errors="replace", line_buffering=True
-        )
-
 # Configure logging
 configure_logging()
 logger = get_logger(__name__)
