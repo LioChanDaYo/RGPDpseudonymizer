@@ -162,10 +162,10 @@ Story 17.1 lands on main with its CHANGELOG `[Unreleased]` entry and ships with 
 
 ## Definition of Done
 
-- [ ] Story 17.1 merged: desktop single and desktop batch with review write one PROCESS row per document, equal to the CLI's apart from the timestamp, the processing time and the path; failures logged as the CLI logs them, with the input file; no double rows; CHANGELOG `[Unreleased]` entry
-- [ ] CI accuracy run and QA re-run cited, every bracketed line identical to the baseline `45776619159`
-- [ ] Tests-first commit and draft PR, QA review, read-only Codex review of the final head under the stopping rule
-- [ ] No regression in existing features (full CI green)
+- [x] Story 17.1 merged: desktop single and desktop batch with review write one PROCESS row per document, equal to the CLI's apart from the timestamp, the processing time and the path; failures logged as the CLI logs them, with the input file; no double rows; CHANGELOG `[Unreleased]` entry. Merged 2026-11-30 as PR #139, squash `ff5f15d`
+- [x] CI accuracy run and QA re-run cited, every bracketed line identical to the baseline `45776619159` (G1 run 46312986050 and QA's G2 run 46313177558, both on `3341c34`)
+- [x] Tests-first commit and draft PR, QA review, read-only Codex review of the final head under the stopping rule (tests first `5affa89`, draft PR #139; QA gate PASS on `3341c34`; Codex review 1 on `a33c27c`: one P2, made a known limitation with no fix by Lionel on 2026-11-29, Story 17.1, Decisions Recorded)
+- [x] No regression in existing features (full CI green). Main's CI on `ff5f15d` green (Test Matrix 46520693472: 3,889 passed on each of ubuntu 3.11, ubuntu 3.13 and macOS; Windows 3,733 passed, 3 skipped; Code Quality, Documentation and CodeQL green; Performance & Stability 46520693587: 4 passed, 3 skipped)
 - [ ] Before the next release: Lionel's hand check of an audit export after desktop use passes
 
 ---

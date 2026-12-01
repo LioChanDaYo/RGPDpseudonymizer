@@ -165,9 +165,9 @@ Story 18.1 lands on main with its CHANGELOG `[Unreleased]` entry and ships with 
 
 ## Definition of Done
 
-- [ ] Story 18.1 merged: every command of the table exits 0 with its full output and its work done when its output goes to a file on Windows; wording and symbols unchanged; UTF-8 terminal, console window, macOS and Linux unchanged; CHANGELOG `[Unreleased]` entry
-- [ ] Tests-first commit and draft PR, cp1252 tests through the real entry, QA review, read-only Codex review of the final head under the stopping rule
-- [ ] No regression in existing features (full CI green)
+- [x] Story 18.1 merged: every command of the table exits 0 with its full output and its work done when its output goes to a file on Windows; wording and symbols unchanged; UTF-8 terminal, console window, macOS and Linux unchanged; CHANGELOG `[Unreleased]` entry. Merged 2026-12-01 as PR #140, squash `f4d9f11`
+- [x] Tests-first commit and draft PR, cp1252 tests through the real entry, QA review, read-only Codex review of the final head under the stopping rule (tests first `0fee655`, draft PR #140; the tests run `cli_main()` in a child process with its output sent to a file and through a cp1252 pipe; QA gate PASS on `d6bf412`; Codex review 1 on `615e8e7`: no findings)
+- [x] No regression in existing features (full CI green). Main's CI on `f4d9f11` green (Test Matrix 46639348889: 3,936 passed, 19 skipped on each of ubuntu 3.11, ubuntu 3.13 and macOS; Windows 3,798 passed, 4 skipped; Code Quality, Documentation and CodeQL green)
 - [ ] Before the next release: Lionel's hand check of `gdpr-pseudo export … > out.txt` on Windows passes
 
 ---
