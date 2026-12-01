@@ -43,6 +43,8 @@ class FinalizationWorker(QRunnable):
         input_path: str,
         custom_pseudonyms: dict[tuple[str, str], str] | None = None,
         proposals: dict[tuple[str, str], list[PseudonymProposal]] | None = None,
+        model_version: str = "",
+        detection_seconds: float = 0.0,
     ) -> None:
         super().__init__()
         self.signals = WorkerSignals()
@@ -57,6 +59,10 @@ class FinalizationWorker(QRunnable):
         self._passphrase = passphrase
         self._theme = theme
         self._input_path = input_path
+        # Story 17.1: the version of the model that detected the document and
+        # the time the analysis took, for the audit row
+        self._model_version = model_version
+        self._detection_seconds = detection_seconds
         self._cancelled = False
         self._output_path = ""
         self.setAutoDelete(True)
@@ -112,7 +118,9 @@ class FinalizationWorker(QRunnable):
             )
             # Story 10.11 and 11.5: the custom pseudonyms and the pseudonyms
             # shown are passed on only when the review holds one, so a review
-            # without them calls finalize_document as before
+            # without them calls finalize_document as before. Story 17.1: the
+            # input file, the detector's version and the analysis time go on
+            # every call, for the audit row
             extra: dict[str, object] = {}
             if self._custom_pseudonyms:
                 extra["custom_pseudonyms"] = self._custom_pseudonyms
@@ -122,6 +130,9 @@ class FinalizationWorker(QRunnable):
                 document_text=self._document_text,
                 validated_entities=self._validated_entities,
                 output_path=self._output_path,
+                input_path=self._input_path,
+                model_version=self._model_version or None,
+                detection_seconds=self._detection_seconds,
                 **extra,  # type: ignore[arg-type]
             )
         except Exception as e:

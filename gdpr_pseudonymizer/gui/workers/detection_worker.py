@@ -44,6 +44,8 @@ class DetectionResult:
     # Story 11.5: the pseudonym each new name's preview shows, by candidate
     # key, kept at the end if still free
     pseudonym_proposals: dict[CandidateKey, PseudonymProposal] | None = None
+    # Story 17.1: the version of the model that detected, for the audit row
+    model_version: str = ""
 
 
 class DetectionWorker(QRunnable):
@@ -160,6 +162,7 @@ class DetectionWorker(QRunnable):
         # Phase 2: NLP detection (10-80%)
         self.signals.progress.emit(15, "Chargement du modèle linguistique...")
 
+        processor: DocumentProcessor | None = None
         try:
             processor = DocumentProcessor(
                 db_path=self._db_path,
@@ -195,6 +198,8 @@ class DetectionWorker(QRunnable):
             detected_entities = [canonical for canonical, _, _ in variant_groups]
 
         except FileProcessingError as e:
+            if processor is not None:
+                processor._handle_processing_error(e, self._file_path, "", start_time)
             error_msg = str(e)
             if "protégé" in error_msg.lower() or "password" in error_msg.lower():
                 self.signals.error.emit(
@@ -209,6 +214,8 @@ class DetectionWorker(QRunnable):
                 self.signals.error.emit(error_msg)
             return
         except Exception as e:
+            if processor is not None:
+                processor._handle_processing_error(e, self._file_path, "", start_time)
             error_str = str(e)
             if "canary" in error_str.lower() or "passphrase" in error_str.lower():
                 self.signals.error.emit(
@@ -277,5 +284,6 @@ class DetectionWorker(QRunnable):
             detection_time_seconds=detection_time,
             variant_occurrences=variant_occurrences,
             pseudonym_proposals=pseudonym_proposals,
+            model_version=processor.model_version,
         )
         self.signals.finished.emit(result)

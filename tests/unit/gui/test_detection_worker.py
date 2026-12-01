@@ -6,6 +6,7 @@ from unittest.mock import MagicMock, patch
 
 import pytest
 
+from gdpr_pseudonymizer.core.document_processor import DocumentProcessor
 from gdpr_pseudonymizer.gui.workers.detection_worker import (
     DetectionResult,
     DetectionWorker,
@@ -78,7 +79,12 @@ class TestDetectionWorkerSuccess:
         results: list[object] = []
         worker.signals.finished.connect(lambda r: results.append(r))
 
-        worker.run()
+        with patch.object(
+            DocumentProcessor,
+            "_get_model_version",
+            return_value="fr_core_news_zz-9.9.9",
+        ):
+            worker.run()
 
         assert len(results) == 1
         result = results[0]

@@ -416,9 +416,18 @@ class BatchWorker(QRunnable):
         """
         from gdpr_pseudonymizer.utils.file_handler import read_file
 
-        # Phase 1: Detect entities
-        document_text = read_file(str(file_path))
-        detected_entities = processor._detect_and_filter_entities(document_text)
+        # Phase 1: Detect entities. Story 17.1: a read or a detection that
+        # fails gets the command line's failure row, then goes on as before
+        detect_start = time.time()
+        try:
+            document_text = read_file(str(file_path))
+            detected_entities = processor._detect_and_filter_entities(document_text)
+        except Exception as e:
+            processor._handle_processing_error(
+                e, str(file_path), str(output_file), detect_start
+            )
+            raise
+        detection_seconds = time.time() - detect_start
 
         if self._cancelled:
             return None
@@ -461,6 +470,8 @@ class BatchWorker(QRunnable):
             document_text=document_text,
             validated_entities=validated,
             output_path=str(output_file),
+            input_path=str(file_path),
+            detection_seconds=detection_seconds,
             **extra,
         )
         return result

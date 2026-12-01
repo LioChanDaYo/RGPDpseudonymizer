@@ -112,7 +112,7 @@ class TestBatch5DocumentValidation:
         mock_processor = MagicMock()
         mock_processor._detect_and_filter_entities.return_value = entities
 
-        def fake_finalize(document_text, validated_entities, output_path):  # type: ignore[no-untyped-def]
+        def fake_finalize(document_text, validated_entities, output_path, **_kwargs):  # type: ignore[no-untyped-def]
             Path(output_path).parent.mkdir(parents=True, exist_ok=True)
             Path(output_path).write_text(f"Pseudonymized: {document_text[:30]}")
             return ProcessingResult(
@@ -219,7 +219,7 @@ class TestBatch5DocumentValidation:
         mock_processor = MagicMock()
         mock_processor._detect_and_filter_entities.return_value = entities
 
-        def fake_finalize(document_text, validated_entities, output_path):  # type: ignore[no-untyped-def]
+        def fake_finalize(document_text, validated_entities, output_path, **_kwargs):  # type: ignore[no-untyped-def]
             Path(output_path).parent.mkdir(parents=True, exist_ok=True)
             Path(output_path).write_text("Pseudonymized content")
             return ProcessingResult(

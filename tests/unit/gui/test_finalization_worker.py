@@ -54,7 +54,10 @@ class TestFinalizationWorkerSuccess:
     ) -> None:
         # Mock finalize_document to write output file
         def _finalize(
-            document_text: str, validated_entities: list, output_path: str
+            document_text: str,
+            validated_entities: list,
+            output_path: str,
+            **_kwargs: object,
         ) -> ProcessingResult:
             from pathlib import Path
 

@@ -1189,6 +1189,8 @@ class ValidationScreen(QWidget):
             input_path=self._detection_result.input_file,
             custom_pseudonyms=customs,
             proposals=proposals,
+            model_version=self._detection_result.model_version,
+            detection_seconds=self._detection_result.detection_time_seconds,
         )
         worker.signals.progress.connect(self._on_finalize_progress)
         worker.signals.finished.connect(self._on_finalize_finished)
