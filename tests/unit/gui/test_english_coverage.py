@@ -226,11 +226,6 @@ def _shortcuts_window_rows(dialog: ShortcutsHelpDialog) -> tuple[list[str], list
 # ---------------------------------------------------------------------------
 
 
-@pytest.mark.xfail(
-    strict=True,
-    raises=AssertionError,
-    reason="Story 16.2 tests first: a text has no English",
-)
 def test_l3_every_pair_gets_english_from_en_qm(qapp: QCoreApplication) -> None:
     qm = _en_qm()
     pairs, unresolved = code_pairs(gui_calls(), load_registry())
@@ -275,11 +270,6 @@ def test_l4_en_qm_gives_every_finished_en_ts_translation(
 # ---------------------------------------------------------------------------
 
 
-@pytest.mark.xfail(
-    strict=True,
-    raises=AssertionError,
-    reason="Story 16.2 tests first: a text has no English",
-)
 def test_x1_english_app_shows_no_french_source(
     qapp: QCoreApplication, qtbot: QtBot, gui_config: dict[str, Any]
 ) -> None:
@@ -312,11 +302,6 @@ def test_x1_english_app_shows_no_french_source(
 # ---------------------------------------------------------------------------
 
 
-@pytest.mark.xfail(
-    strict=True,
-    raises=AssertionError,
-    reason="Story 16.2 tests first: a text has no English",
-)
 def test_x2_settings_shortcut_list_shows_english(
     qapp: QCoreApplication, qtbot: QtBot, gui_config: dict[str, Any]
 ) -> None:
@@ -353,11 +338,6 @@ def test_x2_settings_shortcut_list_shows_english(
 # ---------------------------------------------------------------------------
 
 
-@pytest.mark.xfail(
-    strict=True,
-    raises=AssertionError,
-    reason="Story 16.2 tests first: a text has no English",
-)
 def test_x3_french_app_shows_the_group_titles(
     qapp: QCoreApplication, qtbot: QtBot, gui_config: dict[str, Any]
 ) -> None:
@@ -391,11 +371,6 @@ def test_x3_french_app_shows_the_group_titles(
 # ---------------------------------------------------------------------------
 
 
-@pytest.mark.xfail(
-    strict=True,
-    raises=AssertionError,
-    reason="Story 16.2 tests first: a text has no English",
-)
 def test_x4_confirm_window_default_cancel_button_is_translated(
     qapp: QCoreApplication, qtbot: QtBot
 ) -> None:
@@ -432,11 +407,6 @@ def _rows_read_aloud(panel: EntityPanel) -> dict[str, tuple[str, str]]:
     return rows
 
 
-@pytest.mark.xfail(
-    strict=True,
-    raises=AssertionError,
-    reason="Story 16.2 tests first: a text has no English",
-)
 def test_x5_review_row_read_aloud_keeps_no_french_word(
     qapp: QCoreApplication, qtbot: QtBot, sample_detection_result: DetectionResult
 ) -> None:

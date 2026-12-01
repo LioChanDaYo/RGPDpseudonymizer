@@ -360,6 +360,166 @@
         <source>%1 pseudonymes affichés dans les listes ne pouvaient plus être utilisés au moment d&apos;écrire leur document. D&apos;autres ont été écrits à leur place :</source>
         <translation>%1 pseudonyms shown in the lists could no longer be used when their document was written. Others were written in their place:</translation>
     </message>
+    <message>
+        <location filename="../screens/batch.py" line="225"/>
+        <source>Dossier source</source>
+        <translation>Source folder</translation>
+    </message>
+    <message>
+        <location filename="../screens/batch.py" line="227"/>
+        <source>Chemin du dossier contenant les fichiers à traiter</source>
+        <translation>Path of the folder holding the files to process</translation>
+    </message>
+    <message>
+        <location filename="../screens/batch.py" line="235"/>
+        <source>Parcourir les dossiers</source>
+        <translation>Browse folders</translation>
+    </message>
+    <message>
+        <location filename="../screens/batch.py" line="238"/>
+        <source>Ouvre un explorateur de fichiers pour sélectionner le dossier source</source>
+        <translation>Opens a file browser to select the source folder</translation>
+    </message>
+    <message>
+        <location filename="../screens/batch.py" line="250"/>
+        <source>Ouvre un sélecteur pour ajouter des fichiers individuels à traiter</source>
+        <translation>Opens a file picker to add individual files to process</translation>
+    </message>
+    <message>
+        <location filename="../screens/batch.py" line="276"/>
+        <source>Liste des fichiers à traiter</source>
+        <translation>List of files to process</translation>
+    </message>
+    <message>
+        <location filename="../screens/batch.py" line="278"/>
+        <source>Affiche les fichiers sélectionnés avec leur taille et format</source>
+        <translation>Displays the selected files with their size and format</translation>
+    </message>
+    <message>
+        <location filename="../screens/batch.py" line="288"/>
+        <source>Valider les entités par document</source>
+        <translation>Validate entities per document</translation>
+    </message>
+    <message>
+        <location filename="../screens/batch.py" line="292"/>
+        <source>Lorsque activé, permet de vérifier les entités détectées dans chaque document avant la pseudonymisation</source>
+        <translation>When checked, lets you review the entities detected in each document before pseudonymization</translation>
+    </message>
+    <message>
+        <location filename="../screens/batch.py" line="309"/>
+        <source>Chemin du dossier où enregistrer les fichiers pseudonymisés</source>
+        <translation>Path of the folder where the pseudonymized files are saved</translation>
+    </message>
+    <message>
+        <location filename="../screens/batch.py" line="318"/>
+        <source>Parcourir le dossier de sortie</source>
+        <translation>Browse output folder</translation>
+    </message>
+    <message>
+        <location filename="../screens/batch.py" line="321"/>
+        <source>Ouvre un explorateur pour sélectionner le dossier de sortie</source>
+        <translation>Opens a file browser to select the output folder</translation>
+    </message>
+    <message>
+        <location filename="../screens/batch.py" line="333"/>
+        <source>Démarrer le traitement par lot</source>
+        <translation>Start batch processing</translation>
+    </message>
+    <message>
+        <location filename="../screens/batch.py" line="335"/>
+        <source>Lance le traitement de tous les fichiers sélectionnés</source>
+        <translation>Starts processing all the selected files</translation>
+    </message>
+    <message>
+        <location filename="../screens/batch.py" line="366"/>
+        <source>Progression du traitement par lot</source>
+        <translation>Batch processing progress</translation>
+    </message>
+    <message>
+        <location filename="../screens/batch.py" line="369"/>
+        <source>Barre de progression indiquant le nombre de fichiers traités</source>
+        <translation>Progress bar showing the number of files processed</translation>
+    </message>
+    <message>
+        <location filename="../screens/batch.py" line="396"/>
+        <source>Progression par document</source>
+        <translation>Progress per document</translation>
+    </message>
+    <message>
+        <location filename="../screens/batch.py" line="398"/>
+        <source>Affiche l&apos;état du traitement pour chaque document du lot</source>
+        <translation>Displays the processing status of each document in the batch</translation>
+    </message>
+    <message>
+        <location filename="../screens/batch.py" line="410"/>
+        <source>Suspendre le traitement</source>
+        <translation>Pause processing</translation>
+    </message>
+    <message>
+        <location filename="../screens/batch.py" line="412"/>
+        <source>Met en pause ou reprend le traitement du lot</source>
+        <translation>Pauses or resumes batch processing</translation>
+    </message>
+    <message>
+        <location filename="../screens/batch.py" line="420"/>
+        <source>Annuler le traitement par lot</source>
+        <translation>Cancel batch processing</translation>
+    </message>
+    <message>
+        <location filename="../screens/batch.py" line="422"/>
+        <source>Annule le traitement. Aucun fichier de sortie ne sera conservé.</source>
+        <translation>Cancels processing. No output file will be kept.</translation>
+    </message>
+    <message>
+        <location filename="../screens/batch.py" line="464"/>
+        <source>Résultats par document</source>
+        <translation>Results per document</translation>
+    </message>
+    <message>
+        <location filename="../screens/batch.py" line="466"/>
+        <source>Affiche le résumé du traitement pour chaque document du lot</source>
+        <translation>Displays the processing summary of each document in the batch</translation>
+    </message>
+    <message>
+        <location filename="../screens/batch.py" line="480"/>
+        <source>Exporte un rapport texte détaillé du traitement par lot</source>
+        <translation>Exports a detailed text report of the batch processing</translation>
+    </message>
+    <message>
+        <location filename="../screens/batch.py" line="488"/>
+        <source>Retourne à l&apos;écran d&apos;accueil</source>
+        <translation>Returns to the home screen</translation>
+    </message>
+    <message>
+        <location filename="../screens/batch.py" line="909"/>
+        <source>Annulé</source>
+        <translation>Canceled</translation>
+    </message>
+    <message>
+        <location filename="../screens/batch.py" line="924"/>
+        <source>Non traité</source>
+        <translation>Not processed</translation>
+    </message>
+    <message>
+        <location filename="../screens/batch.py" line="994"/>
+        <source>Aucun fichier de sortie ne sera conservé.</source>
+        <translation>No output file will be kept.</translation>
+    </message>
+    <message>
+        <location filename="../screens/batch.py" line="1038"/>
+        <source>En attente de validation</source>
+        <translation>Waiting for validation</translation>
+    </message>
+    <message>
+        <location filename="../screens/batch.py" line="1138"/>
+        <source>Pseudonymisation</source>
+        <translation>Pseudonymization</translation>
+    </message>
+    <message>
+        <location filename="../screens/batch.py" line="1230"/>
+        <source>Traitement annulé</source>
+        <translation>Processing canceled</translation>
+    </message>
 </context>
 <context>
     <name>ConfirmDialog</name>
@@ -367,6 +527,11 @@
         <location filename="../widgets/confirm_dialog.py" line="127"/>
         <source>Fermer</source>
         <translation>Close</translation>
+    </message>
+    <message>
+        <location filename="../widgets/confirm_dialog.py" line="28"/>
+        <source>Annuler</source>
+        <translation>Cancel</translation>
     </message>
 </context>
 <context>
@@ -648,6 +813,96 @@
         <source>… et %1 autre(s)</source>
         <translation>… and %1 more</translation>
     </message>
+    <message>
+        <location filename="../screens/database.py" line="133"/>
+        <source>Chemin de la base de données</source>
+        <translation>Database path</translation>
+    </message>
+    <message>
+        <location filename="../screens/database.py" line="136"/>
+        <source>Sélectionner ou saisir le chemin vers le fichier de base de données</source>
+        <translation>Select or type the path to the database file</translation>
+    </message>
+    <message>
+        <location filename="../screens/database.py" line="144"/>
+        <source>Parcourir les fichiers</source>
+        <translation>Browse files</translation>
+    </message>
+    <message>
+        <location filename="../screens/database.py" line="147"/>
+        <source>Ouvrir un dialogue pour sélectionner un fichier de base de données</source>
+        <translation>Open a dialog to select a database file</translation>
+    </message>
+    <message>
+        <location filename="../screens/database.py" line="154"/>
+        <source>Ouvrir la base de données</source>
+        <translation>Open database</translation>
+    </message>
+    <message>
+        <location filename="../screens/database.py" line="156"/>
+        <source>Charger et afficher le contenu de la base de données sélectionnée</source>
+        <translation>Load and display the contents of the selected database</translation>
+    </message>
+    <message>
+        <location filename="../screens/database.py" line="185"/>
+        <source>Indicateur de chargement</source>
+        <translation>Loading indicator</translation>
+    </message>
+    <message>
+        <location filename="../screens/database.py" line="187"/>
+        <source>Opération en cours sur la base de données</source>
+        <translation>Database operation in progress</translation>
+    </message>
+    <message>
+        <location filename="../screens/database.py" line="195"/>
+        <source>Recherche dans la base</source>
+        <translation>Database search</translation>
+    </message>
+    <message>
+        <location filename="../screens/database.py" line="197"/>
+        <source>Filtrer les entités par nom ou pseudonyme</source>
+        <translation>Filter entities by name or pseudonym</translation>
+    </message>
+    <message>
+        <location filename="../screens/database.py" line="207"/>
+        <source>Filtre par type d&apos;entité</source>
+        <translation>Filter by entity type</translation>
+    </message>
+    <message>
+        <location filename="../screens/database.py" line="209"/>
+        <source>Filtrer les entités par type: Personne, Lieu, ou Organisation</source>
+        <translation>Filter entities by type: Person, Location, or Organization</translation>
+    </message>
+    <message>
+        <location filename="../screens/database.py" line="232"/>
+        <source>Table des correspondances</source>
+        <translation>Mapping table</translation>
+    </message>
+    <message>
+        <location filename="../screens/database.py" line="234"/>
+        <source>Affiche les entités stockées avec leurs pseudonymes</source>
+        <translation>Displays the stored entities with their pseudonyms</translation>
+    </message>
+    <message>
+        <location filename="../screens/database.py" line="259"/>
+        <source>Supprimer les entités sélectionnées</source>
+        <translation>Delete selected entities</translation>
+    </message>
+    <message>
+        <location filename="../screens/database.py" line="263"/>
+        <source>Supprimer définitivement les entités cochées de la base de données</source>
+        <translation>Permanently delete the ticked entities from the database</translation>
+    </message>
+    <message>
+        <location filename="../screens/database.py" line="272"/>
+        <source>Exporter en CSV</source>
+        <translation>Export to CSV</translation>
+    </message>
+    <message>
+        <location filename="../screens/database.py" line="274"/>
+        <source>Exporter toutes les correspondances dans un fichier CSV</source>
+        <translation>Export all mappings to a CSV file</translation>
+    </message>
 </context>
 <context>
     <name>DropZone</name>
@@ -667,6 +922,16 @@ or click to open</translation>
         <location filename="../widgets/drop_zone.py" line="157"/>
         <source>Documents (*.txt *.md *.pdf *.docx *.xlsx *.csv);;Tous (*)</source>
         <translation>Documents (*.txt *.md *.pdf *.docx *.xlsx *.csv);;All (*)</translation>
+    </message>
+    <message>
+        <location filename="../widgets/drop_zone.py" line="41"/>
+        <source>Zone de dépôt de fichier</source>
+        <translation>File drop zone</translation>
+    </message>
+    <message>
+        <location filename="../widgets/drop_zone.py" line="44"/>
+        <source>Glissez un fichier ou cliquez pour ouvrir. Formats supportés: TXT, MD, PDF, DOCX, XLSX, CSV</source>
+        <translation>Drop a file or click to open. Supported formats: TXT, MD, PDF, DOCX, XLSX, CSV</translation>
     </message>
 </context>
 <context>
@@ -743,6 +1008,31 @@ or click to open</translation>
         <location filename="../widgets/entity_editor.py" line="343"/>
         <source>Pseudonyme non écrit ici : c&apos;est celui de « %1 » (%2) qui est écrit.</source>
         <translation>Pseudonym not written here: the pseudonym of &quot;%1&quot; (%2) is written.</translation>
+    </message>
+    <message>
+        <location filename="../widgets/entity_editor.py" line="165"/>
+        <source>en attente</source>
+        <translation>pending</translation>
+    </message>
+    <message>
+        <location filename="../widgets/entity_editor.py" line="166"/>
+        <source>accepté</source>
+        <translation>accepted</translation>
+    </message>
+    <message>
+        <location filename="../widgets/entity_editor.py" line="167"/>
+        <source>rejeté</source>
+        <translation>rejected</translation>
+    </message>
+    <message>
+        <location filename="../widgets/entity_editor.py" line="168"/>
+        <source>modifié</source>
+        <translation>modified</translation>
+    </message>
+    <message>
+        <location filename="../widgets/entity_editor.py" line="169"/>
+        <source>ajouté</source>
+        <translation>added</translation>
     </message>
 </context>
 <context>
@@ -839,6 +1129,66 @@ or click to open</translation>
         <source>Masquer les validées</source>
         <translation>Hide confirmed</translation>
     </message>
+    <message>
+        <location filename="../widgets/entity_panel.py" line="132"/>
+        <source>Liste des entités détectées</source>
+        <translation>List of detected entities</translation>
+    </message>
+    <message>
+        <location filename="../widgets/entity_panel.py" line="134"/>
+        <source>Groupées par type: personnes, lieux, organisations</source>
+        <translation>Grouped by type: persons, locations, organizations</translation>
+    </message>
+    <message>
+        <location filename="../widgets/entity_panel.py" line="440"/>
+        <source>Personne</source>
+        <translation>Person</translation>
+    </message>
+    <message>
+        <location filename="../widgets/entity_panel.py" line="441"/>
+        <source>Lieu</source>
+        <translation>Location</translation>
+    </message>
+    <message>
+        <location filename="../widgets/entity_panel.py" line="442"/>
+        <source>Organisation</source>
+        <translation>Organization</translation>
+    </message>
+    <message>
+        <location filename="../widgets/entity_panel.py" line="446"/>
+        <source>en attente</source>
+        <translation>pending</translation>
+    </message>
+    <message>
+        <location filename="../widgets/entity_panel.py" line="447"/>
+        <source>accepté</source>
+        <translation>accepted</translation>
+    </message>
+    <message>
+        <location filename="../widgets/entity_panel.py" line="448"/>
+        <source>rejeté</source>
+        <translation>rejected</translation>
+    </message>
+    <message>
+        <location filename="../widgets/entity_panel.py" line="449"/>
+        <source>modifié</source>
+        <translation>modified</translation>
+    </message>
+    <message>
+        <location filename="../widgets/entity_panel.py" line="450"/>
+        <source>ajouté</source>
+        <translation>added</translation>
+    </message>
+    <message>
+        <location filename="../widgets/entity_panel.py" line="453"/>
+        <source>, déjà connu</source>
+        <translation>, already known</translation>
+    </message>
+    <message>
+        <location filename="../widgets/entity_panel.py" line="454"/>
+        <source>pseudonyme</source>
+        <translation>pseudonym</translation>
+    </message>
 </context>
 <context>
     <name>HomeScreen</name>
@@ -901,6 +1251,16 @@ or click to open</translation>
         <location filename="../screens/home.py" line="280"/>
         <source>Format non pris en charge. Formats acceptés : .txt, .md, .pdf, .docx</source>
         <translation>Unsupported format. Accepted formats: .txt, .md, .pdf, .docx</translation>
+    </message>
+    <message>
+        <location filename="../screens/home.py" line="89"/>
+        <source>Ouvrir le traitement par lot</source>
+        <translation>Open batch processing</translation>
+    </message>
+    <message>
+        <location filename="../screens/home.py" line="92"/>
+        <source>Ouvre l&apos;écran de traitement par lot pour traiter plusieurs fichiers</source>
+        <translation>Opens the batch processing screen to process multiple files</translation>
     </message>
 </context>
 <context>
@@ -1200,6 +1560,36 @@ or click to open</translation>
         <source>Erreur de traitement</source>
         <translation>Processing error</translation>
     </message>
+    <message>
+        <location filename="../screens/processing.py" line="83"/>
+        <source>Progression de l&apos;analyse</source>
+        <translation>Analysis progress</translation>
+    </message>
+    <message>
+        <location filename="../screens/processing.py" line="86"/>
+        <source>Barre de progression indiquant l&apos;avancement de la détection des entités</source>
+        <translation>Progress bar showing the progress of entity detection</translation>
+    </message>
+    <message>
+        <location filename="../screens/processing.py" line="143"/>
+        <source>Annuler le traitement</source>
+        <translation>Cancel processing</translation>
+    </message>
+    <message>
+        <location filename="../screens/processing.py" line="145"/>
+        <source>Annule le traitement en cours et retourne à l&apos;écran d&apos;accueil</source>
+        <translation>Cancels the current processing and returns to the home screen</translation>
+    </message>
+    <message>
+        <location filename="../screens/processing.py" line="153"/>
+        <source>Continuer vers la validation</source>
+        <translation>Continue to validation</translation>
+    </message>
+    <message>
+        <location filename="../screens/processing.py" line="155"/>
+        <source>Passe à l&apos;étape de validation des entités détectées</source>
+        <translation>Goes to the validation step for the detected entities</translation>
+    </message>
 </context>
 <context>
     <name>ResultsScreen</name>
@@ -1242,6 +1632,41 @@ or click to open</translation>
         <location filename="../screens/results.py" line="259"/>
         <source>Erreur lors de l&apos;enregistrement.</source>
         <translation>Error while saving.</translation>
+    </message>
+    <message>
+        <location filename="../screens/results.py" line="96"/>
+        <source>Affiche le contenu du document après pseudonymisation avec les entités surlignées</source>
+        <translation>Displays the document&apos;s content after pseudonymization, with the entities highlighted</translation>
+    </message>
+    <message>
+        <location filename="../screens/results.py" line="111"/>
+        <source>Retourne à l&apos;écran d&apos;accueil pour traiter un nouveau document</source>
+        <translation>Returns to the home screen to process a new document</translation>
+    </message>
+    <message>
+        <location filename="../screens/results.py" line="118"/>
+        <source>Enregistrer le document</source>
+        <translation>Save document</translation>
+    </message>
+    <message>
+        <location filename="../screens/results.py" line="120"/>
+        <source>Enregistre le document pseudonymisé sur le disque</source>
+        <translation>Saves the pseudonymized document to disk</translation>
+    </message>
+    <message>
+        <location filename="../screens/results.py" line="138"/>
+        <source>Personnes</source>
+        <translation>Persons</translation>
+    </message>
+    <message>
+        <location filename="../screens/results.py" line="141"/>
+        <source>Lieux</source>
+        <translation>Locations</translation>
+    </message>
+    <message>
+        <location filename="../screens/results.py" line="145"/>
+        <source>Organisations</source>
+        <translation>Organizations</translation>
     </message>
 </context>
 <context>
@@ -1424,6 +1849,211 @@ or click to open</translation>
         <source>SQLite (*.db);;Tous (*)</source>
         <translation>SQLite (*.db);;All (*)</translation>
     </message>
+    <message>
+        <location filename="../screens/settings.py" line="107"/>
+        <source>Langue de l&apos;interface</source>
+        <translation>Interface language</translation>
+    </message>
+    <message>
+        <location filename="../screens/settings.py" line="109"/>
+        <source>Choisir la langue d&apos;affichage de l&apos;application</source>
+        <translation>Choose the application&apos;s display language</translation>
+    </message>
+    <message>
+        <location filename="../screens/settings.py" line="155"/>
+        <source>Thème de pseudonymes</source>
+        <translation>Pseudonym theme</translation>
+    </message>
+    <message>
+        <location filename="../screens/settings.py" line="157"/>
+        <source>Choisir le thème pour la génération des pseudonymes</source>
+        <translation>Choose the theme used to generate pseudonyms</translation>
+    </message>
+    <message>
+        <location filename="../screens/settings.py" line="191"/>
+        <source>Poursuivre le traitement des fichiers suivants si un fichier échoue</source>
+        <translation>Keep processing the next files if one file fails</translation>
+    </message>
+    <message>
+        <location filename="../screens/settings.py" line="204"/>
+        <source>Nombre de processus parallèles</source>
+        <translation>Number of parallel processes</translation>
+    </message>
+    <message>
+        <location filename="../screens/settings.py" line="207"/>
+        <source>Nombre de fichiers à traiter simultanément (1-8)</source>
+        <translation>Number of files to process at the same time (1-8)</translation>
+    </message>
+    <message>
+        <location filename="../screens/settings.py" line="310"/>
+        <source>Neutre / Générique (PER-001, LOC-001)</source>
+        <translation>Neutral / Generic (PER-001, LOC-001)</translation>
+    </message>
+    <message>
+        <location filename="../screens/settings.py" line="275"/>
+        <source>Ouvrir un fichier</source>
+        <translation>Open a file</translation>
+    </message>
+    <message>
+        <location filename="../screens/settings.py" line="275"/>
+        <source>Aide</source>
+        <translation>Help</translation>
+    </message>
+    <message>
+        <location filename="../screens/settings.py" line="275"/>
+        <source>Ouvrir le traitement par lot</source>
+        <translation>Open batch processing</translation>
+    </message>
+    <message>
+        <location filename="../screens/settings.py" line="275"/>
+        <source>Accepter l&apos;entité courante</source>
+        <translation>Accept current entity</translation>
+    </message>
+    <message>
+        <location filename="../screens/settings.py" line="275"/>
+        <source>Rejeter l&apos;entité courante</source>
+        <translation>Reject current entity</translation>
+    </message>
+    <message>
+        <location filename="../screens/settings.py" line="275"/>
+        <source>Accepter toutes les entités</source>
+        <translation>Accept all entities</translation>
+    </message>
+    <message>
+        <location filename="../screens/settings.py" line="275"/>
+        <source>Rejeter toutes les entités</source>
+        <translation>Reject all entities</translation>
+    </message>
+    <message>
+        <location filename="../screens/settings.py" line="275"/>
+        <source>Annuler</source>
+        <translation>Undo</translation>
+    </message>
+    <message>
+        <location filename="../screens/settings.py" line="275"/>
+        <source>Rétablir</source>
+        <translation>Redo</translation>
+    </message>
+    <message>
+        <location filename="../screens/settings.py" line="275"/>
+        <source>Rechercher</source>
+        <translation>Search</translation>
+    </message>
+    <message>
+        <location filename="../screens/settings.py" line="275"/>
+        <source>Activer la navigation / Accepter l&apos;entité</source>
+        <translation>Enter navigation / Accept entity</translation>
+    </message>
+    <message>
+        <location filename="../screens/settings.py" line="275"/>
+        <source>Entité suivante</source>
+        <translation>Next entity</translation>
+    </message>
+    <message>
+        <location filename="../screens/settings.py" line="275"/>
+        <source>Entité précédente</source>
+        <translation>Previous entity</translation>
+    </message>
+    <message>
+        <location filename="../screens/settings.py" line="275"/>
+        <source>Rejeter l&apos;entité</source>
+        <translation>Reject entity</translation>
+    </message>
+    <message>
+        <location filename="../screens/settings.py" line="275"/>
+        <source>Quitter le mode navigation</source>
+        <translation>Exit navigation mode</translation>
+    </message>
+    <message>
+        <location filename="../screens/settings.py" line="275"/>
+        <source>Zoom avant</source>
+        <translation>Zoom in</translation>
+    </message>
+    <message>
+        <location filename="../screens/settings.py" line="275"/>
+        <source>Zoom arrière</source>
+        <translation>Zoom out</translation>
+    </message>
+    <message>
+        <location filename="../screens/settings.py" line="275"/>
+        <source>Enregistrer le document</source>
+        <translation>Save document</translation>
+    </message>
+    <message>
+        <location filename="../screens/settings.py" line="275"/>
+        <source>Nouveau document</source>
+        <translation>New document</translation>
+    </message>
+    <message>
+        <location filename="../screens/settings.py" line="275"/>
+        <source>Ouvrir la base de données</source>
+        <translation>Open database</translation>
+    </message>
+    <message>
+        <location filename="../screens/settings.py" line="275"/>
+        <source>Parcourir le dossier</source>
+        <translation>Browse folder</translation>
+    </message>
+    <message>
+        <location filename="../screens/settings.py" line="275"/>
+        <source>Ajouter des fichiers</source>
+        <translation>Add files</translation>
+    </message>
+    <message>
+        <location filename="../screens/settings.py" line="275"/>
+        <source>Démarrer le traitement</source>
+        <translation>Start processing</translation>
+    </message>
+    <message>
+        <location filename="../screens/settings.py" line="275"/>
+        <source>Ouvrir une base de données</source>
+        <translation>Open a database</translation>
+    </message>
+    <message>
+        <location filename="../screens/settings.py" line="275"/>
+        <source>Supprimer l&apos;entité sélectionnée</source>
+        <translation>Delete selected entity</translation>
+    </message>
+    <message>
+        <location filename="../screens/settings.py" line="275"/>
+        <source>Exporter en CSV</source>
+        <translation>Export to CSV</translation>
+    </message>
+    <message>
+        <location filename="../screens/settings.py" line="275"/>
+        <source>Enregistrer les paramètres</source>
+        <translation>Save settings</translation>
+    </message>
+    <message>
+        <location filename="../screens/settings.py" line="261"/>
+        <source>Général</source>
+        <translation>Global</translation>
+    </message>
+    <message>
+        <location filename="../screens/settings.py" line="261"/>
+        <source>Accueil</source>
+        <translation>Home</translation>
+    </message>
+    <message>
+        <location filename="../screens/settings.py" line="261"/>
+        <source>Validation</source>
+        <translation>Validation</translation>
+    </message>
+    <message>
+        <location filename="../screens/settings.py" line="261"/>
+        <source>Mode navigation</source>
+        <translation>Navigation Mode</translation>
+    </message>
+    <message>
+        <location filename="../screens/settings.py" line="261"/>
+        <source>Éditeur</source>
+        <translation>Editor</translation>
+    </message>
+    <message>
+        <location filename="../screens/settings.py" line="261"/>
+        <source>Résultats</source>
+        <translation>Results</translation>
+    </message>
 </context>
 <context>
     <name>StepIndicator</name>
@@ -1458,6 +2088,16 @@ or click to open</translation>
         <location filename="../widgets/step_indicator.py" line="220"/>
         <source>Résultat</source>
         <translation>Result</translation>
+    </message>
+    <message>
+        <location filename="../widgets/step_indicator.py" line="52"/>
+        <source>Indicateur de progression</source>
+        <translation>Progress indicator</translation>
+    </message>
+    <message>
+        <location filename="../widgets/step_indicator.py" line="219"/>
+        <source>Étape {step} sur {total}: {label}</source>
+        <translation>Step {step} of {total}: {label}</translation>
     </message>
 </context>
 <context>
@@ -1697,6 +2337,81 @@ Continue anyway?</translation>
         <source>Valider et continuer ▶</source>
         <translation>Validate and continue ▶</translation>
     </message>
+    <message>
+        <location filename="../screens/validation.py" line="101"/>
+        <source>Document précédent</source>
+        <translation>Previous document</translation>
+    </message>
+    <message>
+        <location filename="../screens/validation.py" line="103"/>
+        <source>Affiche le document précédemment validé</source>
+        <translation>Displays the previously validated document</translation>
+    </message>
+    <message>
+        <location filename="../screens/validation.py" line="112"/>
+        <source>Indicateur de document</source>
+        <translation>Document indicator</translation>
+    </message>
+    <message>
+        <location filename="../screens/validation.py" line="114"/>
+        <source>Affiche le numéro du document en cours dans le lot</source>
+        <translation>Displays the number of the current document in the batch</translation>
+    </message>
+    <message>
+        <location filename="../screens/validation.py" line="123"/>
+        <source>Document suivant</source>
+        <translation>Next document</translation>
+    </message>
+    <message>
+        <location filename="../screens/validation.py" line="125"/>
+        <source>Affiche le document suivant déjà validé</source>
+        <translation>Displays the next document already validated</translation>
+    </message>
+    <message>
+        <location filename="../screens/validation.py" line="160"/>
+        <source>Progression de la finalisation</source>
+        <translation>Finalization progress</translation>
+    </message>
+    <message>
+        <location filename="../screens/validation.py" line="164"/>
+        <source>Barre de progression indiquant l&apos;avancement de la génération du document final</source>
+        <translation>Progress bar showing the progress of the final document&apos;s generation</translation>
+    </message>
+    <message>
+        <location filename="../screens/validation.py" line="185"/>
+        <source>Annule l&apos;ensemble du traitement par lot</source>
+        <translation>Cancels the whole batch</translation>
+    </message>
+    <message>
+        <location filename="../screens/validation.py" line="196"/>
+        <source>Retourne à l&apos;écran d&apos;analyse (les modifications seront perdues)</source>
+        <translation>Returns to the analysis screen (changes will be lost)</translation>
+    </message>
+    <message>
+        <location filename="../screens/validation.py" line="212"/>
+        <source>Finaliser la pseudonymisation</source>
+        <translation>Finalize pseudonymization</translation>
+    </message>
+    <message>
+        <location filename="../screens/validation.py" line="214"/>
+        <source>Lance la pseudonymisation du document avec les entités validées</source>
+        <translation>Starts pseudonymizing the document with the validated entities</translation>
+    </message>
+    <message>
+        <location filename="../screens/validation.py" line="240"/>
+        <source>Ce document a déjà été validé. Les modifications faites ici ne seront pas appliquées. Revenez au document en attente de validation avec le bouton Suivant.</source>
+        <translation>This document has already been validated. Changes made here will not be applied. Go back to the document waiting for validation with the Next button.</translation>
+    </message>
+    <message>
+        <location filename="../screens/validation.py" line="1028"/>
+        <source>Tous les documents traités seront annulés. Aucun fichier de sortie ne sera conservé.</source>
+        <translation>All processed documents will be canceled. No output file will be kept.</translation>
+    </message>
+    <message>
+        <location filename="../screens/validation.py" line="1041"/>
+        <source>Document %1 de %2</source>
+        <translation>Document %1 of %2</translation>
+    </message>
 </context>
 <context>
     <name>ShortcutsHelpDialog</name>
@@ -1859,6 +2574,36 @@ Continue anyway?</translation>
     <message>
         <source>Enregistrer les paramètres</source>
         <translation>Save settings</translation>
+    </message>
+    <message>
+        <location filename="../dialogs/shortcuts_help.py" line="78"/>
+        <source>Général</source>
+        <translation>Global</translation>
+    </message>
+    <message>
+        <location filename="../dialogs/shortcuts_help.py" line="78"/>
+        <source>Accueil</source>
+        <translation>Home</translation>
+    </message>
+    <message>
+        <location filename="../dialogs/shortcuts_help.py" line="78"/>
+        <source>Validation</source>
+        <translation>Validation</translation>
+    </message>
+    <message>
+        <location filename="../dialogs/shortcuts_help.py" line="78"/>
+        <source>Mode navigation</source>
+        <translation>Navigation mode</translation>
+    </message>
+    <message>
+        <location filename="../dialogs/shortcuts_help.py" line="78"/>
+        <source>Éditeur</source>
+        <translation>Editor</translation>
+    </message>
+    <message>
+        <location filename="../dialogs/shortcuts_help.py" line="78"/>
+        <source>Résultats</source>
+        <translation>Results</translation>
     </message>
 </context>
 </TS>

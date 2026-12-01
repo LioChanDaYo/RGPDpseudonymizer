@@ -355,11 +355,6 @@ def is_finished(entry: tuple[str, str | None]) -> bool:
 # ---------------------------------------------------------------------------
 
 
-@pytest.mark.xfail(
-    strict=True,
-    raises=AssertionError,
-    reason="Story 16.2 tests first: a text has no English",
-)
 def test_g3a_every_pair_has_a_finished_english() -> None:
     pairs, unresolved = code_pairs(gui_calls(), load_registry())
     en = load_ts("en")
@@ -378,11 +373,6 @@ def test_g3a_every_pair_has_a_finished_english() -> None:
     )
 
 
-@pytest.mark.xfail(
-    strict=True,
-    raises=AssertionError,
-    reason="Story 16.2 tests first: a text has no English",
-)
 def test_g3b_every_variable_call_is_known() -> None:
     calls = gui_calls()
     seen: set[tuple[str, str, str]] = set()
@@ -415,11 +405,6 @@ def test_g3b_every_variable_call_is_known() -> None:
 # ---------------------------------------------------------------------------
 
 
-@pytest.mark.xfail(
-    strict=True,
-    raises=AssertionError,
-    reason="Story 16.2 tests first: a text has no English",
-)
 def test_g4_fr_ts_holds_the_keys_of_en_ts_unfinished() -> None:
     en = load_ts("en")
     fr = load_ts("fr")
