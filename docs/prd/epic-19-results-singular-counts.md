@@ -12,7 +12,7 @@
 
 ## Scope Rule
 
-One story, Story 19.1: the three count labels of the results screen use the singular for a count of 1, in French and in English. Nothing else. Out of scope: every other place that writes a count next to a plural word (listed below, each sent to Lionel as a question, none in this epic unless he says so); any other text of the results screen; the screen-reader texts; the command line.
+One story, Story 19.1: the three count labels of the results screen use the singular for a count of 1, in French and in English. Nothing else. Out of scope: every other place that writes a count next to a plural word (listed below for a decision; none is in scope unless Lionel adds it); any other text of the results screen; the screen-reader texts; the command line.
 
 Lionel's decision, word for word:
 
@@ -22,7 +22,7 @@ What it means:
 
 - The three French singulars are approved word for word: « Personne », « Lieu », « Organisation ».
 - The English singulars are "Person", "Location", "Organization". The English is checked by the PO, not by Lionel, as in Story 16.2.
-- The rule is **a count equal to 1 takes the singular; every other count, 0 included, keeps today's plural**. French grammar puts 0 in the singular too; Lionel's decision keeps « 0 Personnes », so the code says `== 1`, never `< 2`.
+- The rule is **a count equal to 1 takes the singular; every other count, 0 included, keeps today's plural**. French grammar puts 0 in the singular too; Lionel's decision keeps « 0 Personnes », so the code tests `== 1`; a `< 2` test would change the « 0 » labels.
 
 ---
 
@@ -50,7 +50,7 @@ PM checked on origin/main `e2c6838`, 2026-12-02, worktree `rgpd-wt-19`. Probes: 
 - Qt's French plural rule puts 0 in the singular. A French translator with numerus entries, built by `pyside6-lrelease` from a scratch `.ts`, gives `['0 Personne', '1 Personne', '2 Personnes']`, `['0 Lieu', '1 Lieu', '2 Lieux']`, `['0 Organisation', '1 Organisation', '2 Organisations']` (probe B). That changes the « 0 » labels, which Lionel kept. English gives `['0 Persons', '1 Person', '2 Persons']` (probe C).
 - The explicit choice needs no translator for French, leaves `fr.qm` unchanged, keeps the existing plural keys and their English, adds three `ResultsScreen` keys, and follows Story 11.5's pattern.
 
-**Other places that write a count next to a plural word** (PM, read in the code of `gdpr_pseudonymizer/`, 2026-12-02; none is in this epic; each goes to Lionel as a question):
+**Other places that write a count next to a plural word** (PM, read in the code of `gdpr_pseudonymizer/` (`cli/`, `gui/`, `validation/`, `core/`, `data/`, `nlp/`, `pseudonym/`, `utils/`), 2026-12-02; the command line's messages are English only, its gettext layer `cli/i18n.py` translates help texts only; listed for a decision; none is in scope unless Lionel adds it):
 
 Wrong for a count of 1, desktop app (French, and English where named):
 
@@ -163,7 +163,7 @@ Story 19.1 lands on main with its CHANGELOG `[Unreleased]` entry and ships with 
 
 ## Observations (outside this epic, for Lionel to decide if he wants)
 
-- Read in the code, not run: `retranslateUi` (`results.py:131-145`) writes « 0 » in the three labels on every language change, and `show_results` does not keep the counts, so switching the language in Settings after a document shows « 0 » for every type until the next document. The statistics line (`:199-206`) is not re-translated either. It is the same family as `UX-162-01` (texts that stay in the old language after a switch, put on the backlog by Lionel on 2026-12-02). Story 19.1 does not change it.
+- Read in the code, not run: `retranslateUi` (`results.py:131-145`) writes « 0 » in the three labels on every language change, and `show_results` does not keep the counts, so after a language switch the three labels would read « 0 » until the next document. Not checked: whether the results screen of that document can be shown again after Settings. The statistics line (`:199-206`) is not re-translated either. It is the same family as `UX-162-01` (texts that stay in the old language after a switch, put on the backlog by Lionel on 2026-12-02). Story 19.1 does not change it.
 
 ## Definition of Done
 
