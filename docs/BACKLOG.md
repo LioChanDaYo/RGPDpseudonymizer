@@ -919,6 +919,15 @@ Items found during a story, kept out of its scope, that are not test gaps. Each 
 **Pull trigger:** The next change to that rule, or a user report of slowness.
 **Decision:** Lionel, 2026-11-26, in the same question as TD-011 ("The P3 speed finding to the backlog too."). His answer: "a", the backlog.
 
+#### TD-013: A language switch in Settings leaves the screen-reader texts in the old language until restart ⏸️ Until a user reports it or the language switch changes
+**Source:** Story 16.2 QA, UX-162-01 (QA Results; `docs/qa/gates/16.2-texts-with-no-english.yml`), 2026-12-01
+**Description:** Choosing another language in Settings while the app runs (`gdpr_pseudonymizer/gui/screens/settings.py:397`, `_on_language_changed`, which calls `switch_language` at l.407; `gui/i18n/translator.py:102`) installs the new translator, and Qt sends a `LanguageChange` event; each screen's own `changeEvent` then calls its `retranslateUi`, which sets its visible texts again (for example `MainWindow.changeEvent`, `gui/main_window.py:283`, calls `retranslateUi`, l.249). No `retranslateUi` sets a screen-reader name or description again, apart from two widgets of the database screen (`gui/screens/database.py:315-316`, `:326-327`). `MainWindow.retranslateUi` sets the « Fichiers récents » menu title again (l.260) but does not rebuild its items, so the placeholder « (aucun fichier récent) », built by `_rebuild_recent_menu` (l.402, its text at l.406), keeps the old language. QA's probe (the app started in French, switched to English through the settings handler, 7 screens swept): 90 distinct screen-reader names and descriptions stay French, 77 of them Story 16.2's and 13 that had English before (« Éditeur de document »), and the menu line too. The visible texts and the review rows read aloud do switch. Texts from earlier stories behave the same way.
+**Impact:** Always, after a language change in Settings, until the app restarts: a screen reader reads the old language, and the File menu shows the old placeholder when there is no recent file. Starting the app in the chosen language is correct: `gui/app.py` installs the translator (l.79) before it builds the window (l.89).
+**Where:** the `retranslateUi` method of each screen and widget (e.g. `gui/screens/batch.py:511`); `gui/main_window.py`, `retranslateUi` (l.249) and `_rebuild_recent_menu` (l.402).
+**Fix direction:** From QA: on `LanguageChange`, set the screen-reader names and descriptions again, and rebuild the recent-files placeholder.
+**Pull trigger:** A user report, or the next change to the language switch.
+**Decision:** Lionel, 2026-12-02. The question asked: "Should the screen-reader texts after a language switch go on the backlog, as a line to fix when someone needs it?" His answer: "yes, backlog".
+
 ---
 
 ## 🚀 Epic 2+ Planned Features
