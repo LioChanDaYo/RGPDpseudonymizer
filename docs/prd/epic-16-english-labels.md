@@ -1,6 +1,6 @@
 # Epic 16: English Labels That Show in French - Brownfield Enhancement
 
-**Epic Goal:** In the desktop app set to English, every text shows English. Story 16.1: the 29 labels whose English translation already exists show that English (today their translation key was broken when the texts were extracted, so they show the French), the 9 of them whose English holds the broken escape get their symbol back, and 5 labels of the same cause get English. Story 16.2: every other text with no English gets it, apart from the three file filters left out on purpose, and a guard checks that every `self.tr` source has an `en.ts` key. No French wording changes.
+**Epic Goal:** In the desktop app set to English, every text shows English. Story 16.1: the 29 labels whose English translation already exists show that English (today their translation key was broken when the texts were extracted, so they show the French), the 9 of them whose English holds the broken escape get their symbol back, and 5 labels of the same cause get English. Story 16.2: every other text with no English gets it, apart from the three file filters left out on purpose, and a guard checks that every `self.tr` source has an `en.ts` key. No French wording changes, apart from what Lionel approved word for word for Story 16.2 on 2026-12-01 (the 9 shortcut group titles, one screen-reader description; Scope Rule).
 
 **Target Release:** the next release (none is planned). Order on main: Story 15.1, then Story 16.1, then Story 14.1 (rebased on both), then Story 16.2. No tag and no PyPI release without Lionel's explicit go.
 **Predecessor:** Epic 15 (Story 15.1, the review list matches the written file), approved and not merged yet. Epics 12 (Windows installer) and 13 (place pseudonyms) are done and also target the next release.
@@ -18,6 +18,7 @@ Lionel's decisions, word for word:
 
 - Lionel, 2026-11-23. The question asked: "Should the 29 English labels that show in French be fixed in their own small story, before Story 14.1?" His answer: "yes".
 - Lionel, 2026-11-24. The question asked: "Should the 121 texts with no English get their own story, 16.2, right after 14.1?" What he saw with it: 121 `tr()` calls (113 distinct) never added to `en.ts`, about 82 of them screen-reader names or descriptions, plus visible ones such as « Personnes / Lieux / Organisations », « en attente / accepté », « Annulé », « Document %1 de %2 ». His answer: "yes".
+- Lionel, 2026-12-01 (Story 16.2's questions; **this widens the Scope Rule** for Story 16.2, which said it would not touch the group names). Asked whether the shortcut group names should show in French in the French app (F1 window and settings shortcut list), as « Général », « Accueil », « Validation », « Mode navigation », « Éditeur », « Résultats », « Traitement par lot », « Base de données », « Paramètres », his answer: "yes except for "mode navigation", because i'm not sure what "navigation mode" refers to"; once it was explained, asked whether the title should be « Mode navigation », matching the app's explanation text: "yes, a". All 9 are approved word for word. Asked whether the batch cancel button's screen-reader description « Annule le traitement en conservant les documents déjà traités » should become « Annule le traitement. Aucun fichier de sortie ne sera conservé. »: "yes".
 
 Decisions on English text (orchestrator, 2026-11-24). They change English only and no French wording, so they were not put to Lionel: he validates French product texts only.
 
@@ -149,7 +150,7 @@ Lionel, 2026-11-24: "yes" (Scope Rule above). Ordered after Story 14.1.
 - **The 7 `tr()` calls that take a variable** (`dialogs/shortcuts_help.py:77`, `:86`, `:115`; `screens/settings.py:258`, `:272`, `:333`, `:335`) are not in the 121: a reading of the code cannot see their source. Their text comes from `gui/accessibility/shortcuts.py`: the group names and actions of `get_all_shortcuts()` (9 groups, 33 distinct actions) and `NAVIGATION_MODE_DESCRIPTION`. Resolved from the registry and asked of `en.qm` (`pm162.log`):
   - in `ShortcutsHelpDialog`, 35 of 43 values have English. The 8 others are group names already written in English (« Global », « Home », « Validation », « Editor », « Results », « Batch », « Database », « Settings »), so the English app shows them right with no key;
   - in `SettingsScreen` (the shortcut list on the settings screen), 36 of 42 values have no English: 27 actions whose English is in `en.ts` under other contexts (all 27 under `ShortcutsHelpDialog`, some also under `MainWindow`, `BatchScreen` or `ResultsScreen`) and none under `SettingsScreen`, so the English app shows them in French, and the 9 group names. These were outside the 121 Lionel saw. Their English is English only, so it follows the same rule as the rest of the story.
-- **Found, for Lionel to know (not in scope).** The French app shows the shortcut group names in English (« Global », « Home », « Navigation Mode »…) in the shortcuts window and on the settings screen: the registry's names are English and French loads no file. Changing them would be French wording, so it is his call; Story 16.2 does not touch it.
+- **Found, for Lionel to know.** The French app shows the shortcut group names in English (« Global », « Home », « Navigation Mode »…) in the shortcuts window and on the settings screen: the registry's names are English and French loads no file. Changing them would be French wording, so it was his call. **Brought into Story 16.2 by Lionel on 2026-12-01** (Scope Rule): the 9 French titles, word for word.
 - **`fr.ts` lacks the 40 `ShortcutsHelpDialog` entries** that `en.ts` has. French loads no file, so nothing changes on screen.
 - **The three file-dialog filters** are in `en.ts`, so they pass a guard on `en.ts` keys, and they are left out of `en.qm` on purpose at every build (`BACKLOG-EN-QM`).
 
@@ -163,7 +164,7 @@ Lionel, 2026-11-24: "yes" (Scope Rule above). Ordered after Story 14.1.
 - **Re-measure first.** The counts above were taken on `1bb6f57`. Stories 15.1, 16.1 and 14.1 add texts of their own, so the SM re-measures on main after all three are merged, with a probe of its own.
 - **Rebuild the `.qm` files the way Story 11.5 did**, after the rebase on Story 14.1: hand edits, no `pyside6-lupdate`, `filter_ts_1014.py`, `pyside6-lrelease`; `fr.qm` byte-identical; `qm_compare.py`: the new `en.qm` differs from main's only in the new messages.
 - Ships with the next release (none is planned), with a CHANGELOG `[Unreleased]` entry.
-- Out of scope: any French wording change, including the English group names in the French app; the three file filters; detection, review logic and written output.
+- Out of scope: any French wording change other than those Lionel approved word for word on 2026-12-01 (the 9 shortcut group titles and the batch cancel button's screen-reader description, Scope Rule); the three file filters; detection, review logic and written output.
 
 **Acceptance (Story 16.2):**
 
@@ -175,7 +176,7 @@ Lionel, 2026-11-24: "yes" (Scope Rule above). Ordered after Story 14.1.
 6. Tests first on CI; full CI green; QA review; one read-only Codex review of the final head, with a Codex stopping rule written in the story.
 7. Story 16.2 merged after Story 14.1, with `en.qm` rebuilt after the rebase.
 8. CHANGELOG `[Unreleased]` entry.
-9. Before the release, Lionel's hand check of the English app passes: the results counts, the review status tags, the batch screen and the shortcut list on the settings screen show English.
+9. Before the release, Lionel's hand check of the English app passes: the results counts, the batch screen and the shortcut list on the settings screen show English. The review status tags are never on screen (Story 16.2's SM: a screen reader reads them), so they are checked by the story's tests and, optionally, with Windows Narrator (PO, 2026-12-01, aligned with Story 16.2's AC9).
 
 ---
 
@@ -196,7 +197,7 @@ Order on main: Story 15.1, Story 16.1, Story 14.1 (rebased on both), Story 16.2,
 
 ## Compatibility Requirements
 
-- [ ] The French app shows exactly what it shows today.
+- [ ] The French app shows exactly what it shows today, apart from the French that Lionel approved word for word on 2026-12-01 (Story 16.2: the 9 shortcut group titles and the batch cancel button's screen-reader description).
 - [ ] English changes only by the 9 symbols put back and the 5 new labels (Story 16.1) and the new English of Story 16.2, written by the SM and checked by the PO.
 - [ ] No CLI change, no mapping-table schema or file format change; the `.qm` files are still found where `translator.py` looks for them, in the package and in the standalone builds.
 

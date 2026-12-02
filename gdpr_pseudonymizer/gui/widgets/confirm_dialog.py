@@ -19,11 +19,13 @@ class ConfirmDialog(QDialog):
         title: str,
         message: str,
         confirm_label: str,
-        cancel_label: str = "Annuler",
+        cancel_label: str | None = None,
         confirm_style: str = "",
         parent: object = None,
     ) -> None:
         super().__init__(parent)  # type: ignore[arg-type]
+        if cancel_label is None:
+            cancel_label = self.tr("Annuler")
         self.setWindowTitle(title)
         self.setMinimumWidth(350)
         self.setModal(True)

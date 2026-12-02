@@ -103,6 +103,21 @@ EDITOR_SHORTCUTS = [
 ]
 
 
+# French title shown for each group (Story 16.2, approved by Lionel on
+# 2026-12-01). The keys of get_all_shortcuts() stay the groups' ids.
+GROUP_TITLES: dict[str, str] = {
+    "Global": "Général",
+    "Home": "Accueil",
+    "Validation": "Validation",
+    "Navigation Mode": "Mode navigation",
+    "Editor": "Éditeur",
+    "Results": "Résultats",
+    "Batch": "Traitement par lot",
+    "Database": "Base de données",
+    "Settings": "Paramètres",
+}
+
+
 def get_all_shortcuts() -> dict[str, list[ShortcutDefinition]]:
     """Get all shortcut definitions organized by screen.
 

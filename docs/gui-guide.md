@@ -80,7 +80,7 @@ After finalizing validation, the results screen shows:
 
 - Pseudonymized document preview with highlighted pseudonyms
 - Entity type breakdown (PERSON, LOCATION, ORG with color indicators)
-- **"Enregistrer sous..."** button to save the pseudonymized document
+- **"Save as..."** button to save the pseudonymized document
 
 ---
 
@@ -108,7 +108,7 @@ Entities are color-coded by type (designed to be color-blind safe):
 | ✗ | Rejected |
 | ✎ | Modified |
 
-Known entities (already in the database) show a "déjà connu" badge.
+Known entities (already in the database) show an "already known" badge.
 
 ### Reviewing Entities
 
@@ -140,9 +140,9 @@ Known entities (already in the database) show a "déjà connu" badge.
 **Using the sidebar:**
 
 - Check multiple entities using their checkboxes
-- Click **"Accepter la sélection"** or **"Rejeter la sélection"**
-- Click **"Tout accepter : PERSONNES"** (or LOCATIONS/ORGANISATIONS) to accept all pending of a type
-- Click **"Accepter les déjà connues"** to accept all known entities
+- Click **"Accept selection"** or **"Reject selection"**
+- Click **"Accept all: PERSONS"** (or LOCATIONS/ORGANIZATIONS) to accept all pending of a type
+- Click **"Accept already known"** to accept all known entities
 
 **Using keyboard shortcuts:**
 
@@ -165,9 +165,9 @@ Use the filter field at the top of the sidebar to search entities by text. Type 
 
 ### Finalizing
 
-When all entities have been reviewed (the pending counter shows "Toutes vérifiées"):
+When all entities have been reviewed (the pending counter shows "All verified"):
 
-1. Click **"Finaliser"** at the bottom of the screen
+1. Click **"Finalize ▶"** at the bottom of the screen
 2. A summary dialog confirms your changes
 3. The document is pseudonymized and the results screen appears
 
@@ -181,14 +181,14 @@ When all entities have been reviewed (the pending counter shows "Toutes vérifi�
 2. Choose a folder or select multiple files
 3. The app discovers all supported files (`.txt`, `.md`, `.pdf`, `.docx`, `.xlsx`, `.csv`), excluding already-pseudonymized files (`*_pseudonymized*`)
 4. Set the output directory (defaults to `{input}/_pseudonymized/`)
-5. Optionally enable **"Valider les entités par document"** to review entities per document
+5. Optionally enable **"Validate entities per document"** to review entities per document
 
 ### Step 2: Processing Dashboard
 
 The batch screen shows:
 
 - **Overall progress bar** with percentage
-- **Per-document table** with status transitions: En attente → En cours → Traité / Erreur
+- **Per-document table** with status transitions: Waiting → In progress → Processed / Error
 - **Estimated time remaining**
 - **Pause/Resume** and **Cancel** controls
 
@@ -196,12 +196,12 @@ The batch screen shows:
 
 If validation is enabled, the batch pauses after each document's entity detection:
 
-- A "Document X de Y" indicator shows your position
-- Use **Précédent/Suivant** buttons to navigate between documents
+- A "Document X of Y" indicator shows your position
+- Use the **◀ Previous/Next ▶** buttons to navigate between documents
 - Review and validate entities as in single-document mode
-- Click **"Valider et continuer"** to proceed to the next document
-- Click **"Valider et terminer"** on the last document
-- Click **"Annuler le lot"** to cancel remaining documents
+- Click **"Validate and continue ▶"** to proceed to the next document
+- Click **"Validate and finish ▶"** on the last document
+- Click **"Cancel batch"** to cancel remaining documents
 
 ### Step 4: Summary & Export
 
@@ -227,13 +227,13 @@ Access via **Tools > Database Management** from the menu bar.
 ### Deleting Entities (GDPR Article 17)
 
 1. Select entities using checkboxes
-2. Click **"Supprimer"**
+2. Click **"Delete selection"**
 3. Confirm in the dialog
 4. An ERASURE audit log entry is created for compliance
 
 ### Exporting
 
-Click **"Exporter CSV"** to export the entity list as a CSV file with columns: entity_id, entity_type, full_name, pseudonym_full, first_seen.
+Click **"Export"** to export the entity list as a CSV file with columns: entity_id, entity_type, full_name, pseudonym_full, first_seen.
 
 ### Recent Databases
 

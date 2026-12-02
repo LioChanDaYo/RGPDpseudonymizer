@@ -419,7 +419,7 @@ class BatchScreen(QWidget):
         # Accessibility support (AC2 - Task 4.2)
         self._cancel_btn.setAccessibleName(self.tr("Annuler le traitement par lot"))
         self._cancel_btn.setAccessibleDescription(
-            self.tr("Annule le traitement en conservant les documents déjà traités")
+            self.tr("Annule le traitement. Aucun fichier de sortie ne sera conservé.")
         )
         ctrl_row.addWidget(self._cancel_btn)
 

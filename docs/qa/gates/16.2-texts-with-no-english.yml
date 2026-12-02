@@ -1,0 +1,83 @@
+schema: 1
+story: '16.2'
+story_title: 'Texts with No English Translation'
+scope: 'QA on head 91f1b74 (tests first 6aaf0ec, fix f163fc3, CHANGELOG 91f1b74), branch story/16.2-texts-with-no-english, draft PR #142, base f4d9f11. QA folder: rgpd-analysis/r162/qa (scratch trees from git archive of gdpr_pseudonymizer, pyproject.toml, tests/conftest.py, tests/unit/__init__.py, tests/unit/gui and the guard files: t_f4d9f11, t_6aaf0ec, t_91f1b74; mutant copies mut/M0 to mut/QA3; probes qa162_e2e.py, qa162_e2e_cmp.py, qa162_ac.py; logs; never committed).'
+gate: PASS
+status_reason: 'Every acceptance check holds on the head, measured with QA probes written apart from the SM, PO and dev ones: 493 pairs asked by the code all get English from the shipped en.qm (the 3 filters apart), the real app started in English as app.py starts it shows no French text on any screen, confirm window or review row, the French app changes only by the 8 titles and T22 exactly as Lionel approved them, en.qm differs from main in the 149 new messages only, and G2 gives the 31 baseline lines exactly. Three low notes, none in this story scope to fix; one is for Lionel (a language switch in Settings keeps the screen-reader texts in the old language until restart).'
+reviewer: 'Quinn (Test Architect)'
+updated: '2026-12-01T21:50:00Z'
+
+top_issues:
+  - id: 'UX-162-01'
+    severity: low
+    finding: 'Switching the language in Settings while the app runs (screens/settings.py:397-407, switch_language) leaves every screen-reader name and description in the old language until the app is restarted: the retranslateUi methods reset no accessible text (database.py apart, 4). QA probe (French start, switch to English through the settings handler, 7 screens swept): 90 distinct screen-reader texts stay French, 77 of them this story texts and 13 that had English before (« Éditeur de document »); the File menu placeholder « (aucun fichier récent) » stays French too. Visible texts and the review rows read aloud do switch. A fresh start in English is right: app.py installs the translator before building the window (app.py:76-89, then _register_screens). Frequency: always, after a language change in Settings, until restart. Older than this story (Story 16.1 texts behave the same) and outside its acceptance (AC1 checks widgets built after the language is set).'
+    suggested_action: 'Lionel decides: a follow-up story (retranslate the accessible texts and the recent-files placeholder on LanguageChange), or a backlog entry with this frequency.'
+    suggested_owner: po
+  - id: 'TEST-162-01'
+    severity: low
+    finding: 'A GROUP_TITLES value changed to another approved title (QA mutant QA2: "Home" -> « Paramètres ») passes all 15 new tests: the French app would show « Paramètres » twice. CI checks that each title has English, not that it is Lionel word; only AC3 story-time script compares GROUP_TITLES with his words (byte-equal on this head). This is the dev note on M13 and follows AC12 (no product text in tests); every other French literal of the app has the same protection.'
+    suggested_action: 'None for this story. If Lionel wants his 9 titles pinned on CI, the 9 strings become test strings and need his yes.'
+    suggested_owner: po
+  - id: 'TXT-162-01'
+    severity: low
+    finding: 'The results counts read "1 Persons", "1 Locations", "1 Organizations" for a count of 1 (probe, results screen after one document). The French « 1 Personnes » has the same plural-only form; the English is the table and the PO check; a singular needs Qt plural forms (%n) in results.py.'
+    suggested_action: 'None for this story; a backlog line if Lionel wants singular counts in both languages.'
+    suggested_owner: po
+
+waiver: { active: false }
+
+quality_score: 100
+
+expires: '2026-12-15T21:50:00Z'
+
+merge_blockers:
+  - 'CI on 91f1b74 read by QA at 21:47 UTC: lint, quality, CodeQL, ubuntu 3.11, ubuntu 3.13 and Windows green; macOS still pending. The QA commit on top changes only this gate and the story QA Results; its own CI must be green on every leg.'
+  - 'One read-only Codex review of the final head (the QA commit) under the story stopping rule; its rule 1 starts with this PASS.'
+  - 'AC10 G1 (run 46748763056 on 91f1b74) is the orchestrator comparison. QA G2 below: identical.'
+  - 'AC9: Lionel hand check before the release (not a merge gate).'
+
+merge_notes:
+  - 'Rule breaks by QA, reported first: (1) git show 91f1b74:tests/conftest.py | grep read the import and fixture lines of a file of tests/ outside the allowed folders, to know whether a scratch tree could hold it; git ls-tree checked by name that tests/__init__.py, tests/conftest.py, tests/unit/conftest.py and pyproject.toml exist. (2) pyproject.toml (a root file) and tests/conftest.py were put into the scratch trees by git archive so pytest could run there; not read beyond (1). Nothing under tests/test_corpus, held_out, final_exam or tests/accuracy was listed, opened or archived. Every Python run went through a .bat in rgpd-analysis/r162/qa (env.bat first, then env162qa.bat with a scratch HOME and USERPROFILE), the venv python.exe with -B and PYTHONDONTWRITEBYTECODE=1, pytest with -p no:cacheprovider, --ignore=tests/accuracy and --timeout=300; the probe also pointed gui.config._config_path at a scratch folder. Qt offscreen only, every window also WA_DontShowOnScreen; no dialog executed (ConfirmDialog.exec and QMessageBox.exec patched to record and return 0). No cd in a compound Bash command. After every run: .gdpr-pseudo.yaml modified 2026-11-27 19:06:30.565897900, git status --short shows Lionel two entries only, --ignored the same 50 lines.'
+  - 'AC6 tests first, on t_6aaf0ec (imports that tree, checked): 6 passed, 9 xfailed. With --runxfail: 9 failed, 6 passed, each at an AssertionError (guard :374 G3a, :405 G3b, :432 G4; Qt file :249 L3, :303 X1, :344 X2, :381 X3, :415 X4, :465 X5); 0 TypeError, AttributeError, ImportError, KeyError, Failed: PRE or timeout. The marker is in 6aaf0ec (3 + 6) and git grep on 91f1b74 prints nothing (rc 1). On the head checkout: the two new files, Story 16.1 two files, test_held_out_leakage.py, test_confirm_dialog.py, test_accessibility.py and test_entity_panel.py: 171 passed, importing C:\Users\devea\Documents\GitHub\RGPDpseudonymizer\gdpr_pseudonymizer and its gui\i18n.'
+  - 'AC1 and AC5, QA own script (qa162_ac.py, its own ast reader): 475 calls, 468 literal, the 7 variable calls of the story; 493 (context, French) pairs asked, literal plus registry (actions, the 9 titles in both contexts, the navigation text): 0 without English from the head en.qm, the 3 file-filter pairs give the empty string. en.qm compared with QTranslator against main (f4d9f11): over the head en.ts 507 messages, 149 differing, all new, main giving the empty string for each; over main en.ts 358 messages, 0 differing; every finished en.ts message apart from the filters given exactly. Rebuilt from the head en.ts with the project steps (filter_ts_1014.py removed 3, lrelease 504 finished): byte-identical to the shipped en.qm (fc /b). fr.qm sha256 9959b510 equal to main, not in the diff.'
+  - 'AC4: the story T, S and GT tables parsed from the head story file (110, 27, 12 rows; 149 distinct keys) against en.ts read as XML: 149 new messages, 0 rows without a message, 0 new messages outside the tables, 0 English differing letter for letter, all finished; 0 base messages changed or removed; 0 duplicate keys; fr.ts 507 keys equal to en.ts, all unfinished; 0 placeholder differences over the 507 finished messages.'
+  - 'AC3: every string constant of the 112 files of gdpr_pseudonymizer/ compared base to head: only shortcuts.py (GROUP_TITLES keys and values added), batch.py (T22 old French out, new in) and entity_panel.py (the f-string split: « , pseudonyme: » out, « pseudonyme », « : », « , » in) differ. GROUP_TITLES: keys equal get_all_shortcuts() keys in order; values byte-equal, in order, to the 9 titles of stopA-answers.md 2026-12-01 « Recorded: all 9 French group names approved », NFC, no no-break space. T22 byte-equal to the words Lionel was asked about. The registry actions, keys and navigation text unchanged.'
+  - 'End-to-end, QA probe qa162_e2e.py written apart from the SM, PO and dev probes. The real app as app.py builds it (install_translator, MainWindow, app._register_screens), 900 x 600, Segoe UI and Consolas loaded from C:\Windows\Fonts. Walked: the 7 screens; results after one document; the single review with a 3-name document (rows read aloud), its back window, names-left window and summary window; the batch review (counter, already-validated notice, cancel window); the batch cancel window and a cancelled summary (statuses, title); the database delete window; F1; an informational window. English, head: 0 texts equal to (or ending with) a French source whose English differs, and no French-looking text left apart from the language list own « Français »; every confirm window cancel button "Cancel"; rows « Person: Jean Dupont, pending, pseudonym: P_0 »; "Document 1 of 2", "Processing canceled", "Canceled", "Not processed", "Waiting for validation" and "Pseudonymization" (the last two through the screen tr(), the status slot needs a DocumentProcessor). English, base, same walk: 135 distinct French texts. French, base against head: only the 8 changed titles (F1 and settings) and T22 description differ; the 7 confirm windows, the rows read aloud and every other text byte-identical.'
+  - 'Widths (same probe, real Segoe UI, offscreen): at 900 x 600 no visible label or button text is wider than its widget, in English or French, base or head (221 measured texts; the tightest exactly fit, 1.00, in both languages). Rich-text and word-wrapped labels not measured.'
+  - 'Mutants by QA, each on a copy of t_91f1b74, en.qm rebuilt with the project steps where en.ts changed, the 15 new tests run. M0 unmutated: 15 passed, rebuilt en.qm byte-identical. M2 (S8 unfinished, text kept): lrelease 503 finished and 1 unfinished, G3a only. M2b (S8 unfinished and empty): lrelease 503 finished, 1 ignored; G3a, L3, X1, X2. M3 (main en.qm): L3, L4, X1, X2, X4, X5. M16 (T22 key left at the old French): G3a, G4, L3, X1. QA1 (F1 title « Éditeur » given itself as English): X1 (the settings context English differs, so the French shows as a hit). QA2 (GROUP_TITLES Home -> « Paramètres »): survives, TEST-162-01. QA3 (settings retranslate drops tr() around GROUP_TITLES[name]): G3b, X1, X2. 6 of 7 killed; the survivor is the known limitation.'
+  - 'Dev notes. M2: sound. G3a reads the type attribute, so an unfinished translation fails CI while lrelease still ships its text and the user sees English (measured above); an empty one fails L3, X1 and X2. M13: sound for « no French left in the English app » (G3a, L3, X1, X2 kill it, the settings context having no key for an English group key); it cannot see a title drifting from Lionel words to another French word (QA2), which only AC3 story-time script checks, by AC12 design.'
+  - 'G2: run 46748925163 (workflow_dispatch, reason "16.2 QA G2", on 91f1b74, success), artifact accuracy-results downloaded to the empty folder rgpd-analysis/r162/qa/g2_46748925163/. Baseline r143/acc/r45776619159/accuracy-output.txt sha256 79478a04ddb126427bba2c09cbebd613f1b929eb5b3bd7d22da50f8a6d245cb1, 129 lines, 31 bracketed; new file 129 lines, 31 bracketed, the 31 byte-identical. [Overall] P=0.8001 R=0.8474 F1=0.8231; [PERSON] P=0.9091 R=0.9789; [LOCATION] P=0.7491 R=0.8061; [ORG] P=0.5766 R=0.5849; [HELD-OUT Overall] P=0.7948 R=0.7879; [HELD-OUT PERSON] P=0.8707 R=0.9018; [HELD-OUT LOCATION] P=0.7761 R=0.7647; [HELD-OUT ORG] P=0.6304 R=0.5686.'
+  - 'AC8: CHANGELOG +1 line, the only ### Fixed of [Unreleased], after Story 18.1; byte-equal (cmp) to the story draft at ad88556 (the PO version, before Lionel yes), at 91f1b74, and to the dev changelog_draft.txt; one « … » character in each.'
+  - 'AC11 and AC13: git diff --name-only f4d9f11...91f1b74 lists the 15 files of File Locations, not fr.qm; git diff --exit-code over nlp, resources, core, cli, validation, data and tests/test_corpus rc 0. docs/gui-guide.md 16 16; the AC13 grep prints only :164.'
+  - 'The English, read as a native reader of a GDPR tool, every T, S and GT row against en.ts (which AC4 shows is the tables letter for letter): no wrong meaning, no French word left, no glossary term used two ways. "ticked" (T48) next to "When checked" (T9) follows the wording en.ts already has. No correction.'
+  - 'Not checked by QA: real screens, DPI and fonts on macOS and Linux (offscreen metrics on Windows fonts); a real batch run (statuses set through the summary slot and the screen tr()); the database replace window (its cancel button is the same default as the delete window, checked); the entity editor state announcements (T91 to T95) in a widget (translate() only, L3 and my L3); Windows Narrator; the G1 run (the orchestrator compares it); the macOS leg of 91f1b74 (pending); Codex.'
+
+evidence:
+  tests_reviewed: 15
+  risks_identified: 3
+  trace:
+    ac_covered: [1, 2, 3, 4, 5, 6, 7, 8, 10, 11, 12, 13]
+    ac_gaps: []
+    ac_not_merge_gates: [9]
+
+nfr_validation:
+  security:
+    status: PASS
+    notes: 'No change to detection, review logic, written output, the mapping table or any file format (AC11 rc 0). The batch cancel screen-reader description now says what happens (no output kept), which removes a wrong statement about kept documents.'
+  performance:
+    status: PASS
+    notes: 'Two tr() calls added (ConfirmDialog default, one per review row); en.qm 43297 to 62335 bytes. The 15 new tests ran in 21 to 30 s locally.'
+  reliability:
+    status: PASS
+    notes: 'ConfirmDialog keeps every caller behaviour (None -> translated default, "" still hidden in informational); placeholders checked equal (G6, 0 differences); GROUP_TITLES keyed by the registry ids, so lookups by key are unchanged.'
+  maintainability:
+    status: PASS
+    notes: 'The guard reads the code, registry and .ts files with no frozen gap list; a new French tr() text without English, a new variable call, a fr.ts gap or a stale en.qm fails CI. The French of a title is pinned only at story time (TEST-162-01).'
+
+recommendations:
+  immediate: []
+  future:
+    - action: 'Put UX-162-01 to Lionel: retranslate accessible names, descriptions and the recent-files placeholder on LanguageChange, or a backlog entry ("always after a language switch in Settings, until restart").'
+      refs: ['gdpr_pseudonymizer/gui/screens/batch.py:511', 'gdpr_pseudonymizer/gui/main_window.py:249', 'gdpr_pseudonymizer/gui/screens/settings.py:397']
+    - action: 'Singular counts on the results screen ("1 Person"), both languages, only if Lionel wants it (TXT-162-01).'
+      refs: ['gdpr_pseudonymizer/gui/screens/results.py:138']

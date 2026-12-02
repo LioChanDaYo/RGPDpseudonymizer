@@ -17,6 +17,7 @@ from PySide6.QtWidgets import (
 )
 
 from gdpr_pseudonymizer.gui.accessibility.shortcuts import (
+    GROUP_TITLES,
     NAVIGATION_MODE_DESCRIPTION,
     get_all_shortcuts,
 )
@@ -74,7 +75,7 @@ class ShortcutsHelpDialog(QDialog):
                 continue
 
             # Screen section header
-            section_label = QLabel(self.tr(screen_name))
+            section_label = QLabel(self.tr(GROUP_TITLES[screen_name]))
             section_font = QFont()
             section_font.setPointSize(11)
             section_font.setBold(True)

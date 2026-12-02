@@ -451,9 +451,10 @@ class EntityPanel(QWidget):
         }.get(review.state.value, review.state.value)
 
         known_text = self.tr(", déjà connu") if is_known else ""
+        pseudonym_word = self.tr("pseudonyme")
         accessible_text = (
             f"{type_name}: {review.entity.text}{known_text}, "
-            f"{state_name}, pseudonyme: {pseudonym}"
+            f"{state_name}, {pseudonym_word}: {pseudonym}"
         )
         item.setData(Qt.ItemDataRole.AccessibleTextRole, accessible_text)
 

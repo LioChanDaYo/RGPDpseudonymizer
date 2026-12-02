@@ -25,7 +25,10 @@ from PySide6.QtWidgets import (
 from gdpr_pseudonymizer.gui.accessibility.focus_manager import (
     setup_focus_order_settings,
 )
-from gdpr_pseudonymizer.gui.accessibility.shortcuts import get_all_shortcuts
+from gdpr_pseudonymizer.gui.accessibility.shortcuts import (
+    GROUP_TITLES,
+    get_all_shortcuts,
+)
 from gdpr_pseudonymizer.gui.config import save_gui_config
 
 if TYPE_CHECKING:
@@ -255,7 +258,7 @@ class SettingsScreen(QWidget):
             if not shortcuts:
                 continue
             # Group sub-header
-            group_label = QLabel(self.tr(group_name))
+            group_label = QLabel(self.tr(GROUP_TITLES[group_name]))
             group_label.setStyleSheet(
                 "font-size: 12px; font-weight: bold; margin-top: 8px;"
             )
@@ -330,7 +333,7 @@ class SettingsScreen(QWidget):
         all_shortcuts = get_all_shortcuts()
         group_names = [name for name, s in all_shortcuts.items() if s]
         for group_label, name in zip(self._shortcut_group_labels, group_names):
-            group_label.setText(self.tr(name))
+            group_label.setText(self.tr(GROUP_TITLES[name]))
         for action, desc_label in self._shortcut_desc_labels:
             desc_label.setText(self.tr(action))
 
