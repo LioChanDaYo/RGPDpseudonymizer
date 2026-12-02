@@ -92,6 +92,12 @@
 
 ---
 
+### Epic 19: The Results Screen Uses the Singular for a Count of 1 (next release, none planned)
+
+**Goal:** In the desktop app, the results screen shown after one document reads « 1 Personne », « 1 Lieu », « 1 Organisation » in French and "1 Person", "1 Location", "1 Organization" in English when a count is 1; today it reads « 1 Personnes » and "1 Persons" (`results.py:186-197`; QA of Story 16.2, TXT-162-01). A count of 0 or of 2 or more reads as today, 0 included (the code tests `== 1`). The three French singulars are Lionel's, word for word (Lionel, 2026-12-01: "yes"); the English is checked by the PO. Method: an explicit choice between two `tr()` keys, as Story 11.5 did, so the French app keeps running with no translator and `fr.qm` stays unchanged; three new `ResultsScreen` entries in `en.ts` and `fr.ts`, `en.qm` rebuilt (PM, 2026-12-02, `e2c6838`). The other places that write a count next to a plural word (desktop app and command line, listed in the epic) are out of scope unless Lionel adds them. Story 19.1 only; independent, after Story 16.2 (merged); no tag or PyPI release without Lionel's explicit go.
+
+---
+
 **Timeline: Epics 0-4: 14 weeks (v1.0 MVP). Epic 5: 6-7 weeks (v1.1). Epic 6: 10-14 weeks (v2.0). Epic 7: 4-6 weeks (v2.1). Epic 8: 5-7 weeks (v2.4). Epic 9: 8-12 weeks (v3.0). Epic 10: 13.5-20 weeks + 10.6 in parallel (v2.3 candidate, runs before Epic 9)**
 
 ---
