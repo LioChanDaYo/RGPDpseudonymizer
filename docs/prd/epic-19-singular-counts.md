@@ -14,15 +14,18 @@
 
 Two stories:
 
-- **Story 19.1, the desktop app (French and English):** the 13 texts of list D below.
+- **Story 19.1, the desktop app (French and English):** the 16 texts of list D below: 13 with a count (D1 to D13) and 3 database-screen sentences in the plural that concern a number of items without showing it (D14 to D16).
 - **Story 19.2, the command line (English only):** the 19 places of list C below.
 
-Nothing else. Out of scope: texts written in the plural that show no count (Observations); any other wording; the screen-reader texts; detection, pseudonyms, the database, the audit log and the written files.
+Nothing else. Out of scope: any other wording; the screen-reader texts; detection, pseudonyms, the database, the audit log and the written files.
 
 Lionel's decisions, by content:
 
 - **2026-12-01, the results screen.** The question asked: "Should the results screen use the singular for a count of 1 (« 1 Personne », « 1 Lieu », « 1 Organisation »)?" The context he was given: today « 1 Personnes », « 1 Lieux », « 1 Organisations » (`results.py:188-196`); English "1 Person", "1 Location", "1 Organization"; 0 and 2 or more unchanged; a small story after 16.2. His answer: "yes". The three French singulars « Personne », « Lieu », « Organisation » are approved word for word.
-- **2026-12-03, the scope.** The question asked: should Story 19.1 fix every desktop text with a count of 1, with a second small story for the command-line messages? The context he was given: the table of this epic (the results screen's 3 counts, already approved; its line « %1 nouvelles | %2 réutilisées »; the detection message « Nous avons trouvé %1 noms de personnes… »; about 10 desktop texts on the review, database and batch screens; about 15 English command-line messages); each new French singular comes to him word for word, about 15 to 20 phrases grouped by screen. The two narrower scopes offered were the results screen with the detection message only, and the 3 counts only. **He chose the wide scope: every desktop text in Story 19.1, the command line in Story 19.2.** (Both answers are in the orchestrator's decision log, word for word.)
+- **2026-12-03, the scope.** The question asked: should Story 19.1 fix every desktop text with a count of 1, with a second small story for the command-line messages? The context he was given: the table of this epic (the results screen's 3 counts, already approved; its line « %1 nouvelles | %2 réutilisées »; the detection message « Nous avons trouvé %1 noms de personnes… »; about 10 desktop texts on the review, database and batch screens; about 15 English command-line messages); each new French singular comes to him word for word, about 15 to 20 phrases grouped by screen. The two narrower scopes offered were the results screen with the detection message only, and the 3 counts only. **He chose the wide scope: every desktop text in Story 19.1, the command line in Story 19.2.**
+- **2026-12-03, three database-screen sentences.** The question asked: "Should these three database-screen sentences also switch to the singular when only one item is concerned, in Story 19.1?" The context he was given: the delete dialog's « Les correspondances suivantes seront supprimées… » (`database.py:946-950`), the replace dialog's « Ces pseudonymes … vont être modifiés : » (`:819-822`) and « Ces correspondances partagent … » (`:836-839`); recommended: add them to 19.1's database group. His answer: "yes". **They are D14 to D16 of Story 19.1, under the same gate.**
+
+(All three answers are in the orchestrator's decision log, word for word.)
 
 What it means:
 
@@ -33,7 +36,7 @@ What it means:
 
 Every new French form is new product text, and Lionel approves each one word for word before it goes into the code. **Neither this epic, nor the PM, nor the dev writes them.**
 
-- The SM proposes the French forms, grouped by screen: results (D2), detection (D3), review (D4 to D7), database (D8 to D10), batch (D11 to D13). The three results labels (D1) are already approved and are not asked again.
+- The SM proposes the French forms, grouped by screen: results (D2), detection (D3), review (D4 to D7), database (D8 to D10, D14 to D16), batch (D11 to D13). The three results labels (D1) are already approved and are not asked again.
 - Each group goes to Lionel **one group at a time**. For each text he sees:
   - where it appears (screen and moment, with `file:line`);
   - an example as it reads today with a count of 1;
@@ -87,8 +90,19 @@ PM checked on origin/main `e2c6838`, 2026-12-02; `ce4390e` (2026-12-03) changes 
 | D11 | `gui/screens/batch.py:865` | « ~%1 secondes » (time left) | wrong |
 | D12 | `gui/screens/batch.py:867` | « ~%1 minutes » (time left) | wrong |
 | D13 | `gui/screens/batch.py:1329-1335` | « %1: %2 \| %3 entités \| %4s » (one line per document) | wrong |
+| D14 | `gui/screens/database.py:946-950` (delete dialog, under D10's title) | « Les correspondances suivantes seront supprimées de façon irréversible (Article 17 RGPD) : » | "The following mappings will be permanently deleted (GDPR Article 17):" wrong |
+| D15 | `gui/screens/database.py:819-822` (replace dialog) | « Ces pseudonymes contiennent un mot du nom qu'ils remplacent et vont être modifiés : » | "These pseudonyms contain a word of the name they replace and will be changed:" wrong |
+| D16 | `gui/screens/database.py:836-839` (replace dialog, only when there are such rows) | « Ces correspondances partagent leur prénom ou leur nom de famille avec les précédentes et changeront aussi, pour qu'un même nom garde un seul pseudonyme : » | "These mappings share their first or last name with the ones above and will change too, so that one name keeps one pseudonym:" wrong |
 
 The English column says how the English reads today; where it reads right, the SM says whether it changes (the PO checks).
+
+**D14 to D16 show no count. The rule for them: when the number of items the sentence concerns is exactly 1, the sentence uses the singular; otherwise it reads as today.** That number comes from the list the dialog shows under the sentence. It is the whole list, even when `_confirm_lines` (`database.py:775`) shows only its first 10 lines (`_CONFIRM_LIST_LINES`, `:63`) and « … et %1 autre(s) »:
+
+- **D14:** `count = len(selected_entities)` (`database.py:939`). It holds the selected rows (`:934`), one line each (`:935-938`), and is the same count as D10's title.
+- **D15:** `len(plan.leaking)`. The lines are built from `plan.leaking` (`database.py:808-817`), which holds one row per mapping (`core/saved_own_words.py:285`, keyed by `entity_id`).
+- **D16:** `len(plan.others)`. The lines are built from `plan.others` (`database.py:825-833`, `core/saved_own_words.py:286`). The sentence is shown only when that list is not empty (`database.py:825`).
+- **The two counts of the replace dialog differ from its title**, « Remplacer %1 pseudonyme(s) ? », whose count is `len(plan.changed_ids)` (`:851`, `saved_own_words.py:115`: D15's rows plus D16's).
+- **D16 also refers back to D15.** « les précédentes » / "the ones above" stand for D15's rows. The SM shows Lionel the case where D15 holds one row and D16 holds two or more, and asks him about it in the same group.
 
 No desktop text reads wrong only in a rare case: the two rare cases found are in the command line (C18, C19).
 
@@ -146,7 +160,7 @@ The other new forms do not exist yet; each story's SM re-runs the check on its f
 
 ### Story 19.1: The Desktop App Uses the Singular for a Count of 1
 
-**Problem** (QA of Story 16.2, `TXT-162-01`; PM, 2026-12-02, `e2c6838`): the 13 texts of list D read the plural for a count of 1, in French and, for most, in English: « 1 Personnes » and "1 Persons" on the results screen, « Nous avons trouvé 1 noms de personnes » after detection, « 1 entités acceptées » in the review, « 1 correspondances » in the database screen, « ~1 minutes » in a batch.
+**Problem** (QA of Story 16.2, `TXT-162-01`; PM, 2026-12-02, `e2c6838`): the 16 texts of list D read the plural for a count of 1 (D14 to D16: when one item is concerned), in French and, for most, in English: « 1 Personnes » and "1 Persons" on the results screen, « Nous avons trouvé 1 noms de personnes » after detection, « 1 entités acceptées » in the review, « 1 correspondances » in the database screen, « ~1 minutes » in a batch.
 
 **Scope (the SM writes the detailed story):**
 
@@ -160,14 +174,14 @@ The other new forms do not exist yet; each story's SM re-runs the check on its f
 **Acceptance (epic level):**
 
 1. **Tests first on CI:** a tests-first commit and a draft PR before the fix; the new tests fail on the base for every count of 1 and pass after the fix.
-2. **Every count of 0, 1 and 2 shown correctly, in French (no translator) and in English (the shipped `en.qm`)**, for each count of each text of list D, in the widget or dialog that shows it; for a text with several counts, each count at 1 with the others at 0 and at 2. D1 reads « 1 Personne », « 1 Lieu », « 1 Organisation » and "1 Person", "1 Location", "1 Organization"; the other texts read, for a count of 1, Lionel's recorded French and the PO's English.
+2. **Every count of 0, 1 and 2 shown correctly, in French (no translator) and in English (the shipped `en.qm`)**, for each count of each text of list D (for D14 to D16, the number of items of its list; only 1 and 2 where 0 cannot occur, as in D14 to D16), in the widget or dialog that shows it; for a text with several counts, each count at 1 with the others at 0 and at 2. D1 reads « 1 Personne », « 1 Lieu », « 1 Organisation » and "1 Person", "1 Location", "1 Organization"; the other texts read, for a count of 1, Lionel's recorded French and the PO's English.
 3. For every count other than 1, every text of list D reads as on the base, character for character, in both languages (a test).
 4. **`fr.qm` unchanged:** rebuilt byte-identical, not staged. `git diff --name-only <base>...HEAD -- gdpr_pseudonymizer` lists only the screens of list D (`results.py`, `processing.py`, `validation.py`, `database.py`, `batch.py`) and `en.ts`, `fr.ts`, `en.qm`. Stories 16.1's and 16.2's guards stay green with no change to their files.
 5. The story-time script shows the code's French equal, byte for byte, to Lionel's recorded answers.
 6. Detection is untouched: no change under `gdpr_pseudonymizer/nlp/`, `pseudonym/` or `core/`; no accuracy run.
 7. Full CI green; QA review; **Codex reviews the final head read-only, under the stopping rule written in the story.**
 8. CHANGELOG `[Unreleased]` entry.
-9. **Before the release, Lionel's hand check** in the desktop app, French then English, with steps the SM writes: at least one document whose results and detection message show a count of 1 next to a count of 2 or 0 (for example one person and two places), one review where he accepts a single entity, and the database screen holding one mapping.
+9. **Before the release, Lionel's hand check** in the desktop app, French then English, with steps the SM writes: at least one document whose results and detection message show a count of 1 next to a count of 2 or 0 (for example one person and two places), one review where he accepts a single entity, the database screen holding one mapping, and the delete dialog with one mapping selected.
 
 ### Story 19.2: The Command Line Uses the Singular for a Count of 1
 
@@ -239,12 +253,11 @@ Both stories land on main with their CHANGELOG `[Unreleased]` entries and ship w
 
 ## Observations (outside this epic, for Lionel to decide if he wants)
 
-- **Plural texts with no count shown.** Some texts are written in the plural and read wrong when they concern one item, with no count next to them: the delete dialog's « Les correspondances suivantes seront supprimées de façon irréversible (Article 17 RGPD) : » (`gui/screens/database.py:946-950`, under D10's title), and the replace dialog's « Ces pseudonymes contiennent un mot du nom qu'ils remplacent et vont être modifiés : » (`:819-822`) and « Ces correspondances partagent leur prénom ou leur nom de famille avec les précédentes et changeront aussi… » (`:836-839`). Lionel's choice of 2026-12-03 was about counts; these are not in this epic unless he adds them. The PM did not search the whole app for this kind.
 - **Language switch.** `retranslateUi` (`results.py:131-145`) writes « 0 » in the three results labels on every language change. This is already on the backlog as `TD-013` (`docs/BACKLOG.md`, Lionel 2026-12-02: "yes, backlog"); Epic 19 does not change it.
 
 ## Definition of Done
 
-- [ ] Story 19.1 merged: the 13 desktop texts read the singular for a count of 1 in French (Lionel's words) and in English, every other count unchanged; `fr.qm` unchanged; CHANGELOG `[Unreleased]` entry
+- [ ] Story 19.1 merged: the 16 desktop texts read the singular for a count of 1 in French (Lionel's words) and in English, every other count unchanged; `fr.qm` unchanged; CHANGELOG `[Unreleased]` entry
 - [ ] Story 19.2 merged: the 19 command-line messages read the singular for a count of 1, every other count unchanged; CHANGELOG `[Unreleased]` entry
 - [ ] Each story: tests-first commit and draft PR, QA review, read-only Codex review of the final head under the stopping rule
 - [ ] No regression in existing features (full CI green)
@@ -258,7 +271,7 @@ Both stories land on main with their CHANGELOG `[Unreleased]` entries and ship w
 
 - The rule for every text: a count equal to 1 takes the singular, every other count, 0 included, reads as today character for character. Write `== 1`.
 - The method: an explicit choice between literal keys, as Story 11.5 did (`batch.py:1197-1212`, `validation.py:1212-1225`, `cli/formatters.py:291-303`). Not Qt's plural forms: with no French translator they give « 1 Personnes », and Qt's French rule would turn « 0 Personnes » into « 0 Personne » (PM probe `r191\pm\logs\numerus191.log`).
-- Story 19.1 (desktop): list D. Propose the French singulars grouped by screen (results, detection, review, database, batch) and send them to Lionel one group at a time, each text with where it appears, today's text at 1, the proposed French and the English. Record his answers word for word. No French in the code before his answer. Texts with several counts: show that every other count reads as today; any French change for those counts goes to Lionel in the same group.
+- Story 19.1 (desktop): list D. Propose the French singulars grouped by screen (results, detection, review, database with D14 to D16, batch) and send them to Lionel one group at a time, each text with where it appears, today's text at 1, the proposed French and the English. Record his answers word for word. No French in the code before his answer. Texts with several counts: show that every other count reads as today; any French change for those counts goes to Lionel in the same group.
 - Story 19.1 files: `gui/screens/results.py`, `processing.py`, `validation.py`, `database.py`, `batch.py`; `en.ts`, `fr.ts` by script; `en.qm` with Story 16.1's procedure; `fr.qm` byte-identical, not staged; Stories 16.1's and 16.2's guards green and unchanged.
 - Story 19.2 (command line): list C, English only, no approval from Lionel; the PO checks the English. Only C17's message changes in `core/document_processor.py`.
 - Tests: read the words at run time from the code, `en.ts` and `en.qm`, so no test string needs Lionel's approval; a script outside the repo compares 19.1's French with Lionel's answers. If you pin literals, run the blind check and ask Lionel for the refused ones before the tests-first commit.
