@@ -104,7 +104,7 @@ The English column says how the English reads today; where it reads right, the S
 - **The two counts of the replace dialog differ from its title**, « Remplacer %1 pseudonyme(s) ? », whose count is `len(plan.changed_ids)` (`:851`, `saved_own_words.py:115`: D15's rows plus D16's).
 - **D16 also refers back to D15.** « les précédentes » / "the ones above" stand for D15's rows. The SM shows Lionel the case where D15 holds one row and D16 holds two or more, and asks him about it in the same group.
 
-No desktop text reads wrong only in a rare case: the two rare cases found are in the command line (C18, C19).
+No desktop text reads wrong only in a rare case: the two rare cases found are in the command line (C18, only through its function; C19).
 
 ### List C: command-line messages that read wrong for a count of 1 (Story 19.2, English only)
 
@@ -127,7 +127,7 @@ No desktop text reads wrong only in a rare case: the two rare cases found are in
 | C15 | `validation/workflow.py:651-652` | "Reject all 1 unique … entities (1 total occurrences)?" |
 | C16 | `validation/workflow.py:665-666` | "Rejected all 1 … entities (1 total occurrences)" |
 | C17 | `core/document_processor.py:591-594` | "Auto-accepted 1 known entities (1 unique)", printed by `process` and `batch` |
-| C18 | `cli/commands/batch.py:239` | "(1 workers)", only on a machine with one processor (`:182-185`) |
+| C18 | `cli/commands/batch.py:239` | "(1 workers)", cannot show through `gdpr-pseudo batch`: `batch_command` takes the parallel path only when `max(1, min(cpu_count(), workers, 8)) > 1` (`:479-482`), and `_process_batch_parallel` recomputes the same number (`:182-185`). Stays in scope, tested through its function |
 | C19 | `cli/commands/batch.py:821` | "and 1 more errors", only with exactly 11 errors |
 
 ### Already right (no change in either story)
@@ -185,7 +185,7 @@ The other new forms do not exist yet; each story's SM re-runs the check on its f
 
 ### Story 19.2: The Command Line Uses the Singular for a Count of 1
 
-**Problem** (PM, 2026-12-02, `e2c6838`): the 19 messages of list C read the plural for a count of 1 ("Exported 1 operations", "(1 results)", "Importing 1 entities..."); C18 and C19 only in rare cases.
+**Problem** (PM, 2026-12-02, `e2c6838`): the 19 messages of list C read the plural for a count of 1 ("Exported 1 operations", "(1 results)", "Importing 1 entities..."); C18 only when its function is called with one worker, C19 only with exactly 11 errors.
 
 **Scope (the SM writes the detailed story):**
 
@@ -198,11 +198,11 @@ The other new forms do not exist yet; each story's SM re-runs the check on its f
 
 1. **Tests first on CI:** a tests-first commit and a draft PR before the fix; the new tests fail on the base for every count of 1 and pass after the fix.
 2. Every count of 0, 1 and 2 for each message of list C (C18 and C19 through their functions, with the condition forced), read as the PO checked for 1 and as on the base, character for character, for 0 and 2.
-3. Existing tests keep their expectations unchanged.
+3. Existing tests keep their expectations, except the asserts of the old count-of-1 text, which change to the singular in the fix commit and nowhere else. There are six, all "1 results" (C3, C4): `tests/unit/cli/commands/test_list_entities.py:121`, `:169`, `:208`; `tests/unit/cli/commands/test_list_mappings.py:190`; `tests/integration/test_erasure_workflow.py:116`, `:146`.
 4. `git diff --name-only <base>...HEAD -- gdpr_pseudonymizer` lists only the files of list C. In `core/document_processor.py` only the message of C17 changes; no change under `nlp/` or `pseudonym/`; no accuracy run.
 5. Full CI green; QA review; **Codex reviews the final head read-only, under the stopping rule written in the story.**
 6. CHANGELOG `[Unreleased]` entry.
-7. Before the release, Lionel's hand check: `gdpr-pseudo export` on a database holding one operation shows "Exported 1 operation" (the PO's final English).
+7. Before the release, Lionel's hand check: `gdpr-pseudo export` on a database holding one operation shows "Exported 1 operation" (the PO's final English). Story 18.1's open hand check (its AC10, steps 6-7, `docs/stories/18.1.cli-output-to-file-windows.story.md:516-517`) expects « ✓ Exported 1 operations to … »; after Story 19.2 it reads "1 operation", so both hand checks can be done in one sitting with that change in mind.
 
 ---
 
