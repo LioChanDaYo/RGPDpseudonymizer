@@ -92,6 +92,12 @@
 
 ---
 
+### Epic 19: Counts of 1 Use the Singular (next release, none planned)
+
+**Goal:** Every text of the desktop app and of the command line that writes a count next to a word reads right for a count of 1, in French and in English; every other count, 0 included, reads exactly as today (the code tests `== 1`). Today the results screen reads « 1 Personnes » and "1 Persons" (QA of Story 16.2, TXT-162-01), and the PM found the same fault at about 30 places (PM, 2026-12-02, `e2c6838`). Story 19.1: the 13 desktop texts with a count (results screen, detection message, review, database and batch screens) and 3 database-screen sentences in the plural that concern one item (Lionel, 2026-12-03: "yes"). The three results singulars « Personne », « Lieu », « Organisation » are Lionel's, word for word (Lionel, 2026-12-01: "yes"); every other French singular is proposed by the SM grouped by screen and goes to Lionel one group at a time before any code. Story 19.2: the 19 command-line messages, English only, checked by the PO. Lionel chose this scope over the two narrower ones offered (results and detection only; the three counts only) on 2026-12-03. Method: an explicit choice between two `tr()` keys, as Story 11.5 did, so the French app keeps running with no translator and `fr.qm` stays unchanged. Tests read the words from the code at run time, so no test string needs Lionel's approval. The two stories are independent; the PM recommends 19.2 first or both at once. No tag or PyPI release without Lionel's explicit go.
+
+---
+
 **Timeline: Epics 0-4: 14 weeks (v1.0 MVP). Epic 5: 6-7 weeks (v1.1). Epic 6: 10-14 weeks (v2.0). Epic 7: 4-6 weeks (v2.1). Epic 8: 5-7 weeks (v2.4). Epic 9: 8-12 weeks (v3.0). Epic 10: 13.5-20 weeks + 10.6 in parallel (v2.3 candidate, runs before Epic 9)**
 
 ---

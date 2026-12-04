@@ -198,8 +198,9 @@ def export_command(
                 limit=limit,
             )
 
+        noun = "operation" if len(operations) == 1 else "operations"
         console.print(
-            f"\n[green]✓ Exported {len(operations)} operations to {output_path}[/green]"
+            f"\n[green]✓ Exported {len(operations)} {noun} to {output_path}[/green]"
         )
 
         logger.info(

@@ -196,8 +196,9 @@ def _display_validation_table(
             (Story 11.7: flagged OWN)
     """
     found = found or {}
+    noun = "mapping" if len(entities) == 1 else "mappings"
     console.print(
-        f"\n[bold]Mapping Validation Review[/bold] ({len(entities)} mappings)\n"
+        f"\n[bold]Mapping Validation Review[/bold] ({len(entities)} {noun})\n"
     )
     console.print(
         "[dim]This is a read-only view. No modifications will be made.[/dim]\n"
@@ -317,8 +318,9 @@ def _interactive_review(entities: list[Entity]) -> None:
     Args:
         entities: List of entities to review
     """
+    noun = "mapping" if len(entities) == 1 else "mappings"
     console.print(
-        f"\n[bold]Interactive Mapping Review[/bold] ({len(entities)} mappings)\n"
+        f"\n[bold]Interactive Mapping Review[/bold] ({len(entities)} {noun})\n"
     )
     console.print(
         "[dim]Review each mapping. Press Enter to continue, 'q' to quit.[/dim]"
