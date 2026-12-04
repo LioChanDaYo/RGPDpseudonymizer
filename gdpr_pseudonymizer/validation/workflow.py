@@ -414,7 +414,6 @@ class ValidationWorkflow:
             # Calculate total occurrences for display
             total_occurrences = sum(group.count for group in entity_groups)
             occurrence_noun = "occurrence" if total_occurrences == 1 else "occurrences"
-            group_noun = "entity" if len(entity_groups) == 1 else "entities"
             display_info_message(
                 f"Reviewing {entity_type} entities "
                 f"({total_occurrences} {occurrence_noun}, {len(entity_groups)} unique)"
@@ -624,6 +623,7 @@ class ValidationWorkflow:
                     elif action == "batch_accept":
                         # Print newline to reset terminal after readchar
                         print()
+                        group_noun = "entity" if len(entity_groups) == 1 else "entities"
                         if get_confirmation(
                             f"Accept all {len(entity_groups)} unique {entity_type} "
                             f"{group_noun} ({total_occurrences} total {occurrence_noun})?"
@@ -651,6 +651,7 @@ class ValidationWorkflow:
                     elif action == "batch_reject":
                         # Print newline to reset terminal after readchar
                         print()
+                        group_noun = "entity" if len(entity_groups) == 1 else "entities"
                         if get_confirmation(
                             f"Reject all {len(entity_groups)} unique {entity_type} "
                             f"{group_noun} ({total_occurrences} total {occurrence_noun})?"

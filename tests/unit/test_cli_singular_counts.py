@@ -27,13 +27,6 @@ from typer.testing import CliRunner
 
 from gdpr_pseudonymizer.nlp.entity_detector import DetectedEntity
 
-XFAIL = pytest.mark.xfail(
-    strict=True,
-    raises=AssertionError,
-    reason="Story 19.2 QA REQ-192-01 tests first: the noun is chosen before "
-    "names come back to the review",
-)
-
 NAME_A = "Zorbal Quentrix"
 NAME_B = "Vorlan Mestrix"
 PSEUDO_A = "Xantor Brontel"
@@ -674,13 +667,11 @@ class TestReviewWorkflow:
             pytest.param(
                 "batch_accept",
                 "Accept all 3 unique PERSON entities (2 total occurrences)?",
-                marks=XFAIL,
                 id="C13-sent-back",
             ),
             pytest.param(
                 "batch_reject",
                 "Reject all 3 unique PERSON entities (2 total occurrences)?",
-                marks=XFAIL,
                 id="C15-sent-back",
             ),
         ],
