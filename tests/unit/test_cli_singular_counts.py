@@ -27,6 +27,13 @@ from typer.testing import CliRunner
 
 from gdpr_pseudonymizer.nlp.entity_detector import DetectedEntity
 
+XFAIL = pytest.mark.xfail(
+    strict=True,
+    raises=AssertionError,
+    reason="Story 19.2 QA REQ-192-01 tests first: the noun is chosen before "
+    "names come back to the review",
+)
+
 NAME_A = "Zorbal Quentrix"
 NAME_B = "Vorlan Mestrix"
 PSEUDO_A = "Xantor Brontel"
@@ -660,6 +667,62 @@ class TestReviewWorkflow:
     ) -> None:
         done = _review(review_set, "batch_reject")["done"]
         assert _found(done, "'✗ Rejected all'") == expected
+
+    @pytest.mark.parametrize(
+        ("action", "expected"),
+        [
+            pytest.param(
+                "batch_accept",
+                "Accept all 3 unique PERSON entities (2 total occurrences)?",
+                marks=XFAIL,
+                id="C13-sent-back",
+            ),
+            pytest.param(
+                "batch_reject",
+                "Reject all 3 unique PERSON entities (2 total occurrences)?",
+                marks=XFAIL,
+                id="C15-sent-back",
+            ),
+        ],
+    )
+    def test_c13_c15_after_names_come_back(self, action: str, expected: str) -> None:
+        """QA's REQ-192-01. One name, written in capitals without its accent
+        and in title case with it, is one joined group (Story 10.19's
+        « MEZOR » and « Mézor »). [E] with a correction found at neither place
+        sends both places back to the review as their own names (Story
+        10.19), so the type's list grows from 1 group to 3. Accept all and
+        Reject all on the next group count 3 names: the noun is the plural."""
+        import gdpr_pseudonymizer.validation.workflow as workflow_module
+        from gdpr_pseudonymizer.validation.models import ValidationSession
+
+        entities, text = _entities(["MEZOR", "Mézor"])
+        session = ValidationSession(document_path="a.txt", document_text=text)
+        for entity in entities:
+            session.add_entity(entity)
+        groups = session.get_entity_groups("PERSON")
+        _pre(len(groups) == 1, f"session holds {len(groups)} groups, not 1")
+        _pre(bool(groups[0].joined_parts), "the two forms are not one joined group")
+        workflow = workflow_module.ValidationWorkflow()
+        with (
+            patch.object(
+                workflow_module, "get_user_action", side_effect=["modify", action]
+            ),
+            patch.object(workflow_module, "get_text_input", return_value=NAME_B),
+            patch.object(
+                workflow_module, "get_confirmation", return_value=True
+            ) as confirmation,
+            patch.object(workflow_module, "display_info_message"),
+            patch.object(workflow_module, "display_success_message"),
+            patch.object(workflow.review_screen, "display_entity") as display,
+        ):
+            workflow._review_entities_by_type(session, lambda e: PSEUDO_A)
+        totals = [c.args[4] for c in display.call_args_list]
+        _pre(totals == [1, 3], f"groups shown out of {totals}, not [1, 3]")
+        prompts = [c.args[0] for c in confirmation.call_args_list]
+        prompt = next(
+            (p for p in prompts if p.startswith(("Accept all", "Reject all"))), None
+        )
+        assert _found(prompt, "'Accept all' or 'Reject all'") == expected
 
 
 # ---------------------------------------------------------------------------
