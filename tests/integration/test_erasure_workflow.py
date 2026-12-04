@@ -113,7 +113,7 @@ class TestErasureWorkflow:
         assert result.exit_code == 0
         assert "Marie Dupont" in output
         assert "Jean Martin" not in output
-        assert "1 results" in output
+        assert "(1 result)" in output
 
         # Step 4: delete-mapping — delete Marie Dupont with confirmation
         result = runner.invoke(
@@ -143,7 +143,7 @@ class TestErasureWorkflow:
         assert result.exit_code == 0
         assert "Marie Dupont" not in output
         assert "Jean Martin" in output
-        assert "1 results" in output
+        assert "(1 result)" in output
 
         # Step 6: Verify ERASURE audit log entry
         with open_database(db_path, PASSPHRASE) as db_session:

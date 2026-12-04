@@ -193,6 +193,8 @@ class SummaryScreen:
         estimated_minutes = (validation_count * 6) // 60
         if estimated_minutes < 1:
             time_str = "< 1 minute"
+        elif estimated_minutes == 1:
+            time_str = "~1 minute"
         else:
             time_str = f"~{estimated_minutes} minutes"
 
@@ -439,8 +441,9 @@ class FinalConfirmationScreen:
         total_entities = summary_stats.get("total", 0)
         unique_entities = summary_stats.get("unique", 0)
         if unique_entities and unique_entities != total_entities:
+            noun = "entity" if unique_entities == 1 else "entities"
             summary_lines.append(
-                f"[dim]Reviewed {unique_entities} unique entities "
+                f"[dim]Reviewed {unique_entities} unique {noun} "
                 f"(applied to {total_entities} total occurrences)[/dim]"
             )
             summary_lines.append("")
