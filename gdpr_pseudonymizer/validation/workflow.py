@@ -321,8 +321,9 @@ class ValidationWorkflow:
         if shown_names is not None:
             shown_names.clear()
             shown_names.update(self._shown_names(session))
+        noun = "entity" if len(validated_entities) == 1 else "entities"
         display_info_message(
-            f"Validation complete. Processing {len(validated_entities)} entities."
+            f"Validation complete. Processing {len(validated_entities)} {noun}."
         )
 
         return validated_entities
@@ -412,9 +413,11 @@ class ValidationWorkflow:
 
             # Calculate total occurrences for display
             total_occurrences = sum(group.count for group in entity_groups)
+            occurrence_noun = "occurrence" if total_occurrences == 1 else "occurrences"
+            group_noun = "entity" if len(entity_groups) == 1 else "entities"
             display_info_message(
                 f"Reviewing {entity_type} entities "
-                f"({total_occurrences} occurrences, {len(entity_groups)} unique)"
+                f"({total_occurrences} {occurrence_noun}, {len(entity_groups)} unique)"
             )
 
             # Review each entity group
@@ -622,8 +625,8 @@ class ValidationWorkflow:
                         # Print newline to reset terminal after readchar
                         print()
                         if get_confirmation(
-                            f"Accept all {len(entity_groups)} unique {entity_type} entities "
-                            f"({total_occurrences} total occurrences)?"
+                            f"Accept all {len(entity_groups)} unique {entity_type} "
+                            f"{group_noun} ({total_occurrences} total {occurrence_noun})?"
                         ):
                             # Accept all groups, counting affected entities
                             decided = [
@@ -635,9 +638,10 @@ class ValidationWorkflow:
                                     if e not in decided:
                                         session.mark_confirmed(e)
                                         affected += 1
+                            affected_noun = "entity" if affected == 1 else "entities"
                             display_success_message(
-                                f"Accepted all {affected} {entity_type} entities "
-                                f"({total_occurrences} total occurrences)"
+                                f"Accepted all {affected} {entity_type} {affected_noun} "
+                                f"({total_occurrences} total {occurrence_noun})"
                             )
                             # Exit current entity type review, continue to next type
                             group_index = len(entity_groups)  # Force exit of group loop
@@ -648,8 +652,8 @@ class ValidationWorkflow:
                         # Print newline to reset terminal after readchar
                         print()
                         if get_confirmation(
-                            f"Reject all {len(entity_groups)} unique {entity_type} entities "
-                            f"({total_occurrences} total occurrences)?"
+                            f"Reject all {len(entity_groups)} unique {entity_type} "
+                            f"{group_noun} ({total_occurrences} total {occurrence_noun})?"
                         ):
                             # Reject all groups, counting affected entities
                             decided = [
@@ -661,9 +665,10 @@ class ValidationWorkflow:
                                     if e not in decided:
                                         session.mark_rejected(e)
                                         affected += 1
+                            affected_noun = "entity" if affected == 1 else "entities"
                             display_info_message(
-                                f"✗ Rejected all {affected} {entity_type} entities "
-                                f"({total_occurrences} total occurrences)"
+                                f"✗ Rejected all {affected} {entity_type} {affected_noun} "
+                                f"({total_occurrences} total {occurrence_noun})"
                             )
                             # Exit current entity type review, continue to next type
                             group_index = len(entity_groups)  # Force exit of group loop

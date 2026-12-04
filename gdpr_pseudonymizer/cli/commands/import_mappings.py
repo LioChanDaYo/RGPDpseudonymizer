@@ -137,9 +137,10 @@ def import_mappings_command(
                 ) as source_session:
                     source_repo = SQLiteMappingRepository(source_session)
                     source_entities = source_repo.find_all()
+                    noun = "entity" if len(source_entities) == 1 else "entities"
                     progress.update(
                         task,
-                        description=f"✓ Found {len(source_entities)} entities in source",
+                        description=f"✓ Found {len(source_entities)} {noun} in source",
                     )
             except ValueError as e:
                 progress.update(task, description="✗ Failed to open source database")
@@ -154,7 +155,8 @@ def import_mappings_command(
             console.print("\n[yellow]No entities found in source database.[/yellow]")
             sys.exit(0)
 
-        console.print(f"\n[bold]Importing {len(source_entities)} entities...[/bold]\n")
+        noun = "entity" if len(source_entities) == 1 else "entities"
+        console.print(f"\n[bold]Importing {len(source_entities)} {noun}...[/bold]\n")
 
         # Open target database and import
         with open_database(db_path, target_resolved_passphrase) as target_session:

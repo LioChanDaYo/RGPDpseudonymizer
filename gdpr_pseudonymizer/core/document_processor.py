@@ -588,8 +588,9 @@ class DocumentProcessor:
         if known_entities:
             auto_accept_count = len(known_entities)
             unique_known = len(set(e.text for e in known_entities))
+            noun = "entity" if auto_accept_count == 1 else "entities"
             self._notifier(
-                f"Auto-accepted {auto_accept_count} known entities "
+                f"Auto-accepted {auto_accept_count} known {noun} "
                 f"({unique_known} unique) with existing mappings"
             )
             logger.info(

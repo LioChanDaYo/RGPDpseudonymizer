@@ -235,8 +235,9 @@ def _process_batch_parallel(
         expand=False,
     )
 
+    workers_noun = "worker" if effective_workers == 1 else "workers"
     task = progress.add_task(
-        f"Processing ({effective_workers} workers)...",
+        f"Processing ({effective_workers} {workers_noun})...",
         total=len(files),
     )
 
@@ -818,7 +819,9 @@ def _display_batch_summary(result: BatchResult) -> None:
         for error in result.errors[:10]:  # Show first 10 errors
             console.print(f"  • {error}")
         if len(result.errors) > 10:
-            console.print(f"  ... and {len(result.errors) - 10} more errors")
+            more = len(result.errors) - 10
+            noun = "error" if more == 1 else "errors"
+            console.print(f"  ... and {more} more {noun}")
 
     # Final status
     console.print()

@@ -118,7 +118,7 @@ class TestListEntitiesCommand:
 
         output = strip_ansi(result.output)
         assert result.exit_code == 0
-        assert "1 results" in output
+        assert "(1 result)" in output
         assert "Marie Dupont" in output
         assert "Jean Martin" not in output
 
@@ -166,7 +166,7 @@ class TestListEntitiesCommand:
 
         output = strip_ansi(result.output)
         assert result.exit_code == 0
-        assert "1 results" in output
+        assert "(1 result)" in output
         assert "Paris" in output
         assert "Marie Dupont" not in output
 
@@ -205,7 +205,7 @@ class TestListEntitiesCommand:
 
         output = strip_ansi(result.output)
         assert result.exit_code == 0
-        assert "1 results" in output
+        assert "(1 result)" in output
 
     def test_entity_id_displayed(self, tmp_path: Path) -> None:
         """Truncated entity UUID is displayed in table."""

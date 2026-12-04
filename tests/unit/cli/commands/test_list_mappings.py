@@ -187,7 +187,7 @@ class TestListMappingsCommand:
 
         assert result.exit_code == 0
         # Only Marie Dubois should be displayed (case-insensitive search)
-        assert "1 results" in result.stdout
+        assert "(1 result)" in result.stdout
 
     def test_list_mappings_csv_export(self, tmp_path: Path) -> None:
         """Test exporting mappings to CSV."""

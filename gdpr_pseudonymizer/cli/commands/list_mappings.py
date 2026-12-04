@@ -160,8 +160,9 @@ def list_mappings_command(
             # Export to CSV if requested
             if export_path:
                 _export_to_csv(entities, export_path)
+                noun = "mapping" if len(entities) == 1 else "mappings"
                 console.print(
-                    f"\n[green]✓ Exported {len(entities)} mappings to {export_path}[/green]"
+                    f"\n[green]✓ Exported {len(entities)} {noun} to {export_path}[/green]"
                 )
                 logger.info(
                     "mappings_exported",
@@ -229,7 +230,8 @@ def _display_mappings_table(
         type_filter: Type filter applied (for display)
         search_filter: Search filter applied (for display)
     """
-    console.print(f"\n[bold]Entity Mappings[/bold] ({len(entities)} results)\n")
+    noun = "result" if len(entities) == 1 else "results"
+    console.print(f"\n[bold]Entity Mappings[/bold] ({len(entities)} {noun})\n")
 
     # Show filters if applied
     if type_filter or search_filter:

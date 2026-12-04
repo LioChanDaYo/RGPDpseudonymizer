@@ -27,12 +27,6 @@ from typer.testing import CliRunner
 
 from gdpr_pseudonymizer.nlp.entity_detector import DetectedEntity
 
-XFAIL = pytest.mark.xfail(
-    strict=True,
-    raises=AssertionError,
-    reason="Story 19.2 tests first: a count of 1 reads the plural",
-)
-
 NAME_A = "Zorbal Quentrix"
 NAME_B = "Vorlan Mestrix"
 PSEUDO_A = "Xantor Brontel"
@@ -184,7 +178,7 @@ class TestCommandMessages:
         ("count", "expected"),
         [
             pytest.param(0, "✓ Exported 0 operations to <OUT>", id="C1-0"),
-            pytest.param(1, "✓ Exported 1 operation to <OUT>", marks=XFAIL, id="C1-1"),
+            pytest.param(1, "✓ Exported 1 operation to <OUT>", id="C1-1"),
             pytest.param(2, "✓ Exported 2 operations to <OUT>", id="C1-2"),
         ],
     )
@@ -215,7 +209,7 @@ class TestCommandMessages:
     @pytest.mark.parametrize(
         ("count", "expected"),
         [
-            pytest.param(1, "✓ Exported 1 mapping to <OUT>", marks=XFAIL, id="C2-1"),
+            pytest.param(1, "✓ Exported 1 mapping to <OUT>", id="C2-1"),
             pytest.param(2, "✓ Exported 2 mappings to <OUT>", id="C2-2"),
         ],
     )
@@ -250,7 +244,7 @@ class TestCommandMessages:
         ("count", "expected"),
         [
             pytest.param(0, "Entity Mappings (0 results)", id="C3-0"),
-            pytest.param(1, "Entity Mappings (1 result)", marks=XFAIL, id="C3-1"),
+            pytest.param(1, "Entity Mappings (1 result)", id="C3-1"),
             pytest.param(2, "Entity Mappings (2 results)", id="C3-2"),
         ],
     )
@@ -268,7 +262,7 @@ class TestCommandMessages:
         ("count", "expected"),
         [
             pytest.param(0, "Entities (0 results)", id="C4-0"),
-            pytest.param(1, "Entities (1 result)", marks=XFAIL, id="C4-1"),
+            pytest.param(1, "Entities (1 result)", id="C4-1"),
             pytest.param(2, "Entities (2 results)", id="C4-2"),
         ],
     )
@@ -286,7 +280,7 @@ class TestCommandMessages:
         ("count", "expected"),
         [
             pytest.param(0, "✓ Found 0 entities in source", id="C5-0"),
-            pytest.param(1, "✓ Found 1 entity in source", marks=XFAIL, id="C5-1"),
+            pytest.param(1, "✓ Found 1 entity in source", id="C5-1"),
             pytest.param(2, "✓ Found 2 entities in source", id="C5-2"),
         ],
     )
@@ -300,7 +294,7 @@ class TestCommandMessages:
     @pytest.mark.parametrize(
         ("count", "expected"),
         [
-            pytest.param(1, "Importing 1 entity...", marks=XFAIL, id="C6-1"),
+            pytest.param(1, "Importing 1 entity...", id="C6-1"),
             pytest.param(2, "Importing 2 entities...", id="C6-2"),
         ],
     )
@@ -317,9 +311,7 @@ class TestCommandMessages:
         ("count", "expected"),
         [
             pytest.param(0, "Mapping Validation Review (0 mappings)", id="C7-0"),
-            pytest.param(
-                1, "Mapping Validation Review (1 mapping)", marks=XFAIL, id="C7-1"
-            ),
+            pytest.param(1, "Mapping Validation Review (1 mapping)", id="C7-1"),
             pytest.param(2, "Mapping Validation Review (2 mappings)", id="C7-2"),
         ],
     )
@@ -336,9 +328,7 @@ class TestCommandMessages:
     @pytest.mark.parametrize(
         ("count", "expected"),
         [
-            pytest.param(
-                1, "Interactive Mapping Review (1 mapping)", marks=XFAIL, id="C8-1"
-            ),
+            pytest.param(1, "Interactive Mapping Review (1 mapping)", id="C8-1"),
             pytest.param(2, "Interactive Mapping Review (2 mappings)", id="C8-2"),
         ],
     )
@@ -366,12 +356,8 @@ class TestReviewScreens:
         ("names", "expected"),
         [
             pytest.param(9, "Estimated validation time: < 1 minute", id="C9-9"),
-            pytest.param(
-                10, "Estimated validation time: ~1 minute", marks=XFAIL, id="C9-10"
-            ),
-            pytest.param(
-                19, "Estimated validation time: ~1 minute", marks=XFAIL, id="C9-19"
-            ),
+            pytest.param(10, "Estimated validation time: ~1 minute", id="C9-10"),
+            pytest.param(19, "Estimated validation time: ~1 minute", id="C9-19"),
             pytest.param(20, "Estimated validation time: ~2 minutes", id="C9-20"),
         ],
     )
@@ -396,7 +382,6 @@ class TestReviewScreens:
                 1,
                 2,
                 "Reviewed 1 unique entity (applied to 2 total occurrences)",
-                marks=XFAIL,
                 id="C10-u1",
             ),
             pytest.param(
@@ -498,7 +483,6 @@ class TestReviewWorkflow:
             pytest.param(
                 1,
                 "Validation complete. Processing 1 entity.",
-                marks=XFAIL,
                 id="C11-1",
             ),
             pytest.param(2, "Validation complete. Processing 2 entities.", id="C11-2"),
@@ -533,7 +517,6 @@ class TestReviewWorkflow:
             pytest.param(
                 SET_1,
                 "Reviewing PERSON entities (1 occurrence, 1 unique)",
-                marks=XFAIL,
                 id="C12-A1",
             ),
             pytest.param(
@@ -560,13 +543,11 @@ class TestReviewWorkflow:
             pytest.param(
                 SET_1,
                 "Accept all 1 unique PERSON entity (1 total occurrence)?",
-                marks=XFAIL,
                 id="C13-A1",
             ),
             pytest.param(
                 SET_2,
                 "Accept all 1 unique PERSON entity (2 total occurrences)?",
-                marks=XFAIL,
                 id="C13-A2",
             ),
             pytest.param(
@@ -588,7 +569,6 @@ class TestReviewWorkflow:
             pytest.param(
                 SET_1,
                 "Accepted all 1 PERSON entity (1 total occurrence)",
-                marks=XFAIL,
                 id="C14-A1",
             ),
             pytest.param(
@@ -604,13 +584,11 @@ class TestReviewWorkflow:
             pytest.param(
                 SET_4,
                 "Accepted all 1 PERSON entity (2 total occurrences)",
-                marks=XFAIL,
                 id="C14-A4",
             ),
             pytest.param(
                 SET_5,
                 "Accepted all 0 PERSON entities (1 total occurrence)",
-                marks=XFAIL,
                 id="C14-A5",
             ),
         ],
@@ -627,13 +605,11 @@ class TestReviewWorkflow:
             pytest.param(
                 SET_1,
                 "Reject all 1 unique PERSON entity (1 total occurrence)?",
-                marks=XFAIL,
                 id="C15-R1",
             ),
             pytest.param(
                 SET_2,
                 "Reject all 1 unique PERSON entity (2 total occurrences)?",
-                marks=XFAIL,
                 id="C15-R2",
             ),
             pytest.param(
@@ -655,7 +631,6 @@ class TestReviewWorkflow:
             pytest.param(
                 SET_1,
                 "✗ Rejected all 1 PERSON entity (1 total occurrence)",
-                marks=XFAIL,
                 id="C16-R1",
             ),
             pytest.param(
@@ -671,13 +646,11 @@ class TestReviewWorkflow:
             pytest.param(
                 SET_4,
                 "✗ Rejected all 1 PERSON entity (2 total occurrences)",
-                marks=XFAIL,
                 id="C16-R4",
             ),
             pytest.param(
                 SET_5,
                 "✗ Rejected all 0 PERSON entities (1 total occurrence)",
-                marks=XFAIL,
                 id="C16-R5",
             ),
         ],
@@ -703,7 +676,6 @@ class TestAutoAccepted:
                 [NAME_A],
                 {NAME_A},
                 "Auto-accepted 1 known entity (1 unique) with existing mappings",
-                marks=XFAIL,
                 id="C17-1",
             ),
             pytest.param(
@@ -788,7 +760,7 @@ class TestBatchMessages:
     @pytest.mark.parametrize(
         ("workers", "expected"),
         [
-            pytest.param(1, "Processing (1 worker)...", marks=XFAIL, id="C18-1"),
+            pytest.param(1, "Processing (1 worker)...", id="C18-1"),
             pytest.param(2, "Processing (2 workers)...", id="C18-2"),
         ],
     )
@@ -826,7 +798,7 @@ class TestBatchMessages:
         ("errors", "expected"),
         [
             pytest.param(10, None, id="C19-10"),
-            pytest.param(11, "... and 1 more error", marks=XFAIL, id="C19-11"),
+            pytest.param(11, "... and 1 more error", id="C19-11"),
             pytest.param(12, "... and 2 more errors", id="C19-12"),
         ],
     )
