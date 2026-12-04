@@ -1,0 +1,89 @@
+schema: 1
+story: '19.2'
+story_title: 'The Command Line Uses the Singular for a Count of 1'
+scope: 'QA on head 5ce5a86 (tests first dcafb00, fix 163c94c, CHANGELOG 5ce5a86); base e2c6838. Branch story/19.2-cli-singular-counts, draft PR #144, main checkout. QA folder: rgpd-analysis/r192/qa (scratch trees made with git archive: base e2c6838 package, tf dcafb00 package and new test file, headlf HEAD package; mutant copies in mut; probes, batch files and logs, never committed). Every .bat ran r171/dev/env.bat, then qa/env_qa.bat (USERPROFILE, HOME, APPDATA and LOCALAPPDATA = qa/home; PYTHONPATH and the encoding variables emptied); every Python run through the Poetry venv python.exe on Windows (-I -B for probes, -B for the copies), nothing in WSL.'
+gate: FAIL
+status_reason: 'Every list C message reads as the story says at 0, 1 and 2, through the tests and through QA own runs of the real commands, but C13 and C15 regress: after [E] sends places of a joined group back to the review, Shift+A / Shift+R asks « Accept all 3 unique PERSON entity (2 total occurrences)? » where the base asks « ... entities ... », because group_noun is chosen once at C12 while the count it follows grows (AC2 not met on a path real keys reach). The user impact is one wrong word on a rare path, but the story allows no text that differs from the base at a reachable count; the fix is one choice moved next to each prompt, plus one test.'
+reviewer: 'Quinn (Test Architect)'
+updated: '2026-12-04T13:02:44Z'
+
+top_issues:
+  - id: 'REQ-192-01'
+    severity: high
+    finding: 'C13 and C15 read the singular at counts of 2 or more. group_noun is chosen at C12 (validation/workflow.py:417) from len(entity_groups) as it is when the type review starts, but the prompts print len(entity_groups) live (:628, :655), and :509 inserts the groups a correction sends back (Story 10.19) into that same list. When a type starts with one group, the noun stays « entity » while the printed count becomes 2 or more. Measured through a real gdpr-pseudo process run (CliRunner, detector replaced to find « MEZOR » and « Mézor » in « MEZOR a signé. Mézor valide. », one joined group; keys [E], typed « Vorlan Mézor » which no place holds, then Shift+A or Shift+R): head « Accept all 3 unique PERSON entity (2 total occurrences)? » and « Reject all 3 unique PERSON entity (2 total occurrences)? »; base e2c6838, same run: « ... 3 unique PERSON entities ... » (logs/stale_*.log). This differs from the base at a count a user reaches, so AC2 and the Codex stopping rule 2 (second bullet) apply; it passes the Overfitting Check (process command, real keys, a name written in capitals and with accents). The story claim « the two names always hold that type counts » (The design, C12 to C16) does not hold. C14 and C16 are not affected: affected_noun is chosen at their line, and occurrence_noun follows total_occurrences, which is never recomputed on the base either.'
+    suggested_action: 'Choose the C13 and C15 noun from len(entity_groups) at each prompt (one line before each get_confirmation, as C14 and C16 do with affected_noun), keep occurrence_noun at C12; add a test that sends places back and then batch-accepts and batch-rejects (expected « Accept all 3 unique PERSON entities (2 total occurrences)? » and « Reject all 3 unique PERSON entities (2 total occurrences)? », the base text) and a mutant that moves the choice back to C12. Tests first.'
+    suggested_owner: dev
+  - id: 'DOC-192-02'
+    severity: low
+    finding: 'docs/prd/epic-list.md is stored with CRLF line endings on the base (git ls-files --eol: i/-text), so the PM lines added on this branch carry 12 CR bytes in git diff e2c6838...HEAD. The story own files (product code, tests, CHANGELOG, story) hold 0 CR.'
+    suggested_action: 'None for this story; renormalising that file is a separate choice.'
+    suggested_owner: sm
+
+waiver: { active: false }
+
+quality_score: 80
+
+expires: '2026-12-18T13:02:44Z'
+
+merge_blockers:
+  - 'REQ-192-01: the fix, tests first, then a new QA reading of C13 and C15 (the rest of this review stands unless the fix touches other lines).'
+  - 'CI on the final head: on 163c94c 9/9 green (orchestrator); 5ce5a86 adds CHANGELOG.md only.'
+  - 'One read-only Codex review of the final head under the story stopping rule, after QA PASS.'
+  - 'AC7: Lionel hand check before the release (not a merge gate).'
+
+merge_notes:
+  - 'Rule breaks by QA, reported first: six early read-only commands started with cd into the main checkout inside a compound command (cd $R && grep ... over gdpr_pseudonymizer/), against the no-cd rule; they only ran grep. After that, absolute paths and git -C only. Deviations: the persona required reading .bmad-core (core-config not opened; review-story, qa-gate, the gate template); tests/unit/__init__.py was copied into the scratch trees by git show; tests/conftest.py and pyproject.toml were not copied or opened; git cat-file -e checked tests/__init__.py and tests/conftest.py by name at dcafb00 (existence only, both outside the allowed search set, never opened).'
+  - 'Guard checks before the first run and after each group of runs (stale probe, real commands x3, mutants and tests first, head tests): C:/Users/devea/.gdpr-pseudo.yaml modified 2026-11-27 19:06:30.565897900 +0100, never opened; git status --short --ignored equal to the 50-line baseline saved before the first run (logs/baseline_status.txt).'
+  - 'AC1, tests first, on tf (dcafb00, package imported from tf, checked by a pkg test): 33 passed, 26 xfailed, 0 XPASS. With --runxfail: 26 failed, 33 passed; all 26 at an AssertionError on their message (26 E AssertionError lines), 0 Failed: PRE, AttributeError or TypeError. The head test file equals tf modulo the markers and black layout (normalised diff empty). git grep of the marker on HEAD, scoped to the new file: nothing (rc 1).'
+  - 'AC2, real commands (QA own seed script: init_database, SQLiteMappingRepository.save and AuditRepository.log_operation with the invented Zorbal Quentrix / Xantor Brontel and Vorlan Mestrix / Quilla Dorn, n = 0, 1, 2 mappings and operations; head through the installed launcher Scripts/gdpr-pseudo.cmd, base through cli_main from the e2c6838 copy; stdout to files; same database copies for both): export, list-mappings (table and --export), list-entities, import-mappings into an empty target, validate-mappings and validate-mappings --interactive (answers from a file). All 42 runs exit 0. At 0 and 2 the head stdout equals the base stdout (JSON log lines set aside) for all 14 runs; at 1 each run differs by its message line only: « ✓ Exported 1 operation to audit.json », « Entity Mappings (1 result) », « ✓ Exported 1 mapping to maps.csv », « Entities (1 result) », « ⠋ ✓ Found 1 entity in source » and « Importing 1 entity... », « Mapping Validation Review (1 mapping) », « Interactive Mapping Review (1 mapping) » (logs/cmds_diffcount.txt).'
+  - 'AC2, the other messages: the 59 tests pass on the head (local and CI); C9 to C19 were not run through a real command by QA (process and batch need a detector and the review), except C12 to C16 in the stale probe above, where C12 reads « Reviewing PERSON entities (2 occurrences, 1 unique) » on both.'
+  - 'AC3: git diff e2c6838...HEAD -- tests/ lists the new file and the six one-line changes « "1 results" » to « "(1 result)" » in test_list_entities.py (3), test_list_mappings.py (1), test_erasure_workflow.py (2), nothing else.'
+  - 'AC4: git diff --name-only e2c6838...HEAD -- gdpr_pseudonymizer lists the nine files; core/ shows two hunks, @@ -590,0 +591 @@ (the noun line) and @@ -592 +593 @@ (the f-string); git diff --exit-code e2c6838 HEAD over nlp, pseudonym, data, gui, locale and resources exits 0. No detection change, so no G1/G2 accuracy run is needed.'
+  - 'AC6: the CHANGELOG line is byte-equal to the draft at story line 444 (shell string comparison), the last entry of the only ### Fixed of [Unreleased]; one added line.'
+  - 'AC10: no « < 2 » or « <= 1 » in the added product lines (rc 1); 18 added lines hold « == 1 » (17 sites plus the C9 elif; C13 and C15 reuse the C12 names).'
+  - 'Mutants by QA (perl on fresh copies of the head package with the head test file; the unmutated copy 59 passed): M1 at C1 killed by C1-0; M1 at C14 affected_noun by C14-A5; M1 at C16 affected_noun by C16-R5; M2 by C13-A2 and C15-R2; M5 by C17-2u1; M6 by C10-u1; QA own: C19 literals swapped by C19-11 and C19-12; C9 elif == 2 by C9-10, C9-19 and C9-20; C3 plural dropped by C3-0 and C3-2. 9 of 9 killed. No mutant can show REQ-192-01: the tests never change entity_groups during a type review.'
+  - 'Head tests in the main checkout (poetry run, -p no:cacheprovider --timeout=300 --ignore=tests/accuracy): the new file, test_held_out_leakage.py and the files of Dev Notes Testing: 945 passed, 1 skipped in 378.99s, rc 0, no xfailed, no XPASS. ruff check --no-cache gdpr_pseudonymizer and the new file: rc 0. black --check on the same paths: 113 files would be left unchanged, rc 0.'
+  - 'Count-of-1 messages the story missed in the CLI: none found besides REQ-192-01. Searched cli/, validation/, core/, utils/ (and data/, pseudonym/, nlp/ for the first pattern) for f-strings with a {count} followed by a plural noun, within 25 characters by any word ending in s, for concatenation and % formatting, and for print, add_task and description= lines with counts. Every hit is a == 1 branch already (formatters.py:291, replace_pseudonym.py:166, delete_mapping.py:211 and :337, :361, saved_own_words.py:544), an « (s) » form, a count never 1 (validators.py:180, workflow.py:234-235, ui.py:239 and :317, batch.py:490 « Using N worker processes » only when N > 1, batch.py:832), a label with the count after it, or a limit constant (library_manager.py max_attempts = 100). The epic « Already right » list names all of them except batch.py:490.'
+  - 'Observation for Lionel, outside this story: on the stale path the base already prints counts that disagree (« Accept all 3 unique PERSON entities (2 total occurrences)? » then « ✓ Accepted all 4 PERSON entities (2 total occurrences) »): the unique count includes the sent-back groups and affected counts more occurrences than the total. Not a wording issue; a backlog line only if Lionel wants it.'
+  - 'Not checked by QA: a real console window; process and batch with the real detector; macOS and Linux (CI only); mypy and the full local suite (CI green on 163c94c); the blind check re-run (the story strings are unchanged since the dev run); Codex.'
+
+evidence:
+  tests_reviewed: 65
+  risks_identified: 2
+  trace:
+    ac_covered: [1, 3, 4, 6, 8, 9, 10]
+    ac_gaps: [2]
+    ac_pending: [5, 7]
+  ac_notes:
+    AC1: 'Tests first proven on tf: 26 xfailed, 0 XPASS; --runxfail 26 AssertionError; no marker on the head.'
+    AC2: 'Holds for C1 to C12, C14 and C16 to C19 (tests, real commands for C1 to C8). Fails for C13 and C15 after a correction sends places back (REQ-192-01).'
+    AC3: 'Six one-line changes only.'
+    AC4: 'Nine files; two hunks in core/; the exit-code list exits 0.'
+    AC5: 'CI green on 163c94c; QA FAIL here; Codex after the fix.'
+    AC6: 'Byte-equal to the approved draft.'
+    AC7: 'Lionel hand check; QA ran export at 1 through the launcher: « ✓ Exported 1 operation to audit.json ».'
+    AC8: 'name-only lists the File Locations files and the PM two epic files; this gate adds one.'
+    AC9: 'test_held_out_leakage.py passed in the head targeted run; the SM three word files not re-run.'
+    AC10: 'No < 2 or <= 1; 9 QA mutants killed.'
+
+nfr_validation:
+  security:
+    status: PASS
+    notes: 'Messages only; no change to detection, pseudonyms, the database, the audit log or the written files (AC4 exit 0).'
+  performance:
+    status: PASS
+    notes: 'One comparison per message.'
+  reliability:
+    status: PASS
+    notes: 'No error path or exit code changes; REQ-192-01 is a wording defect, counted under top_issues.'
+  maintainability:
+    status: PASS
+    notes: 'One explicit == 1 choice per site, as Story 11.5; 59 tests with whole-message asserts and PRE guards.'
+
+recommendations:
+  immediate:
+    - action: 'REQ-192-01: choose the C13 and C15 noun from len(entity_groups) at each prompt; test the sent-back path at 3 groups, tests first.'
+      refs: ['gdpr_pseudonymizer/validation/workflow.py:417', 'gdpr_pseudonymizer/validation/workflow.py:509', 'gdpr_pseudonymizer/validation/workflow.py:626-629', 'gdpr_pseudonymizer/validation/workflow.py:653-656']
+  future:
+    - action: 'The base counts on the sent-back path (« 3 unique ... (2 total occurrences) », « Accepted all 4 ... (2 total occurrences) »), if Lionel wants a backlog line.'
+      refs: ['gdpr_pseudonymizer/validation/workflow.py:415', 'gdpr_pseudonymizer/validation/workflow.py:633-645']
