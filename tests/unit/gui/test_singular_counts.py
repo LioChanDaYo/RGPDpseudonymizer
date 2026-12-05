@@ -14,11 +14,14 @@ Each row D1 to D16 has a driver (the screen method that writes the text), its
 count vectors (every combination of 0, 1 and 2; 2 in place of 0 where 0
 cannot occur: D10, D12, D14, D15, D16), ``today`` (the text as the base code
 builds it from today's keys) and ``fixed`` (the text as the fix builds it).
+Two more rows (QA TEST-191-01) set a count apart from the count next to it:
+D9f, D9 with the search filter on (rows shown, rows hidden, rows ticked), and
+D13r, D13 in a report of two documents (each document's entities).
 
-* S1 to S16, French and English: for every vector holding a 1, the shown text
+* S1 to S18, French and English: for every vector holding a 1, the shown text
   equals ``fixed``. On the unfixed code the new keys are missing, so
   ``fixed`` is ``None`` and each case fails at its ``assert``.
-* C1 to C16, French and English: for every vector without a 1, the shown text
+* C1 to C18, French and English: for every vector without a 1, the shown text
   equals ``today``.
 * R0, French and English: after ``ResultsScreen.retranslateUi()`` the three
   labels read ``today`` at 0.
@@ -727,29 +730,69 @@ def drive_d12(s: Screens, n: int) -> str:
     return _progress(s, 60 * n + 30)  # one document left: n minutes
 
 
-def drive_d13(s: Screens, n: int) -> str:
+DOCS = ("a.txt", "b.txt")
+
+
+def _report(s: Screens, counts: Sequence[int]) -> list[str]:
+    """The batch report's line for each document (a.txt, b.txt)."""
     bs = s["batch"]
+    names = DOCS[: len(counts)]
     bs._batch_result = BatchResult(
-        total_files=1,
-        successful_files=1,
-        total_entities=n,
+        total_files=len(counts),
+        successful_files=len(counts),
+        total_entities=sum(counts),
         per_document_results=[
             DocumentResult(
-                index=0,
-                filename="a.txt",
+                index=i,
+                filename=name,
                 success=True,
                 entities_detected=n,
                 processing_time=1.5,
             )
+            for i, (name, n) in enumerate(zip(names, counts, strict=True))
         ],
     )
     if s.report.exists():
         s.report.unlink()
     bs._export_report()
     if not s.report.exists():
-        return ""
+        return ["" for _ in names]
     lines = s.report.read_text(encoding="utf-8").splitlines()
-    return next((line for line in lines if line.startswith("  a.txt")), "")
+    return [
+        next((line for line in lines if line.startswith(f"  {name}")), "")
+        for name in names
+    ]
+
+
+def drive_d13(s: Screens, n: int) -> str:
+    return _report(s, [n])[0]
+
+
+def drive_d13r(s: Screens, a: int, b: int) -> str:
+    """D13 in a report of two documents: each line follows its own count,
+    not the report's total (QA TEST-191-01)."""
+    return "\n".join(_report(s, [a, b]))
+
+
+def drive_d9f(s: Screens, shown: int, hidden: int, selected: int) -> str:
+    """D9 with the search filter on: ``shown`` rows match it and ``hidden``
+    rows do not, so the count is the rows shown, not the rows loaded (QA
+    TEST-191-01)."""
+    ds = s["database"]
+    ds._entities = [_entity(f"e{i}") for i in range(shown)] + [
+        _entity(f"o{i}") for i in range(hidden)
+    ]
+    ds._populate_entity_table()
+    ds._search_field.setText("e")
+    ds._apply_filters()
+    rows = ds._entity_table.rowCount()
+    if rows != shown:
+        pytest.fail(f"PRE: the filter shows {rows} rows, not {shown}")
+    ds._selected_ids = {f"s{i}" for i in range(selected)}
+    ds._update_status()
+    text = str(ds._status_label.text())
+    ds._search_field.setText("")
+    return text
 
 
 # ---------------------------------------------------------------------------
@@ -924,6 +967,34 @@ def fixed_d16(v: Vec, look: Look) -> str | None:
     return _first(look(key))
 
 
+def today_d9f(v: Vec, look: Look) -> str | None:
+    return today_d9((v[0], v[2]), look)  # (shown, selected)
+
+
+def fixed_d9f(v: Vec, look: Look) -> str | None:
+    return fixed_d9((v[0], v[2]), look)
+
+
+def today_d13r(v: Vec, look: Look) -> str | None:
+    return _cat(
+        "\n",
+        *(
+            _arg(look("d13"), name, "OK", n, "1.5")
+            for name, n in zip(DOCS, v, strict=True)
+        ),
+    )
+
+
+def fixed_d13r(v: Vec, look: Look) -> str | None:
+    return _cat(
+        "\n",
+        *(
+            _arg(look(_pick(n == 1, "N40", "d13")), name, "OK", n, "1.5")
+            for name, n in zip(DOCS, v, strict=True)
+        ),
+    )
+
+
 V3 = (0, 1, 2)
 V12 = (1, 2)  # 0 cannot occur
 
@@ -957,6 +1028,9 @@ ROWS = [
     Row("D14", [V12], drive_d14, today_d14, fixed_d14),
     Row("D15", [V12, V3], drive_d15, today_d15, fixed_d15),
     Row("D16", [V12, V3], drive_d16, today_d16, fixed_d16),
+    # QA TEST-191-01: counts that differ from the count next to them
+    Row("D9f", [V3, V12, V3], drive_d9f, today_d9f, fixed_d9f),
+    Row("D13r", [V3, V3], drive_d13r, today_d13r, fixed_d13r),
 ]
 
 
