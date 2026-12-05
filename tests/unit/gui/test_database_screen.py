@@ -99,7 +99,7 @@ class TestCheckboxSelection:
         item = db_screen.entity_table.item(0, 0)
         item.setCheckState(Qt.CheckState.Checked)
 
-        assert "1 sélectionnées" in db_screen.status_label.text()
+        assert "1 sélectionnées" not in db_screen.status_label.text()
         assert db_screen.delete_button.isEnabled()
         assert "1" in db_screen.delete_button.text()
 

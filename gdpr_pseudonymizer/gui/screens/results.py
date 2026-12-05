@@ -183,22 +183,45 @@ class ResultsScreen(QWidget):
         color_l = ENTITY_COLORS["LOCATION"]
         color_o = ENTITY_COLORS["ORG"]
 
+        # Story 19.1: a count of 1 takes the singular (Lionel, 2026-12-01)
+        if person_count == 1:
+            person_word = self.tr("Personne")
+        else:
+            person_word = self.tr("Personnes")
+        if location_count == 1:
+            location_word = self.tr("Lieu")
+        else:
+            location_word = self.tr("Lieux")
+        if org_count == 1:
+            org_word = self.tr("Organisation")
+        else:
+            org_word = self.tr("Organisations")
+
         self._person_label.setText(
             f'<span style="color:{color_p};">\u25cf</span> '
-            f'{person_count} {self.tr("Personnes")}'
+            f"{person_count} {person_word}"
         )
         self._location_label.setText(
             f'<span style="color:{color_l};">\u25cf</span> '
-            f'{location_count} {self.tr("Lieux")}'
+            f"{location_count} {location_word}"
         )
         self._org_label.setText(
-            f'<span style="color:{color_o};">\u25cf</span> '
-            f'{org_count} {self.tr("Organisations")}'
+            f'<span style="color:{color_o};">\u25cf</span> ' f"{org_count} {org_word}"
         )
 
+        new = result.entities_new
+        reused = result.entities_reused
+        if new == 1 and reused == 1:
+            stats = self.tr("%1 nouvelle | %2 réutilisée | %3s")
+        elif new == 1:
+            stats = self.tr("%1 nouvelle | %2 réutilisées | %3s")
+        elif reused == 1:
+            stats = self.tr("%1 nouvelles | %2 réutilisée | %3s")
+        else:
+            stats = self.tr("%1 nouvelles | %2 réutilisées | %3s")
         self._stats_label.setText(
             qarg(
-                self.tr("%1 nouvelles | %2 réutilisées | %3s"),
+                stats,
                 str(result.entities_new),
                 str(result.entities_reused),
                 f"{result.processing_time_seconds:.1f}",

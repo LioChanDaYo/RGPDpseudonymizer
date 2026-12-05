@@ -69,12 +69,6 @@ ROOT = Path(__file__).resolve().parents[3]
 PACKAGE_DIR = ROOT / "gdpr_pseudonymizer"
 I18N_DIR = PACKAGE_DIR / "gui" / "i18n"
 
-XFAIL = pytest.mark.xfail(
-    strict=True,
-    raises=AssertionError,
-    reason="Story 19.1 tests first: a count of 1 reads the plural",
-)
-
 # name -> (context, sha256 of the French source). Built by script from the
 # base code's literals (today's keys) and from the story's approved French
 # (N1 to N40); never typed by hand.
@@ -991,7 +985,7 @@ def _differing(
 
 
 S_CASES = [
-    pytest.param(row, lang, id=f"S{i}-{row.name}-{lang}", marks=XFAIL)
+    pytest.param(row, lang, id=f"S{i}-{row.name}-{lang}")
     for i, row in enumerate(ROWS, start=1)
     for lang in LANGS
 ]

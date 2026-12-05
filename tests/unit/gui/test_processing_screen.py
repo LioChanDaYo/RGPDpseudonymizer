@@ -90,7 +90,7 @@ class TestProcessingScreenResults:
         assert not processing_screen.continue_button.isHidden()
         assert "2 noms de personnes" in processing_screen.summary_label.text()
         assert "2 lieux" in processing_screen.summary_label.text()
-        assert "1 organisations" in processing_screen.summary_label.text()
+        assert "<b>1 organisation</b>" in processing_screen.summary_label.text()
 
     def test_zero_entity_warning(self, processing_screen):  # type: ignore[no-untyped-def]
         from gdpr_pseudonymizer.gui.workers.detection_worker import DetectionResult

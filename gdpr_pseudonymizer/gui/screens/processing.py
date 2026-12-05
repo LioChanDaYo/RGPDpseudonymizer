@@ -324,16 +324,28 @@ class ProcessingScreen(QWidget):
             persons = counts.get("PERSON", 0)
             locations = counts.get("LOCATION", 0)
             orgs = counts.get("ORG", 0)
+            # Story 19.1: one text per count, a count of 1 in the singular
+            if persons == 1:
+                persons_text = self.tr("%1 nom de personne")
+            else:
+                persons_text = self.tr("%1 noms de personnes")
+            if locations == 1:
+                locations_text = self.tr("%1 lieu")
+            else:
+                locations_text = self.tr("%1 lieux")
+            if orgs == 1:
+                orgs_text = self.tr("%1 organisation")
+            else:
+                orgs_text = self.tr("%1 organisations")
             self._summary_label.setText(
                 qarg(
                     self.tr(
-                        "Nous avons trouvé <b>%1 noms de personnes</b>, "
-                        "<b>%2 lieux</b> et "
-                        "<b>%3 organisations</b> dans votre document."
+                        "Nous avons trouvé <b>%1</b>, <b>%2</b> et <b>%3</b> "
+                        "dans votre document."
                     ),
-                    str(persons),
-                    str(locations),
-                    str(orgs),
+                    qarg(persons_text, str(persons)),
+                    qarg(locations_text, str(locations)),
+                    qarg(orgs_text, str(orgs)),
                 )
             )
             self._summary_panel.setVisible(True)

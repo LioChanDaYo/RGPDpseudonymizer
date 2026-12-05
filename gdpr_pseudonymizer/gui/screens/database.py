@@ -549,9 +549,13 @@ class DatabaseScreen(QWidget):
         self._own_words = dict(getattr(result, "own_words", {}) or {})
         self._refresh_own_words()
 
+        if result.entity_count == 1:
+            info = self.tr("Créée le %1 — %2 entité — Dernière opération : %3")
+        else:
+            info = self.tr("Créée le %1 — %2 entités — Dernière opération : %3")
         self._info_label.setText(
             qarg(
-                self.tr("Créée le %1 — %2 entités — Dernière opération : %3"),
+                info,
                 result.db_created_str,
                 str(result.entity_count),
                 result.last_op_str,
@@ -719,9 +723,18 @@ class DatabaseScreen(QWidget):
     def _update_status(self) -> None:
         total = self._entity_table.rowCount()
         selected = len(self._selected_ids)
+        # Story 19.1: one text per combination of the two counts
+        if total == 1 and selected == 1:
+            status = self.tr("%1 correspondance — %2 sélectionnée")
+        elif total == 1:
+            status = self.tr("%1 correspondance — %2 sélectionnées")
+        elif selected == 1:
+            status = self.tr("%1 correspondances — %2 sélectionnée")
+        else:
+            status = self.tr("%1 correspondances — %2 sélectionnées")
         self._status_label.setText(
             qarg(
-                self.tr("%1 correspondances — %2 sélectionnées"),
+                status,
                 str(total),
                 str(selected),
             )
@@ -815,13 +828,19 @@ class DatabaseScreen(QWidget):
             )
             for own in plan.leaking
         ]
-        message = qarg(
-            self.tr(
+        # Story 19.1: the sentences follow the number of rows each list holds
+        one_leaking = len(plan.leaking) == 1
+        if one_leaking:
+            leaking_intro = self.tr(
+                "Ce pseudonyme contient un mot du nom qu'il remplace et "
+                "va être modifié :\n\n%1"
+            )
+        else:
+            leaking_intro = self.tr(
                 "Ces pseudonymes contiennent un mot du nom qu'ils remplacent et "
                 "vont être modifiés :\n\n%1"
-            ),
-            self._confirm_lines(leaking),
-        )
+            )
+        message = qarg(leaking_intro, self._confirm_lines(leaking))
         if plan.others:
             others = [
                 qarg(
@@ -831,14 +850,31 @@ class DatabaseScreen(QWidget):
                 )
                 for other_id in plan.others
             ]
-            message += "\n\n" + qarg(
-                self.tr(
+            if len(plan.others) == 1 and one_leaking:
+                others_intro = self.tr(
+                    "Cette correspondance partage son prénom ou son nom de "
+                    "famille avec la précédente et changera aussi, pour "
+                    "qu'un même nom garde un seul pseudonyme :\n\n%1"
+                )
+            elif len(plan.others) == 1:
+                others_intro = self.tr(
+                    "Cette correspondance partage son prénom ou son nom de "
+                    "famille avec les précédentes et changera aussi, pour "
+                    "qu'un même nom garde un seul pseudonyme :\n\n%1"
+                )
+            elif one_leaking:
+                others_intro = self.tr(
+                    "Ces correspondances partagent leur prénom ou leur nom de "
+                    "famille avec la précédente et changeront aussi, pour "
+                    "qu'un même nom garde un seul pseudonyme :\n\n%1"
+                )
+            else:
+                others_intro = self.tr(
                     "Ces correspondances partagent leur prénom ou leur nom de "
                     "famille avec les précédentes et changeront aussi, pour "
                     "qu'un même nom garde un seul pseudonyme :\n\n%1"
-                ),
-                self._confirm_lines(others),
-            )
+                )
+            message += "\n\n" + qarg(others_intro, self._confirm_lines(others))
         message += "\n\n" + self.tr(
             "Les documents déjà écrits gardent l'ancien pseudonyme, et la base "
             "de données ne dira plus à quel nom il correspondait. Traitez à "
@@ -940,16 +976,24 @@ class DatabaseScreen(QWidget):
 
         from gdpr_pseudonymizer.gui.widgets.confirm_dialog import ConfirmDialog
 
+        # Story 19.1: the title and the sentence follow the selected rows
+        if count == 1:
+            title = self.tr("Supprimer %1 correspondance ?")
+            intro = self.tr(
+                "La correspondance suivante sera supprimée "
+                "de façon irréversible (Article 17 RGPD) :\n\n"
+                "%1"
+            )
+        else:
+            title = self.tr("Supprimer %1 correspondances ?")
+            intro = self.tr(
+                "Les correspondances suivantes seront supprimées "
+                "de façon irréversible (Article 17 RGPD) :\n\n"
+                "%1"
+            )
         dlg = ConfirmDialog.destructive(
-            qarg(self.tr("Supprimer %1 correspondances ?"), str(count)),
-            qarg(
-                self.tr(
-                    "Les correspondances suivantes seront supprimées "
-                    "de façon irréversible (Article 17 RGPD) :\n\n"
-                    "%1"
-                ),
-                entity_lines,
-            ),
+            qarg(title, str(count)),
+            qarg(intro, entity_lines),
             qarg(self.tr("Supprimer (%1)"), str(count)),
             parent=self._main_window,
         )
