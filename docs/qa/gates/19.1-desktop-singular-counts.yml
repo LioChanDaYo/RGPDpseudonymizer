@@ -1,0 +1,107 @@
+schema: 1
+story: '19.1'
+story_title: 'Desktop Texts Use the Singular for a Count of 1'
+scope: 'Review of head 6016967 (tests first ad6769c, fix c35f431, CHANGELOG 6016967); base 6910a4b (main with Story 19.2). Branch story/19.1-singular-counts, draft PR #145, main checkout. QA folder: rgpd-analysis/r191/qa (scratch trees made with git archive from gdpr_pseudonymizer/ and tests/unit/ only: base 6910a4b package; hd = HEAD package with the new test file and the tests/unit/gui conftest; tf = base package with the ad6769c test file; mq1, mq2 = hd with one QA mutant each; probes, batch files and logs, never committed). Every .bat ran r171/dev/env.bat, then qa/envqa.bat (USERPROFILE and HOME = qa/home, PYTHONPATH empty, offscreen Qt); every Python run through the Poetry venv python.exe on Windows (-I -B for probes, -B for the copies), nothing in WSL.'
+gate: PASS
+status_reason: 'Every list D text reads the approved French and the PO English at a count of 1, and the base text at every other count, through the real paths a user takes (two documents in a row, rows ticked and unticked, a filtered table, real review state with an add and undo, the real replacement plan, a ticking batch clock, a 4-document report, language switches), in both languages. The diff stays inside the story files and every AC number reproduces; three low notes need no change before merge.'
+reviewer: 'Quinn (Test Architect)'
+updated: '2026-12-05T12:53:09Z'
+
+top_issues:
+  - id: 'TEST-191-01'
+    severity: low
+    finding: 'Two choices are checked by the new tests only where the chosen count equals a sibling count. D13: drive_d13 writes a report of one document whose entities_detected equals result.total_entities. D9: drive_d9 never filters, so rowCount() equals len(self._entities). QA mutants MQ1 (batch.py:1341 chooses on result.total_entities) and MQ2 (database.py:727-729 choose on len(self._entities)) pass the new file (-k "D9 or D13": 8 passed, as the unmutated copy). QA real-path driver kills both: the 4-document report reads « 1 entités » / "1 entities" for a.txt and d.txt, and the table filtered to one row of three reads « 1 correspondances » / "1 mappings". The code is right (it chooses on the count it shows).'
+    suggested_action: 'None before merge. If wanted later: a D13 vector with two documents (1 and 2 entities) and a D9 vector with the search filter narrowing three rows to one.'
+    suggested_owner: dev
+  - id: 'UX-191-01'
+    severity: low
+    finding: 'Pre-existing, same on the base, outside this story: after a language switch, the results line under the counts (D2) and the detection message (D3) stay in the old language until the next document, and the database status line goes back to « 0 correspondances » / "0 mappings" while rows are still loaded (database.py:311, retranslateUi) until the next tick or load. TD-013 names the results counts going back to « 0 » and the review panel counts, not these three. Measured by QA driver step L1 on base and head (identical texts).'
+    suggested_action: 'Add the three to TD-013 if Lionel wants them recorded; nothing for this story.'
+    suggested_owner: po
+  - id: 'DOC-191-01'
+    severity: low
+    finding: 'Dev Agent Record not brought up to date after Task 2.8: the File List omits CHANGELOG.md, and the Completion Notes still say the CHANGELOG waits for the orchestrator go, while 6016967 holds it. Status still reads Approved (review-story expects Review). QA may write only QA Results, so these lines were not touched.'
+    suggested_action: 'Dev or SM: add CHANGELOG.md to the File List, close the Completion Notes line, and set Status when the story moves on.'
+    suggested_owner: dev
+
+waiver: { active: false }
+
+quality_score: 100
+
+expires: '2026-12-19T12:53:09Z'
+
+history:
+  - at: '2026-12-05T12:53:09Z'
+    gate: PASS
+    note: 'First review of 6016967.'
+
+merge_blockers:
+  - 'CI on the final head: on c35f431 9/9 green (orchestrator: ubuntu x2 and macOS 4078 passed, 19 skipped; Windows 3940 passed, 4 skipped; 0 xfail, 0 XPASS). On 6016967 (CHANGELOG line only) lint, quality and CodeQL green and the four Test Matrix legs pending when QA read them. The QA commit on top changes only this gate and the story QA Results; its own CI run must be green too.'
+  - 'One read-only Codex review of the final head under the story stopping rule; its rule 1 starts with this PASS.'
+  - 'AC9: Lionel hand check before the release (not a merge gate).'
+
+merge_notes:
+  - 'Rule breaks by QA, reported first: .bmad-core/core-config.yaml was opened (the persona activation asks for it; the brief allowed only the task and template files of .bmad-core/), read only for qa.qaLocation. The first 30 lines of CHANGELOG.md at HEAD were read for their headings only (to check one ### Fixed under [Unreleased]), a little beyond the one hunk. No cd in compound commands; no Python in WSL; no stash, checkout, reset, clean or delete in the repo; git archive and git show only on gdpr_pseudonymizer/ and tests/unit/ paths; tests/conftest.py, tests/__init__.py and every root file other than CHANGELOG.md were neither copied nor opened.'
+  - 'Guard checks before the first run and after each group of runs (QA driver x2, mutants, AC script with qm build and render, tests first, targeted run): C:/Users/devea/.gdpr-pseudo.yaml modified 2026-11-27 19:06:30.565897900 +0100, never opened; git status --short --ignored equal to the 50-line baseline saved before the first run (logs/status_before.txt).'
+  - 'Real paths (qa191.py, QA own driver, independent of the unit tests oracle: run on the base copy and on the checkout, French-start and English-start, 174 steps each, rc 0). Results: three documents in a row on one screen, (1,2,0 | new 1, reused 2), (2,1,1 | 2,1), (0,0,2 | 0,0), then (1,1,1 | 1,1). Detection: (1,2,0), (2,1,1), (2,2,2), (1,1,1). Review on a real GUIValidationState (classify_known_entities stubbed, no database): three names, one ticked in the panel list and « Accepter la sélection » clicked, two rejected the same way, the summary window through _on_finalize, then one rejected and two accepted; a one-name document: accept, a name added by hand (total 2), undo, undo, accept, finalize. Database: real Entity rows through _on_entities_loaded; one row; three rows ticked and unticked through the table check items (cellChanged); the search filter narrowing three rows to one, ticked, the delete button clicked; the replace window through the real plan_replacement on invented rows (leaking, others) = (1,0), (1,1), (1,2), (2,0), (2,1), (2,2). Batch: six documents with a ticking clock (time left 150, 90, 59.9, 1.5, 0.4 s) and the boundaries 0.99, 1.0, 1.99, 2.0, 59.9, 60, 119.9, 120 s; a report of four documents (1, 0, 2 entities, and an ERREUR one with 1). Then a language switch and one more document and detection.'
+  - 'Real paths, result: every step with no count of 1 reads byte for byte as the base (French and English). Every count of 1 reads the approved French and the PO English: « 1 Personne / 2 Lieux / 0 Organisations », « 1 nouvelle | 2 réutilisées | 1.5s », « 2 nouvelles | 1 réutilisée », « <b>1 nom de personne</b>, <b>2 lieux</b> et <b>0 organisations</b> », « 1 entité acceptée », « 1 entité rejetée », « 0/1 entité traitée », « 1/1 entité traitée | 1 acceptée », « 2/2 entités traitées | 1 acceptée » after the hand add and « 1/1 entité traitée » again after undo, « 3/3 entités traitées | 2 acceptées, 1 rejetée », « Vous avez accepté 1 entité, rejeté 2, ajouté 0 manuellement et modifié 0 pseudonymes. », « Créée le A — 1 entité — », « 1 correspondance — 0 sélectionnées », « 3 correspondances — 1 sélectionnée », « 1 correspondance — 1 sélectionnée » in the filtered table, « Supprimer 1 correspondance ? », « La correspondance suivante sera supprimée de façon irréversible (Article 17 RGPD) : », D15 N34 at leaking 1, D16 N35 at (1,1), N37 at (1,2), N36 at (2,1) and the base text at (2,2), « ~1 minute » at 90, 60 and 119.9 s, « ~1 seconde » at 1.5, 1.0 and 1.99 s, « ~0 secondes » at 0.4 and 0.99 s, « 1 entité » on a.txt and on the ERREUR line; English the same with "1 Person", "1 person name", "1 entity accepted", "0/1 entity reviewed", "1 mapping — 1 selected", "Delete 1 mapping?", "This mapping shares its first or last name with the one above", "~1 minute", "~1 second", "  a.txt: OK | 1 entity | 1.5s". Where the English already read right at 1 (D2, the D6 adjectives, D9 « selected »), head equals base.'
+  - 'Paths where a count changes between choice and display: none found. Every text chooses its key and prints its number from the same variable in the same call (D2 entities_new/reused; D6 total and the three summary counts; D9 rowCount and len(_selected_ids); D10/D14 len(selected_entities); D15/D16 len(plan.leaking) and len(plan.others), the lists built from the same lists; D11/D12 count; D13 doc_res.entities_detected). qarg is sequential str.replace; the nested values (D3, D6, D11) hold digits and words only, so no placeholder is re-substituted. D6 follows every decision, the hand add (total 1 to 2) and both undos; D9 follows every tick and untick and the filter; D11/D12 follow the clock down to 0.'
+  - 'Language switch (D1 to D3): after the switch the three results counts read « 0 » (TD-013, known), and D2, D3 and the database status line keep their old texts (UX-191-01, pre-existing). The next document reads the new language with the singular at 1, both directions.'
+  - 'AC1, tests first: CI on ad6769c 32 xfailed, 0 XPASS per leg (orchestrator); the markers carry raises=AssertionError, so any other exception would have shown as a failure. QA tf copy (base package with the ad6769c file, the package imported from the copy, checked by the file PRE) with --runxfail: 32 failed, 34 passed in 255.05s; 32 E AssertionError lines, no other error kind, no Failed: PRE. git grep of the marker on HEAD, scoped to the new file: nothing.'
+  - 'AC4: git diff --name-only 6910a4b HEAD lists the 5 screens, en.ts, fr.ts, en.qm, the new test file, the 3 named existing tests, CHANGELOG.md and the story, nothing else. fr.qm: git diff --exit-code rc 0. The four Story 16.1/16.2 guard files: rc 0. en.ts and fr.ts 507 to 547 messages at HEAD (git show), numstat 232/0 and 216/0 (additions only). 0 CR in git diff 6910a4b HEAD. The 3 existing tests change as Dev Notes say (test_processing_screen.py:93 « <b>1 organisation</b> »; test_database_screen.py:102 « 1 sélectionnées » not in; test_pending_names_warning.py single branch compares title and buttons, message starts with « Vous avez accepté 1 » and not with the plural).'
+  - 'AC5 and AC10 (dev ac191.py, re-run by QA on QA base copy): approved cells parsed 40; not NFC or non-plain spaces 0; tr() literals base 287, checkout 325; added == the 40 approved cells byte for byte, missing 0, extra 0; gone == today D3 and D6 keys (2); every other literal unchanged; en.ts 507 to 547, 40 new, same contexts, sources and English as the table, 0 removed, 0 changed; fr.ts the same, all unfinished and empty; PROBLEMS 0.'
+  - 'AC6: git diff --exit-code 6910a4b HEAD over nlp, pseudonym, core, cli, validation, data and resources: rc 0. No detection change, so no accuracy run.'
+  - 'AC8: one added line under [Unreleased] ### Fixed, after Story 19.2 entry, the only ### Fixed there; it reads as the CHANGELOG draft Lionel said yes to.'
+  - 'AC11, QA own build (qm_build in qa/qm, filter_ts_1014 and pyside6-lrelease): removed 3; Generated 544 translation(s) (544 finished and 0 unfinished); Generated 0 translation(s), Ignored 547 untranslated source text(s); fc /b fr.qm base_fr.qm no difference; fc /b of QA en.qm against the committed en.qm no difference; qm_compare over the new en.ts messages=547 differing=40 (40 DIFF lines, the new messages), over the base en.ts messages=507 differing=0.'
+  - 'render191/cmp191 (dev scripts, QA run, QA base copy against the checkout): 486 cases each; with no count of 1: 138 (69 per language), differing 0; with a 1: 348, unchanged by the fix 85 (D2 5, D6 38, D7 40, D9 2), as the story says.'
+  - 'Mutants by QA (G2): MQ1 (D13 chooses on result.total_entities) and MQ2 (D9 chooses on len(self._entities)) on copies of the head package with the head test file; the unmutated copy -k "D9 or D13": 8 passed; MQ1 8 passed, MQ2 8 passed (both survive the unit file, TEST-191-01); both killed by the QA real-path driver (4 and 4 differing lines). The dev 12 mutants were not re-run (logs read: each names its failing tests).'
+  - 'Head tests in the main checkout (poetry run, -p no:cacheprovider --timeout=300 --ignore=tests/accuracy, --basetemp in qa/scratch): the new file, the four guard files, test_held_out_leakage.py and the three changed test files: 207 passed in 317.67s, rc 0, no xfail, no XPASS. After it, git status --short --ignored equals the baseline plus this gate and the story only.'
+  - 'Desktop count-of-1 texts the story missed: none found. Every en.ts source with a placeholder was read (the GUI sources): the rest are « (s) » forms, counts in brackets or after a colon, the Story 11.5 == 1 branches (validation.py:1258, batch.py:1208), « il y a %1 jours » (1 day shows « Hier »), « (non écrit %1 fois sur %2) » (fois is invariable), or a type name (« Toutes les entités %1 acceptées »). No f-string or concatenation in gui/ joins a count and a word outside tr(), apart from D1 itself.'
+  - 'French grammar: no error found in the 40 approved texts as they show. D16 « avec la précédente » is feminine like the base « avec les précédentes ». Wording not reopened.'
+  - 'Not checked by QA: a real window on screen; a real database file and the database worker threads (rows passed to the real slot instead); D7 with a modified pseudonym through the real dialog (unit vectors cover it); macOS and Linux (CI only); black, ruff, mypy and the full local suite (dev ran them, CI green on c35f431); the blind check (no new test string since the dev run); Codex.'
+
+evidence:
+  tests_reviewed: 66
+  risks_identified: 3
+  trace:
+    ac_covered: [1, 2, 3, 4, 5, 6, 8, 10, 11, 12, 13]
+    ac_gaps: []
+    ac_pending: [7, 9]
+  ac_notes:
+    AC1: 'CI 32 xfailed, 0 XPASS per leg on ad6769c; QA --runxfail on the tf copy; no marker on HEAD.'
+    AC2: 'S1 to S16 pass on CI; QA real paths read the approved French and PO English at every count of 1 reached.'
+    AC3: 'C1 to C16 and R0 pass; QA real paths and cmp191: 0 differences with no count of 1.'
+    AC4: 'Name list exact; fr.qm and the guard files unchanged; additions only in the .ts files.'
+    AC5: '40 of 40 byte for byte; 2 gone; the rest unchanged.'
+    AC6: 'rc 0 over the seven package folders.'
+    AC7: 'CI green on c35f431; QA PASS here; Codex next.'
+    AC8: 'One line, after Story 19.2, under the only ### Fixed.'
+    AC9: 'Lionel hand check before the release.'
+    AC10: '40 new messages, same English as the table, 0 removed or changed.'
+    AC11: 'QA rebuild byte-equal to the committed en.qm; 544, 0/547, 547/40, 507/0.'
+    AC12: 'Keys by sha256, words read at run time; test_held_out_leakage.py in the targeted run.'
+    AC13: 'File list as File Locations; 0 CR in the committed diff.'
+
+nfr_validation:
+  security:
+    status: PASS
+    notes: 'Texts only; no change to detection, pseudonyms, the database, the audit log or the written documents (AC6 rc 0).'
+  performance:
+    status: PASS
+    notes: 'One or two comparisons per text.'
+  reliability:
+    status: PASS
+    notes: 'No error path changes; every key the code asks is in en.ts and en.qm (Story 16.2 guards green, qm_compare 547/40).'
+  maintainability:
+    status: PASS
+    notes: 'One explicit == 1 choice between literal tr() keys per text, as Story 11.5; comments name Story 19.1; tests read words at run time by sha256. Today D3 and D6 keys stay in the .ts files on purpose (Known limitations).'
+
+recommendations:
+  immediate: []
+  future:
+    - action: 'TEST-191-01: a D13 vector with two documents and a D9 vector with the search filter, if the file is touched again.'
+      refs: ['tests/unit/gui/test_singular_counts.py:651', 'tests/unit/gui/test_singular_counts.py:730']
+    - action: 'UX-191-01: add D2, D3 and the database status line to TD-013, if Lionel wants it.'
+      refs: ['gdpr_pseudonymizer/gui/screens/database.py:311', 'docs/BACKLOG.md']
+    - action: 'DOC-191-01: File List and Completion Notes after Task 2.8.'
+      refs: ['docs/stories/19.1.desktop-singular-counts.story.md']

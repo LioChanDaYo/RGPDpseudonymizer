@@ -477,7 +477,18 @@ def test_same_place_other_type_counts_zero(
         output = single.output()
         expected_windows = [summary_fr(1, 0, 0, 0)]
 
-    assert dialogs.shown == expected_windows
+    if mode == "batch":
+        assert dialogs.shown == expected_windows
+    else:
+        # Story 19.1: one accepted entity reads the singular (the exact
+        # message is pinned by test_singular_counts.py, S7)
+        assert [(w[0], w[2], w[3]) for w in dialogs.shown] == [
+            (w[0], w[2], w[3]) for w in expected_windows
+        ]
+        assert all(w[1].startswith("Vous avez accepté 1 ") for w in dialogs.shown)
+        assert not any(
+            w[1].startswith("Vous avez accepté 1 entités") for w in dialogs.shown
+        )
     assert "Zorbaville" not in output
 
 

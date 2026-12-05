@@ -861,13 +861,24 @@ class BatchScreen(QWidget):
             if self._docs_completed > 0:
                 avg_per_doc = elapsed / self._docs_completed
                 remaining = (total - self._docs_completed) * avg_per_doc
+                # Story 19.1: a count of 1 takes the singular. Its text is the
+                # whole label: "~%1 minute" alone would read the same in both
+                # languages (Story 16.2's guard, G5)
                 if remaining < 60:
-                    eta_str = qarg(self.tr("~%1 secondes"), str(int(remaining)))
+                    count = int(remaining)
+                    one = self.tr("Temps estimé restant : ~%1 seconde")
+                    many = self.tr("~%1 secondes")
                 else:
-                    eta_str = qarg(self.tr("~%1 minutes"), str(int(remaining / 60)))
-                self._eta_label.setText(
-                    qarg(self.tr("Temps estimé restant : %1"), eta_str)
-                )
+                    count = int(remaining / 60)
+                    one = self.tr("Temps estimé restant : ~%1 minute")
+                    many = self.tr("~%1 minutes")
+                if count == 1:
+                    eta_text = qarg(one, str(count))
+                else:
+                    eta_text = qarg(
+                        self.tr("Temps estimé restant : %1"), qarg(many, str(count))
+                    )
+                self._eta_label.setText(eta_text)
 
             # Update document table row
             if self._worker is not None:
@@ -1327,8 +1338,12 @@ class BatchScreen(QWidget):
 
         for doc_res in result.per_document_results:
             status = "OK" if doc_res.success else self.tr("ERREUR")
+            if doc_res.entities_detected == 1:
+                doc_line = self.tr("  %1: %2 | %3 entité | %4s")
+            else:
+                doc_line = self.tr("  %1: %2 | %3 entités | %4s")
             line = qarg(
-                self.tr("  %1: %2 | %3 entités | %4s"),
+                doc_line,
                 doc_res.filename,
                 status,
                 str(doc_res.entities_detected),
