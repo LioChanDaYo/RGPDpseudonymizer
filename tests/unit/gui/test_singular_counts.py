@@ -25,6 +25,9 @@ D13r, D13 in a report of two documents (each document's entities).
   equals ``today``.
 * R0, French and English: after ``ResultsScreen.retranslateUi()`` the three
   labels read ``today`` at 0.
+* E1: the English of N1 to N40 in en.ts and en.qm is the approved English,
+  by the sha256 pinned in ``EN_KEYS`` (Codex review 1, P3); ``en()`` gives
+  no English for a new key whose English is not the approved one.
 
 The language is installed with ``switch_language`` before the main window is
 built, and an autouse fixture restores French. No window is shown and no
@@ -316,6 +319,53 @@ KEYS: dict[str, tuple[str, str]] = {
     ),
 }
 
+# N1 to N40 -> sha256 of the approved English (the story's "The new messages",
+# checked by the PO). Built by script from the story's cells, never typed by
+# hand (Codex review 1, P3: the English is not read from the catalogue under
+# test alone).
+EN_KEYS: dict[str, str] = {
+    "N1": "6007db63e18e532c7399975ed77d2e3900810aa75cad165b8d2e5d8b08085c3d",
+    "N2": "15b61974b2707a7b3d4201385e0f01f4ff5eb1f17c5639d98788ee5add2025cd",
+    "N3": "d764d42592fc968709b4c6c25c6e6b77919295dfce2c57ead02bedac5ddb3218",
+    "N4": "376036ff3730511d4b9ced64b391edd96d8784d2c7a3b135e489d0fe45a19e74",
+    "N5": "376036ff3730511d4b9ced64b391edd96d8784d2c7a3b135e489d0fe45a19e74",
+    "N6": "376036ff3730511d4b9ced64b391edd96d8784d2c7a3b135e489d0fe45a19e74",
+    "N7": "135d2e4a7306015882d3e3abf57be321ad32ef8e7bdba81265d94d7d3e1e3e3b",
+    "N8": "063e1b087915901b020751c0f228faf7ac23a26d3e9ab39bc0c562604fc2bf07",
+    "N9": "bc03f67720146e8dfd20cd73ac0b61e6ad46c42fc1f38dabffaaed65b9b62d0b",
+    "N10": "a4528d1fffa4da104e7685651555f31488d938ade88ebd11f438e891fd80cf81",
+    "N11": "89e2713d0d455d71735efb40b196920339768b390a2690dd2e28e77aa4629a99",
+    "N12": "b099a40c07c7cf03702b6126ab38bfb574b10778c91e423228b94dbf86a992e2",
+    "N13": "5f1da7565c53d272b556fc92a5877b5e0844ad1f040c67fb66acd7c84f66ce5c",
+    "N14": "9150f43fd37f96112294ec8f85ce6543ed6cdeda302f88144160ed87938513d8",
+    "N15": "f14efef830ebf00e2a03f9466590d569383dd290efbd07e9800d9412a4fa8e40",
+    "N16": "848e97e39167dac8409fd232f28f0b7d9d5880335aa798f7ea97bd9c69dbad0d",
+    "N17": "ab860d27a9af2fa69a237330d1adb3f902e8786048a90bec26da47ede3468acb",
+    "N18": "030659ac411c05cbf5bc471a6390d7b4f2e521289b0c3f18ccdacd0782221768",
+    "N19": "030659ac411c05cbf5bc471a6390d7b4f2e521289b0c3f18ccdacd0782221768",
+    "N20": "1506d1d1f3ef732f3bcabcb4f2e38d84a561b749880f302b8fcbe690926c2655",
+    "N21": "1506d1d1f3ef732f3bcabcb4f2e38d84a561b749880f302b8fcbe690926c2655",
+    "N22": "280e57212c5868492832c90f17be836290942adc31a3c87d9453c62f97141786",
+    "N23": "280e57212c5868492832c90f17be836290942adc31a3c87d9453c62f97141786",
+    "N24": "c3bd4a876d62ae0ef053c029fdebc7f59c44769a0f84e2d524fe0fd89f07ce63",
+    "N25": "930e07c390401fd1e8860b59131688ed5a488b2166107427de741522aab9f254",
+    "N26": "293f05e5ab7251f9c55de275fd7da149a1e2b38ba5acee8d03afc29725ab9fe7",
+    "N27": "a5f83e92f3a9be091f58587e3a2e38b95a7c5a72d5ad024d722152fad2c2175f",
+    "N28": "321781d0bcc83f78d5a161765460962228f4f28e574ff6abef07fd686e76f1b2",
+    "N29": "6f6838c74bf608be12165e62b725cbd75759e2dfc062eb2c0c5383ca6409398d",
+    "N30": "6f6838c74bf608be12165e62b725cbd75759e2dfc062eb2c0c5383ca6409398d",
+    "N31": "7ae14354f8ae49d8a06dcab8d4bea2b1ba7764cf98a5c753b1658f182837f642",
+    "N32": "daace5f90cd68f1bea1c42da8ba4f6f89d53bef118feebe5c69903606ddf708d",
+    "N33": "a39ebae081c46e01e606a64756b6d682895459a7322940d80bc04572c48b908a",
+    "N34": "168bb719715d9e5af7a9ef121eaa46bda9e3bb7b4e5cd9f9d34fda3711f34f67",
+    "N35": "8d0f84cc6462946294301b0907d5b7488fb0f5573a155262258aaa75879871a3",
+    "N36": "c181b310ac0ad457caba3907111b453ec84cd909e792080d3a1f87f463187353",
+    "N37": "9654410a3b6891b7862cc3882c49f8944afd904ebfd4e0adac4891f5bcb9bcb7",
+    "N38": "d9445f9a5d461e99a58bb9a98947a69932b6b26e7c8797b052ab7cc0bf901231",
+    "N39": "a802aaa1dea7d98c89ff3705b49d351ab45c00d5e6bc65648ce769ddc8547e5f",
+    "N40": "fec1cf5b2546a8f17a3f671abbdae50bfed6fdd88c877d2683065e3524664e44",
+}
+
 
 TODAY_KEYS = [name for name in KEYS if not name.startswith("N")]
 LANGS = ("fr", "en")
@@ -383,12 +433,29 @@ def fr(name: str) -> str | None:
     return _sources().get(KEYS[name])
 
 
+@functools.cache
+def _ts_english() -> dict[tuple[str, str], str]:
+    """(context, sha256 of the source) -> translation, from this checkout's en.ts."""
+    root = ElementTree.parse(I18N_DIR / "en.ts").getroot()
+    found: dict[tuple[str, str], str] = {}
+    for context in root.findall("context"):
+        name = context.findtext("name") or ""
+        for message in context.findall("message"):
+            source = message.findtext("source") or ""
+            found[(name, _sha256(source))] = message.findtext("translation") or ""
+    return found
+
+
 def en(name: str) -> str | None:
-    """The English of key *name* in en.qm, or None if empty or missing."""
+    """The English of key *name* in en.qm, or None if empty or missing, or,
+    for N1 to N40, if it is not the approved English (``EN_KEYS``)."""
     source = fr(name)
     if source is None:
         return None
-    return _en_qm().translate(KEYS[name][0], source) or None
+    text = _en_qm().translate(KEYS[name][0], source) or None
+    if text is not None and name in EN_KEYS and _sha256(text) != EN_KEYS[name]:
+        return None
+    return text
 
 
 LOOKS: dict[str, Look] = {"fr": fr, "en": en}
@@ -1125,3 +1192,24 @@ def test_retranslate_reads_today_at_zero(
     _pre_today_keys(look, lang)
     s["results"].retranslateUi()
     assert _labels(s) == today_d1((0, 0, 0), look), f"R0 ({lang}) differs"
+
+
+def test_shipped_english_is_the_approved_english(qapp: QCoreApplication) -> None:
+    """E1 (Codex review 1, P3): for N1 to N40, the English of en.ts and of the
+    shipped en.qm is the approved English, by its sha256 (``EN_KEYS``)."""
+    _pre_same_checkout()
+    if set(EN_KEYS) != {f"N{i}" for i in range(1, 41)}:
+        pytest.fail("PRE: EN_KEYS does not name N1 to N40")
+    differing = []
+    for name, digest in EN_KEYS.items():
+        source = fr(name)
+        if source is None:
+            differing.append(f"{name} (no source)")
+            continue
+        in_ts = _ts_english().get(KEYS[name], "")
+        in_qm = _en_qm().translate(KEYS[name][0], source)
+        if _sha256(in_ts) != digest:
+            differing.append(f"{name} (en.ts)")
+        if _sha256(in_qm) != digest:
+            differing.append(f"{name} (en.qm)")
+    assert not differing, f"English not the approved text: {differing}"
