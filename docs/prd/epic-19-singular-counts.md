@@ -257,10 +257,10 @@ Both stories land on main with their CHANGELOG `[Unreleased]` entries and ship w
 
 ## Definition of Done
 
-- [ ] Story 19.1 merged: the 16 desktop texts read the singular for a count of 1 in French (Lionel's words) and in English, every other count unchanged; `fr.qm` unchanged; CHANGELOG `[Unreleased]` entry
-- [ ] Story 19.2 merged: the 19 command-line messages read the singular for a count of 1, every other count unchanged; CHANGELOG `[Unreleased]` entry
-- [ ] Each story: tests-first commit and draft PR, QA review, read-only Codex review of the final head under the stopping rule
-- [ ] No regression in existing features (full CI green)
+- [x] Story 19.1 merged: the 16 desktop texts read the singular for a count of 1 in French (Lionel's words) and in English, every other count unchanged; `fr.qm` unchanged; CHANGELOG `[Unreleased]` entry. Merged 2026-12-07 as PR #145, squash `3978f59` (tests first `ad6769c`: 32 xfailed, 0 XPASS on each CI leg; QA's real-path driver and `cmp191`: 0 differences in the 138 cases with no count of 1; `fr.qm` byte-identical to the base, QA's own `en.qm` rebuild byte-equal to the committed one; the entry under `### Fixed`, after Story 19.2's)
+- [x] Story 19.2 merged: the 19 command-line messages read the singular for a count of 1, every other count unchanged; CHANGELOG `[Unreleased]` entry. Merged 2026-12-04 as PR #144, squash `6910a4b` (tests first `dcafb00`: 26 xfailed, 0 XPASS on each CI leg; QA's run of the tests on the base: 26 failed, exactly the count-1 cases, every control passed)
+- [x] Each story: tests-first commit and draft PR, QA review, read-only Codex review of the final head under the stopping rule (Story 19.2: tests first `dcafb00`, draft PR #144; QA gate FAIL on REQ-192-01, fixed tests first in `a5a5d60` and `02e99fb`, then PASS at `df80618`; Codex review 1 of `e2c6838...df80618`: no findings. Story 19.1: tests first `ad6769c`, draft PR #145; QA gate PASS at `b1e16eb`; Codex review 1 of `6910a4b...0f6e26e`: no production defect, its one P3 test gap fixed in `3b92e43` on Lionel's "yes" of 2026-12-06, with no second review)
+- [x] No regression in existing features (full CI green) (Story 19.2: main's CI on `6910a4b` green, Test Matrix 47432743532: 4,012 passed, 19 skipped on each of ubuntu 3.11, ubuntu 3.13 and macOS; Windows 3,874 passed, 4 skipped; Performance & Stability, Code Quality, Documentation and CodeQL green. Story 19.1: main's CI on `3978f59` green, Test Matrix 47752394330: 4,087 passed, 19 skipped on each of ubuntu 3.11, ubuntu 3.13 and macOS; Windows 3,949 passed, 4 skipped; Code Quality, Documentation and CodeQL green; no Performance & Stability run on this commit. Neither story ran `accuracy.yaml`: no detection code changed)
 - [ ] Before the next release: Lionel's hand checks of both stories pass
 
 ---
