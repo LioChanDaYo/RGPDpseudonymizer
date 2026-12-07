@@ -520,6 +520,21 @@
         <source>Traitement annulé</source>
         <translation type="unfinished"></translation>
     </message>
+    <message>
+        <location filename="../screens/batch.py" line="869"/>
+        <source>Temps estimé restant : ~%1 seconde</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../screens/batch.py" line="873"/>
+        <source>Temps estimé restant : ~%1 minute</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../screens/batch.py" line="1342"/>
+        <source>  %1: %2 | %3 entité | %4s</source>
+        <translation type="unfinished"></translation>
+    </message>
 </context>
 <context>
     <name>ConfirmDialog</name>
@@ -895,6 +910,66 @@
     <message>
         <location filename="../screens/database.py" line="274"/>
         <source>Exporter toutes les correspondances dans un fichier CSV</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../screens/database.py" line="553"/>
+        <source>Créée le %1 — %2 entité — Dernière opération : %3</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../screens/database.py" line="728"/>
+        <source>%1 correspondance — %2 sélectionnée</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../screens/database.py" line="730"/>
+        <source>%1 correspondance — %2 sélectionnées</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../screens/database.py" line="732"/>
+        <source>%1 correspondances — %2 sélectionnée</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../screens/database.py" line="981"/>
+        <source>Supprimer %1 correspondance ?</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../screens/database.py" line="983"/>
+        <source>La correspondance suivante sera supprimée de façon irréversible (Article 17 RGPD) :
+
+%1</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../screens/database.py" line="835"/>
+        <source>Ce pseudonyme contient un mot du nom qu&apos;il remplace et va être modifié :
+
+%1</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../screens/database.py" line="855"/>
+        <source>Cette correspondance partage son prénom ou son nom de famille avec la précédente et changera aussi, pour qu&apos;un même nom garde un seul pseudonyme :
+
+%1</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../screens/database.py" line="861"/>
+        <source>Cette correspondance partage son prénom ou son nom de famille avec les précédentes et changera aussi, pour qu&apos;un même nom garde un seul pseudonyme :
+
+%1</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../screens/database.py" line="867"/>
+        <source>Ces correspondances partagent leur prénom ou leur nom de famille avec la précédente et changeront aussi, pour qu&apos;un même nom garde un seul pseudonyme :
+
+%1</source>
         <translation type="unfinished"></translation>
     </message>
 </context>
@@ -1583,6 +1658,41 @@ ou cliquez pour ouvrir</source>
         <source>Passe à l&apos;étape de validation des entités détectées</source>
         <translation type="unfinished"></translation>
     </message>
+    <message>
+        <location filename="../screens/processing.py" line="329"/>
+        <source>%1 nom de personne</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../screens/processing.py" line="331"/>
+        <source>%1 noms de personnes</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../screens/processing.py" line="333"/>
+        <source>%1 lieu</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../screens/processing.py" line="335"/>
+        <source>%1 lieux</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../screens/processing.py" line="337"/>
+        <source>%1 organisation</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../screens/processing.py" line="339"/>
+        <source>%1 organisations</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../screens/processing.py" line="343"/>
+        <source>Nous avons trouvé &lt;b&gt;%1&lt;/b&gt;, &lt;b&gt;%2&lt;/b&gt; et &lt;b&gt;%3&lt;/b&gt; dans votre document.</source>
+        <translation type="unfinished"></translation>
+    </message>
 </context>
 <context>
     <name>ResultsScreen</name>
@@ -1659,6 +1769,36 @@ ou cliquez pour ouvrir</source>
     <message>
         <location filename="../screens/results.py" line="145"/>
         <source>Organisations</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../screens/results.py" line="188"/>
+        <source>Personne</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../screens/results.py" line="192"/>
+        <source>Lieu</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../screens/results.py" line="196"/>
+        <source>Organisation</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../screens/results.py" line="215"/>
+        <source>%1 nouvelle | %2 réutilisée | %3s</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../screens/results.py" line="217"/>
+        <source>%1 nouvelle | %2 réutilisées | %3s</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../screens/results.py" line="219"/>
+        <source>%1 nouvelles | %2 réutilisée | %3s</source>
         <translation type="unfinished"></translation>
     </message>
 </context>
@@ -2397,6 +2537,82 @@ Continuer quand même ?</source>
     <message>
         <location filename="../screens/validation.py" line="1041"/>
         <source>Document %1 de %2</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../screens/validation.py" line="684"/>
+        <source>%1 entité acceptée</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../screens/validation.py" line="694"/>
+        <source>%1 entité rejetée</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../screens/validation.py" line="751"/>
+        <source>%1/%2 entité traitée</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../screens/validation.py" line="753"/>
+        <source>%1/%2 entités traitées</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../screens/validation.py" line="755"/>
+        <source>%1 acceptée</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../screens/validation.py" line="757"/>
+        <source>%1 acceptées</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../screens/validation.py" line="759"/>
+        <source>%1 rejetée</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../screens/validation.py" line="761"/>
+        <source>%1 rejetées</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../screens/validation.py" line="763"/>
+        <source>%1 modifiée</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../screens/validation.py" line="765"/>
+        <source>%1 modifiées</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../screens/validation.py" line="768"/>
+        <source>%1 | %2, %3, %4</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../screens/validation.py" line="1121"/>
+        <source>Vous avez accepté %1 entité, rejeté %2, ajouté %3 manuellement et modifié %4 pseudonyme.
+
+Continuer avec la pseudonymisation ?</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../screens/validation.py" line="1129"/>
+        <source>Vous avez accepté %1 entité, rejeté %2, ajouté %3 manuellement et modifié %4 pseudonymes.
+
+Continuer avec la pseudonymisation ?</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../screens/validation.py" line="1137"/>
+        <source>Vous avez accepté %1 entités, rejeté %2, ajouté %3 manuellement et modifié %4 pseudonyme.
+
+Continuer avec la pseudonymisation ?</source>
         <translation type="unfinished"></translation>
     </message>
 </context>

@@ -520,6 +520,21 @@
         <source>Traitement annulé</source>
         <translation>Processing canceled</translation>
     </message>
+    <message>
+        <location filename="../screens/batch.py" line="869"/>
+        <source>Temps estimé restant : ~%1 seconde</source>
+        <translation>Estimated time remaining: ~%1 second</translation>
+    </message>
+    <message>
+        <location filename="../screens/batch.py" line="873"/>
+        <source>Temps estimé restant : ~%1 minute</source>
+        <translation>Estimated time remaining: ~%1 minute</translation>
+    </message>
+    <message>
+        <location filename="../screens/batch.py" line="1342"/>
+        <source>  %1: %2 | %3 entité | %4s</source>
+        <translation>  %1: %2 | %3 entity | %4s</translation>
+    </message>
 </context>
 <context>
     <name>ConfirmDialog</name>
@@ -902,6 +917,76 @@
         <location filename="../screens/database.py" line="274"/>
         <source>Exporter toutes les correspondances dans un fichier CSV</source>
         <translation>Export all mappings to a CSV file</translation>
+    </message>
+    <message>
+        <location filename="../screens/database.py" line="553"/>
+        <source>Créée le %1 — %2 entité — Dernière opération : %3</source>
+        <translation>Created on %1 — %2 entity — Last operation: %3</translation>
+    </message>
+    <message>
+        <location filename="../screens/database.py" line="728"/>
+        <source>%1 correspondance — %2 sélectionnée</source>
+        <translation>%1 mapping — %2 selected</translation>
+    </message>
+    <message>
+        <location filename="../screens/database.py" line="730"/>
+        <source>%1 correspondance — %2 sélectionnées</source>
+        <translation>%1 mapping — %2 selected</translation>
+    </message>
+    <message>
+        <location filename="../screens/database.py" line="732"/>
+        <source>%1 correspondances — %2 sélectionnée</source>
+        <translation>%1 mappings — %2 selected</translation>
+    </message>
+    <message>
+        <location filename="../screens/database.py" line="981"/>
+        <source>Supprimer %1 correspondance ?</source>
+        <translation>Delete %1 mapping?</translation>
+    </message>
+    <message>
+        <location filename="../screens/database.py" line="983"/>
+        <source>La correspondance suivante sera supprimée de façon irréversible (Article 17 RGPD) :
+
+%1</source>
+        <translation>The following mapping will be permanently deleted (GDPR Article 17):
+
+%1</translation>
+    </message>
+    <message>
+        <location filename="../screens/database.py" line="835"/>
+        <source>Ce pseudonyme contient un mot du nom qu&apos;il remplace et va être modifié :
+
+%1</source>
+        <translation>This pseudonym contains a word of the name it replaces and will be changed:
+
+%1</translation>
+    </message>
+    <message>
+        <location filename="../screens/database.py" line="855"/>
+        <source>Cette correspondance partage son prénom ou son nom de famille avec la précédente et changera aussi, pour qu&apos;un même nom garde un seul pseudonyme :
+
+%1</source>
+        <translation>This mapping shares its first or last name with the one above and will change too, so that one name keeps one pseudonym:
+
+%1</translation>
+    </message>
+    <message>
+        <location filename="../screens/database.py" line="861"/>
+        <source>Cette correspondance partage son prénom ou son nom de famille avec les précédentes et changera aussi, pour qu&apos;un même nom garde un seul pseudonyme :
+
+%1</source>
+        <translation>This mapping shares its first or last name with the ones above and will change too, so that one name keeps one pseudonym:
+
+%1</translation>
+    </message>
+    <message>
+        <location filename="../screens/database.py" line="867"/>
+        <source>Ces correspondances partagent leur prénom ou leur nom de famille avec la précédente et changeront aussi, pour qu&apos;un même nom garde un seul pseudonyme :
+
+%1</source>
+        <translation>These mappings share their first or last name with the one above and will change too, so that one name keeps one pseudonym:
+
+%1</translation>
     </message>
 </context>
 <context>
@@ -1590,6 +1675,41 @@ or click to open</translation>
         <source>Passe à l&apos;étape de validation des entités détectées</source>
         <translation>Goes to the validation step for the detected entities</translation>
     </message>
+    <message>
+        <location filename="../screens/processing.py" line="329"/>
+        <source>%1 nom de personne</source>
+        <translation>%1 person name</translation>
+    </message>
+    <message>
+        <location filename="../screens/processing.py" line="331"/>
+        <source>%1 noms de personnes</source>
+        <translation>%1 person name(s)</translation>
+    </message>
+    <message>
+        <location filename="../screens/processing.py" line="333"/>
+        <source>%1 lieu</source>
+        <translation>%1 location</translation>
+    </message>
+    <message>
+        <location filename="../screens/processing.py" line="335"/>
+        <source>%1 lieux</source>
+        <translation>%1 location(s)</translation>
+    </message>
+    <message>
+        <location filename="../screens/processing.py" line="337"/>
+        <source>%1 organisation</source>
+        <translation>%1 organization</translation>
+    </message>
+    <message>
+        <location filename="../screens/processing.py" line="339"/>
+        <source>%1 organisations</source>
+        <translation>%1 organization(s)</translation>
+    </message>
+    <message>
+        <location filename="../screens/processing.py" line="343"/>
+        <source>Nous avons trouvé &lt;b&gt;%1&lt;/b&gt;, &lt;b&gt;%2&lt;/b&gt; et &lt;b&gt;%3&lt;/b&gt; dans votre document.</source>
+        <translation>We found &lt;b&gt;%1&lt;/b&gt;, &lt;b&gt;%2&lt;/b&gt; and &lt;b&gt;%3&lt;/b&gt; in your document.</translation>
+    </message>
 </context>
 <context>
     <name>ResultsScreen</name>
@@ -1667,6 +1787,36 @@ or click to open</translation>
         <location filename="../screens/results.py" line="145"/>
         <source>Organisations</source>
         <translation>Organizations</translation>
+    </message>
+    <message>
+        <location filename="../screens/results.py" line="188"/>
+        <source>Personne</source>
+        <translation>Person</translation>
+    </message>
+    <message>
+        <location filename="../screens/results.py" line="192"/>
+        <source>Lieu</source>
+        <translation>Location</translation>
+    </message>
+    <message>
+        <location filename="../screens/results.py" line="196"/>
+        <source>Organisation</source>
+        <translation>Organization</translation>
+    </message>
+    <message>
+        <location filename="../screens/results.py" line="215"/>
+        <source>%1 nouvelle | %2 réutilisée | %3s</source>
+        <translation>%1 new | %2 reused | %3s</translation>
+    </message>
+    <message>
+        <location filename="../screens/results.py" line="217"/>
+        <source>%1 nouvelle | %2 réutilisées | %3s</source>
+        <translation>%1 new | %2 reused | %3s</translation>
+    </message>
+    <message>
+        <location filename="../screens/results.py" line="219"/>
+        <source>%1 nouvelles | %2 réutilisée | %3s</source>
+        <translation>%1 new | %2 reused | %3s</translation>
     </message>
 </context>
 <context>
@@ -2411,6 +2561,88 @@ Continue anyway?</translation>
         <location filename="../screens/validation.py" line="1041"/>
         <source>Document %1 de %2</source>
         <translation>Document %1 of %2</translation>
+    </message>
+    <message>
+        <location filename="../screens/validation.py" line="684"/>
+        <source>%1 entité acceptée</source>
+        <translation>%1 entity accepted</translation>
+    </message>
+    <message>
+        <location filename="../screens/validation.py" line="694"/>
+        <source>%1 entité rejetée</source>
+        <translation>%1 entity rejected</translation>
+    </message>
+    <message>
+        <location filename="../screens/validation.py" line="751"/>
+        <source>%1/%2 entité traitée</source>
+        <translation>%1/%2 entity reviewed</translation>
+    </message>
+    <message>
+        <location filename="../screens/validation.py" line="753"/>
+        <source>%1/%2 entités traitées</source>
+        <translation>%1/%2 entities reviewed</translation>
+    </message>
+    <message>
+        <location filename="../screens/validation.py" line="755"/>
+        <source>%1 acceptée</source>
+        <translation>%1 accepted</translation>
+    </message>
+    <message>
+        <location filename="../screens/validation.py" line="757"/>
+        <source>%1 acceptées</source>
+        <translation>%1 accepted</translation>
+    </message>
+    <message>
+        <location filename="../screens/validation.py" line="759"/>
+        <source>%1 rejetée</source>
+        <translation>%1 rejected</translation>
+    </message>
+    <message>
+        <location filename="../screens/validation.py" line="761"/>
+        <source>%1 rejetées</source>
+        <translation>%1 rejected</translation>
+    </message>
+    <message>
+        <location filename="../screens/validation.py" line="763"/>
+        <source>%1 modifiée</source>
+        <translation>%1 modified</translation>
+    </message>
+    <message>
+        <location filename="../screens/validation.py" line="765"/>
+        <source>%1 modifiées</source>
+        <translation>%1 modified</translation>
+    </message>
+    <message>
+        <location filename="../screens/validation.py" line="768"/>
+        <source>%1 | %2, %3, %4</source>
+        <translation>%1 | %2, %3, %4</translation>
+    </message>
+    <message>
+        <location filename="../screens/validation.py" line="1121"/>
+        <source>Vous avez accepté %1 entité, rejeté %2, ajouté %3 manuellement et modifié %4 pseudonyme.
+
+Continuer avec la pseudonymisation ?</source>
+        <translation>You accepted %1 entity, rejected %2, manually added %3, and modified %4 pseudonym.
+
+Continue with pseudonymization?</translation>
+    </message>
+    <message>
+        <location filename="../screens/validation.py" line="1129"/>
+        <source>Vous avez accepté %1 entité, rejeté %2, ajouté %3 manuellement et modifié %4 pseudonymes.
+
+Continuer avec la pseudonymisation ?</source>
+        <translation>You accepted %1 entity, rejected %2, manually added %3, and modified %4 pseudonyms.
+
+Continue with pseudonymization?</translation>
+    </message>
+    <message>
+        <location filename="../screens/validation.py" line="1137"/>
+        <source>Vous avez accepté %1 entités, rejeté %2, ajouté %3 manuellement et modifié %4 pseudonyme.
+
+Continuer avec la pseudonymisation ?</source>
+        <translation>You accepted %1 entities, rejected %2, manually added %3, and modified %4 pseudonym.
+
+Continue with pseudonymization?</translation>
     </message>
 </context>
 <context>

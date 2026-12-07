@@ -680,14 +680,22 @@ class ValidationScreen(QWidget):
 
         if action == "accept":
             self._validation_state.bulk_accept(entity_ids, alone=alone)
+            if len(entity_ids) == 1:
+                accepted = self.tr("%1 entité acceptée")
+            else:
+                accepted = self.tr("%1 entités acceptées")
             Toast.show_message(
-                qarg(self.tr("%1 entités acceptées"), str(len(entity_ids))),
+                qarg(accepted, str(len(entity_ids))),
                 self._main_window,
             )
         elif action == "reject":
             self._validation_state.bulk_reject(entity_ids, alone=alone)
+            if len(entity_ids) == 1:
+                rejected = self.tr("%1 entité rejetée")
+            else:
+                rejected = self.tr("%1 entités rejetées")
             Toast.show_message(
-                qarg(self.tr("%1 entités rejetées"), str(len(entity_ids))),
+                qarg(rejected, str(len(entity_ids))),
                 self._main_window,
             )
         elif action.startswith("accept_type:"):
@@ -738,19 +746,30 @@ class ValidationScreen(QWidget):
             + summary["modified"]
             + summary["added"]
         )
+        # Story 19.1: one text per count, a count of 1 in the singular
+        if total == 1:
+            done = self.tr("%1/%2 entité traitée")
+        else:
+            done = self.tr("%1/%2 entités traitées")
+        if summary["accepted"] == 1:
+            accepted = self.tr("%1 acceptée")
+        else:
+            accepted = self.tr("%1 acceptées")
+        if summary["rejected"] == 1:
+            rejected = self.tr("%1 rejetée")
+        else:
+            rejected = self.tr("%1 rejetées")
+        if summary["modified"] == 1:
+            modified = self.tr("%1 modifiée")
+        else:
+            modified = self.tr("%1 modifiées")
         self._status_label.setText(
             qarg(
-                self.tr(
-                    "%1/%2 entités traitées | "
-                    "%3 acceptées, "
-                    "%4 rejetées, "
-                    "%5 modifiées"
-                ),
-                str(reviewed),
-                str(total),
-                str(summary["accepted"]),
-                str(summary["rejected"]),
-                str(summary["modified"]),
+                self.tr("%1 | %2, %3, %4"),
+                qarg(done, str(reviewed), str(total)),
+                qarg(accepted, str(summary["accepted"])),
+                qarg(rejected, str(summary["rejected"])),
+                qarg(modified, str(summary["modified"])),
             )
         )
 
@@ -1096,14 +1115,41 @@ class ValidationScreen(QWidget):
         from gdpr_pseudonymizer.gui.widgets.confirm_dialog import ConfirmDialog
 
         summary = self._validation_state.get_summary()
-        msg = qarg(
-            self.tr(
+        # Story 19.1: one text per combination of the two counted nouns
+        if summary["accepted"] == 1 and summary["modified"] == 1:
+            template = self.tr(
+                "Vous avez accepté %1 entité, "
+                "rejeté %2, "
+                "ajouté %3 manuellement "
+                "et modifié %4 pseudonyme.\n\n"
+                "Continuer avec la pseudonymisation ?"
+            )
+        elif summary["accepted"] == 1:
+            template = self.tr(
+                "Vous avez accepté %1 entité, "
+                "rejeté %2, "
+                "ajouté %3 manuellement "
+                "et modifié %4 pseudonymes.\n\n"
+                "Continuer avec la pseudonymisation ?"
+            )
+        elif summary["modified"] == 1:
+            template = self.tr(
+                "Vous avez accepté %1 entités, "
+                "rejeté %2, "
+                "ajouté %3 manuellement "
+                "et modifié %4 pseudonyme.\n\n"
+                "Continuer avec la pseudonymisation ?"
+            )
+        else:
+            template = self.tr(
                 "Vous avez accepté %1 entités, "
                 "rejeté %2, "
                 "ajouté %3 manuellement "
                 "et modifié %4 pseudonymes.\n\n"
                 "Continuer avec la pseudonymisation ?"
-            ),
+            )
+        msg = qarg(
+            template,
             str(summary["accepted"]),
             str(summary["rejected"]),
             str(summary["added"]),
