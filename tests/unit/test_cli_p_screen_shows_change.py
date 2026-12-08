@@ -55,6 +55,12 @@ from gdpr_pseudonymizer.validation.workflow import (
     ValidationWorkflow,
 )
 
+TESTS_FIRST = pytest.mark.xfail(
+    strict=True,
+    raises=AssertionError,
+    reason="Story 20.2 tests first: the [P] screen shows another pseudonym than the one written",
+)
+
 PASSPHRASE = "zorbalia_pass_A_123!"
 ENV = {"GDPR_PSEUDO_PASSPHRASE": PASSPHRASE}
 PERSON = "PERSON"
@@ -81,6 +87,10 @@ SENT = "MEZOR a signé. Mézor valide."
 PART4 = "MEZOR a signé. Mézor Talbe valide. Mézor Talbe aussi."
 BACK = "MEZOR a signé. Mézor Talbe valide. Zorbal Quentrix aussi."
 TWOSAME = "Zorbal Quentrix et Vorlan Mestrix. Zorbal Quentrix aussi."
+# Codex review 1: three names, two of them corrected to one; a joined group
+# whose returned place gets a custom pseudonym
+THREE_NAMES = "Zorbal Quentrix et Vorlan Mestrix ont signé. Mézor Talbe aussi."
+PART2_ZQ = "Mézor Talbe a signé. MEZOR valide. Zorbal Quentrix aussi."
 
 N2 = [ZQ, VM]
 J = [MEZOR, MZ]
@@ -1307,3 +1317,51 @@ class TestProcessRun:
         ]
         x, y = _pseudonym(run.screens[2]), _pseudonym(run.screens[3])
         assert run.written == f"{x} et {y} ont signé."
+
+    @TESTS_FIRST
+    def test_p_run_two_groups_one_name(self, tmp_path: Path, db: Path) -> None:
+        """Codex review 1, P1 #1: two groups corrected with [E] to the same
+        name, « Quilla Dorn », then [P] back to the second, Space, Space. The
+        end writes one pseudonym for the name at both places: the one the
+        [P] screen shows."""
+        run = _process(
+            tmp_path,
+            db,
+            THREE_NAMES,
+            [ZQ, VM, MZT],
+            ["e", "e", "p", SPACE, SPACE],
+            [QD, QD],
+            5,
+        )
+        assert _without_pseudonym(run.screens[3]) == [
+            f"Entity: {QD}",
+            f"Changed from: {VM} (PERSON)",
+            "Type: PERSON",
+        ]
+        x, z = _pseudonym(run.screens[3]), _pseudonym(run.screens[4])
+        assert run.written == f"{x} et {x} ont signé. {z} aussi."
+
+    @TESTS_FIRST
+    def test_p_run_custom_on_other_place(self, tmp_path: Path, db: Path) -> None:
+        """Codex review 1, P1 #2: [E] « Mézor Talbe » on a joined group
+        (it reaches « Mézor » only), [C] « Quilla Dorn » on « MEZOR » sent
+        back, then [P], [P], Space ×3. The custom pseudonym is written at
+        « MEZOR » only; the [P] screen of the corrected group shows the
+        pseudonym written for « Mézor Talbe »."""
+        run = _process(
+            tmp_path,
+            db,
+            PART2_ZQ,
+            [MZ, MEZOR, ZQ],
+            ["e", "c", "p", "p", SPACE, SPACE, SPACE],
+            [MZT, QD],
+            7,
+        )
+        assert _without_pseudonym(run.screens[4]) == [
+            f"Entity: {MZT} (2 occurrences)",
+            f"Changed from: {MZ} (PERSON)",
+            f"Also appears as: {MEZOR}",
+            "Type: PERSON",
+        ]
+        x, z = _pseudonym(run.screens[4]), _pseudonym(run.screens[6])
+        assert run.written == f"{x} a signé. {QD} valide. {z} aussi."
