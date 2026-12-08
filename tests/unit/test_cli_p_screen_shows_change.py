@@ -55,6 +55,12 @@ from gdpr_pseudonymizer.validation.workflow import (
     ValidationWorkflow,
 )
 
+TESTS_FIRST = pytest.mark.xfail(
+    strict=True,
+    raises=AssertionError,
+    reason="Story 20.2 tests first: the [P] screen reads typed text as markup",
+)
+
 PASSPHRASE = "zorbalia_pass_A_123!"
 ENV = {"GDPR_PSEUDO_PASSPHRASE": PASSPHRASE}
 PERSON = "PERSON"
@@ -68,6 +74,10 @@ MZ = "Mézor"
 MZT = "Mézor Talbe"
 MEZOR = "MEZOR"
 TITLED = "Mme Zorbal Quentrix"
+# Text typed with [E] that holds square brackets (QA REL-202-01): a closing
+# tag, and a lower-case word in brackets
+BRACKET_CLOSE = "Zorbal [/b]"
+BRACKET_WORDS = "Zorbal [le grand]"
 
 TWO = "Zorbal Quentrix et Vorlan Mestrix ont signé."
 EF = "Zorbal Quentrix Talbe et Vorlan Mestrix ont signé."
@@ -535,6 +545,41 @@ ROW_CASES = [
             1: _first(ZQ, f"PERSON:{ZQ}"),
             2: _first(VM, f"PERSON:{VM}"),
             4: _first(VM, f"PERSON:{VM}"),
+        },
+    ),
+    # QA TEST-202-01: a review rejected after a change still shows the change
+    # (Space would confirm it again with it); [R] keeps the change
+    _row_case(
+        "P-type-reject",
+        TWO,
+        N2,
+        ["change_type", "previous", "reject", "previous", "confirm", "confirm"],
+        [LOCATION],
+        6,
+        {
+            5: [
+                f"Entity: {ZQ}",
+                f"Changed from: {ZQ} (PERSON)",
+                "Type: LOCATION",
+                f"→ Pseudonym: LOCATION:{ZQ}",
+            ]
+        },
+    ),
+    # QA TEST-202-01: a custom pseudonym takes the title of the text sent
+    _row_case(
+        "P-title-custom",
+        TWO,
+        N2,
+        ["modify", "previous", "change_pseudonym", "previous", "confirm", "confirm"],
+        [TITLED, QD],
+        6,
+        {
+            5: [
+                f"Entity: {TITLED}",
+                f"Changed from: {ZQ} (PERSON)",
+                "Type: PERSON",
+                f"→ Pseudonym: Mme {QD}",
+            ]
         },
     ),
 ]
@@ -1056,18 +1101,25 @@ class Run:
     written: str
 
 
-def _process(
+@dataclasses.dataclass
+class Invoked:
+    exit_code: int
+    shown: str
+    pressed: Keys
+    texts: Typed
+    output: Path
+
+
+def _invoke_process(
     tmp_path: Path,
     db: Path,
     text: str,
     names: Sequence[str],
     keys: Sequence[str],
     typed: Sequence[str],
-    screens: int,
-) -> Run:
+) -> Invoked:
     """One real ``gdpr-pseudo process`` run on ``text``, Enter at the
-    summary then the keys given: the rows of each screen shown and the
-    written text."""
+    summary then the keys given, nothing checked."""
     source, output = tmp_path / "in.txt", tmp_path / "out.txt"
     source.write_text(text, encoding="utf-8")
     fake = FakeDetector(names)
@@ -1099,14 +1151,36 @@ def _process(
             env=ENV,
             catch_exceptions=False,
         )
-    shown = _ANSI.sub("", result.output)
-    _pre(result.exit_code == 0, f"exit code {result.exit_code}: {shown!r}")
-    _pre(not pressed.keys and pressed.extra == 0, "every key read, no other")
-    _pre(not texts.texts, "every typed text used")
-    _pre(output.is_file(), "the output file is written")
-    found = [_rows(screen) for screen in _SCREEN.findall(shown)]
+    return Invoked(
+        result.exit_code, _ANSI.sub("", result.output), pressed, texts, output
+    )
+
+
+def _checked(run: Invoked, screens: int) -> Run:
+    """The preconditions of a run: exit code 0, every key read and no other,
+    every typed text used, the file written, the screens expected; then the
+    rows of each screen shown and the written text."""
+    _pre(run.exit_code == 0, f"exit code {run.exit_code}: {run.shown!r}")
+    _pre(not run.pressed.keys and run.pressed.extra == 0, "every key read, no other")
+    _pre(not run.texts.texts, "every typed text used")
+    _pre(run.output.is_file(), "the output file is written")
+    found = [_rows(screen) for screen in _SCREEN.findall(run.shown)]
     _pre(len(found) == screens, f"{len(found)} screens read, not {screens}")
-    return Run(found, output.read_text(encoding="utf-8"))
+    return Run(found, run.output.read_text(encoding="utf-8"))
+
+
+def _process(
+    tmp_path: Path,
+    db: Path,
+    text: str,
+    names: Sequence[str],
+    keys: Sequence[str],
+    typed: Sequence[str],
+    screens: int,
+) -> Run:
+    """One real ``gdpr-pseudo process`` run, checked: the rows of each
+    screen shown and the written text."""
+    return _checked(_invoke_process(tmp_path, db, text, names, keys, typed), screens)
 
 
 def _pseudonym(rows: list[str]) -> str:
@@ -1218,4 +1292,25 @@ class TestProcessRun:
         """P-c2 (control): Space, Space."""
         run = _process(tmp_path, db, TWO, N2, [SPACE, SPACE], [], 2)
         x, y = _pseudonym(run.screens[0]), _pseudonym(run.screens[1])
+        assert run.written == f"{x} et {y} ont signé."
+
+    @TESTS_FIRST
+    @pytest.mark.parametrize(
+        "typed", [BRACKET_CLOSE, BRACKET_WORDS], ids=["close-tag", "bracket-words"]
+    )
+    def test_p_run_bracket_text(self, tmp_path: Path, db: Path, typed: str) -> None:
+        """QA REL-202-01: a text typed with [E] that holds square brackets,
+        then [P], Space, Space. The run ends and writes the file, and the [P]
+        screen shows the text as typed (not read as Rich markup)."""
+        invoked = _invoke_process(
+            tmp_path, db, TWO, N2, ["e", "p", SPACE, SPACE], [typed]
+        )
+        assert (invoked.exit_code, invoked.output.is_file()) == (0, True)
+        run = _checked(invoked, 4)
+        assert _without_pseudonym(run.screens[2]) == [
+            f"Entity: {typed}",
+            f"Changed from: {ZQ} (PERSON)",
+            "Type: PERSON",
+        ]
+        x, y = _pseudonym(run.screens[2]), _pseudonym(run.screens[3])
         assert run.written == f"{x} et {y} ont signé."
