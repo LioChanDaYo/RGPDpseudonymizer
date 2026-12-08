@@ -55,12 +55,6 @@ from gdpr_pseudonymizer.validation.workflow import (
     ValidationWorkflow,
 )
 
-TESTS_FIRST = pytest.mark.xfail(
-    strict=True,
-    raises=AssertionError,
-    reason="Story 20.2 tests first: the [P] screen reads typed text as markup",
-)
-
 PASSPHRASE = "zorbalia_pass_A_123!"
 ENV = {"GDPR_PSEUDO_PASSPHRASE": PASSPHRASE}
 PERSON = "PERSON"
@@ -1294,7 +1288,6 @@ class TestProcessRun:
         x, y = _pseudonym(run.screens[0]), _pseudonym(run.screens[1])
         assert run.written == f"{x} et {y} ont signé."
 
-    @TESTS_FIRST
     @pytest.mark.parametrize(
         "typed", [BRACKET_CLOSE, BRACKET_WORDS], ids=["close-tag", "bracket-words"]
     )

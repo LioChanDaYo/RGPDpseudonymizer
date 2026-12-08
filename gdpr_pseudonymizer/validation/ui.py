@@ -321,7 +321,9 @@ class ReviewScreen:
         table.add_column("Value", style="white")
 
         # Entity text with occurrence count for groups
-        entity_display = f"[bold cyan]{entity.text}[/bold cyan]"
+        # Story 20.2 (QA REL-202-01): the text is shown as typed or found, never
+        # read as Rich markup
+        entity_display = f"[bold cyan]{escape(entity.text)}[/bold cyan]"
         if occurrence_count > 1:
             entity_display += f" [dim]({occurrence_count} occurrences)[/dim]"
         if entity.is_ambiguous:
