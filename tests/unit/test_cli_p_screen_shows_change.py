@@ -57,6 +57,12 @@ from gdpr_pseudonymizer.validation.workflow import (
     ValidationWorkflow,
 )
 
+TESTS_FIRST = pytest.mark.xfail(
+    strict=True,
+    raises=AssertionError,
+    reason="Story 20.2 tests first: the [P] screen does not read the end's list",
+)
+
 PASSPHRASE = "zorbalia_pass_A_123!"
 ENV = {"GDPR_PSEUDO_PASSPHRASE": PASSPHRASE}
 PERSON = "PERSON"
@@ -91,6 +97,16 @@ PART2_ZQ = "Mézor Talbe a signé. MEZOR valide. Zorbal Quentrix aussi."
 # representative is the full name
 SURNAME_FIRST = "Quentrix a signé. Zorbal Quentrix valide. Vorlan Mestrix aussi."
 SURNAME = "Quentrix"
+# QA REQ-202-02 and TEST-202-02: names of several types; three names, two
+# corrected to one
+TALBE = "Talbe"
+MULTI = "Zorbal Quentrix et Vorlan Mestrix ont signé à Talbe et à Mézor."
+MULTI_ORG = (
+    "Zorbal Quentrix et Vorlan Mestrix ont signé chez Talbe à Mézor et à Quilla Dorn."
+)
+THREE = "Zorbal Quentrix et Vorlan Mestrix ont signé. Quilla Dorn aussi."
+THREE_MEZOR = "Zorbal Quentrix et Vorlan Mestrix ont signé. MEZOR aussi."
+DQ = "Dorn Quilla"
 
 N2 = [ZQ, VM]
 J = [MEZOR, MZ]
@@ -1032,21 +1048,22 @@ def db(tmp_path: Path) -> Path:
 
 
 class FakeDetector:
-    """Finds every occurrence of each name given, as a PERSON, and drops an
-    occurrence that lies inside a longer one it found."""
+    """Finds every occurrence of each name given, as a PERSON or with the
+    type given beside it, and drops an occurrence that lies inside a longer
+    one it found."""
 
-    def __init__(self, names: Sequence[str]) -> None:
-        self.names = list(names)
+    def __init__(self, names: Sequence[str | tuple[str, str]]) -> None:
+        self.names = [(n, PERSON) if isinstance(n, str) else n for n in names]
 
     def detect_entities(self, text: str) -> list[DetectedEntity]:
         found: list[DetectedEntity] = []
-        for name in self.names:
+        for name, entity_type in self.names:
             start = text.find(name)
             while start != -1:
                 found.append(
                     DetectedEntity(
                         text=name,
-                        entity_type=PERSON,
+                        entity_type=entity_type,
                         start_pos=start,
                         end_pos=start + len(name),
                         confidence=0.9,
@@ -1120,7 +1137,7 @@ def _invoke_process(
     tmp_path: Path,
     db: Path,
     text: str,
-    names: Sequence[str],
+    names: Sequence[str | tuple[str, str]],
     keys: Sequence[str],
     typed: Sequence[str],
     seed: int = SEED,
@@ -1187,7 +1204,7 @@ def _process(
     tmp_path: Path,
     db: Path,
     text: str,
-    names: Sequence[str],
+    names: Sequence[str | tuple[str, str]],
     keys: Sequence[str],
     typed: Sequence[str],
     screens: int,
@@ -1423,3 +1440,118 @@ class TestProcessRun:
         run = self._surname_first(tmp_path, db)
         x, y = _pseudonym(run.screens[0]), _pseudonym(run.screens[1])
         assert run.written == f"{x} a signé. {x} valide. {y} aussi."
+
+    @TESTS_FIRST
+    def test_p_run_retyped_then_corrected(self, tmp_path: Path, db: Path) -> None:
+        """QA REQ-202-02 (xtype): [T] LOCATION on « Zorbal Quentrix » in the
+        PERSON list, Space; in the LOCATION list [E] « Zorbal Quentrix » on
+        « Talbe », [P], Space, Space. One name at two places: the [P] screen
+        shows the pseudonym the end writes there."""
+        run = _process(
+            tmp_path,
+            db,
+            MULTI,
+            [ZQ, VM, (TALBE, LOCATION), (MZ, LOCATION)],
+            ["t", SPACE, "e", "p", SPACE, SPACE],
+            [LOCATION, ZQ],
+            6,
+        )
+        assert _without_pseudonym(run.screens[4]) == [
+            f"Entity: {ZQ}",
+            f"Changed from: {TALBE} (LOCATION)",
+            "Type: LOCATION",
+        ]
+        x, y = _pseudonym(run.screens[4]), _pseudonym(run.screens[1])
+        m = _pseudonym(run.screens[5])
+        assert run.written == f"{x} et {y} ont signé à {x} et à {m}."
+
+    @TESTS_FIRST
+    def test_p_run_retyped_shown_then_corrected(self, tmp_path: Path, db: Path) -> None:
+        """QA REQ-202-02 (xtypeP): as the case above, with [P] after the
+        [T] in the PERSON list too. Two [P] screens for one name, one per
+        place: each shows the pseudonym the end writes at its place."""
+        run = _process(
+            tmp_path,
+            db,
+            MULTI,
+            [ZQ, VM, (TALBE, LOCATION), (MZ, LOCATION)],
+            ["t", "p", SPACE, SPACE, "e", "p", SPACE, SPACE],
+            [LOCATION, ZQ],
+            8,
+        )
+        assert _without_pseudonym(run.screens[6]) == [
+            f"Entity: {ZQ}",
+            f"Changed from: {TALBE} (LOCATION)",
+            "Type: LOCATION",
+        ]
+        first, y = _pseudonym(run.screens[2]), _pseudonym(run.screens[3])
+        x, m = _pseudonym(run.screens[6]), _pseudonym(run.screens[7])
+        assert run.written == f"{first} et {y} ont signé à {x} et à {m}."
+
+    @TESTS_FIRST
+    def test_p_run_retyped_org_then_corrected(self, tmp_path: Path, db: Path) -> None:
+        """QA REQ-202-02 (xtypeOrg): Space, Space in the PERSON list; [T]
+        LOCATION on « Talbe » in the ORG list; in the LOCATION list [E]
+        « Talbe » on « Mézor », [P], Space, Space."""
+        run = _process(
+            tmp_path,
+            db,
+            MULTI_ORG,
+            [ZQ, VM, (TALBE, "ORG"), (MZ, LOCATION), (QD, LOCATION)],
+            [SPACE, SPACE, "t", "e", "p", SPACE, SPACE],
+            [LOCATION, TALBE],
+            7,
+        )
+        assert _without_pseudonym(run.screens[5]) == [
+            f"Entity: {TALBE}",
+            f"Changed from: {MZ} (LOCATION)",
+            "Type: LOCATION",
+        ]
+        z, y = _pseudonym(run.screens[0]), _pseudonym(run.screens[1])
+        x, q = _pseudonym(run.screens[5]), _pseudonym(run.screens[6])
+        assert run.written == f"{z} et {y} ont signé chez {x} à {x} et à {q}."
+
+    def test_p_run_rejected_group_among_senders(self, tmp_path: Path, db: Path) -> None:
+        """QA TEST-202-02 (control): two groups corrected with [E] to
+        « Mézor Talbe »; [P], [P] back to the first, [R], [P] back to it
+        again, Space ×3. The rejected group on screen still counts: its [P]
+        screen shows the pseudonym the end writes at both places."""
+        run = _process(
+            tmp_path,
+            db,
+            THREE,
+            [ZQ, VM, QD],
+            ["e", "e", "p", "p", "r", "p", SPACE, SPACE, SPACE],
+            [MZT, MZT],
+            9,
+        )
+        assert _without_pseudonym(run.screens[6]) == [
+            f"Entity: {MZT}",
+            f"Changed from: {ZQ} (PERSON)",
+            "Type: PERSON",
+        ]
+        x, q = _pseudonym(run.screens[6]), _pseudonym(run.screens[8])
+        assert run.written == f"{x} et {x} ont signé. {q} aussi."
+
+    def test_p_run_two_customs_one_name(self, tmp_path: Path, db: Path) -> None:
+        """QA TEST-202-02 (control): two groups corrected with [E] to
+        « Mézor Talbe », each given its own [C] (« Quilla Dorn », then
+        « Dorn Quilla » on the first): the end keeps the first in the order
+        of the text, and both [P] screens show it."""
+        run = _process(
+            tmp_path,
+            db,
+            THREE_MEZOR,
+            [ZQ, VM, MEZOR],
+            ["e", "e", "p", "c", "p", "p", "c", "p", SPACE, SPACE, SPACE],
+            [MZT, MZT, QD, DQ],
+            11,
+        )
+        assert _without_pseudonym(run.screens[8]) == [
+            f"Entity: {MZT}",
+            f"Changed from: {ZQ} (PERSON)",
+            "Type: PERSON",
+        ]
+        first, second = _pseudonym(run.screens[8]), _pseudonym(run.screens[9])
+        m = _pseudonym(run.screens[10])
+        assert run.written == f"{first} et {second} ont signé. {m} aussi."
