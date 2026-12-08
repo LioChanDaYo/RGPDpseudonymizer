@@ -1075,7 +1075,11 @@ def test_cli_mark_after_an_add_then_a_correction(
         ),
         f"an organisation written at the added place: {written}",
     )
-    added_marks = [m for n, t, m in displays if (n, t) == added]
+    # Story 20.2: going back with [P] shows the added group with its correction
+    shown_as = (
+        [added, (typed[2], added[1])] if case == "edit_then_back_with_p" else [added]
+    )
+    added_marks = [m for n, t, m in displays if (n, t) in shown_as]
     expected_displays = 2 if case == "edit_then_back_with_p" else 1
     pre(len(added_marks) == expected_displays, f"the added group shown: {displays}")
     assert [_mark(m) for m in added_marks] == [None] * expected_displays

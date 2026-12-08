@@ -357,7 +357,13 @@ class ValidationWorkflow:
         type) of the detected entity of each of its reviews, in the order of
         the reviews, without repeats (Story 11.5): the names the review drew
         a pseudonym for (a correction sends the pseudonym shown before it;
-        a type change, one of the old type)."""
+        a type change, one of the old type).
+
+        Story 20.2: a name whose type was changed also lists itself, before
+        any name of another type: its group shown again with [P] drew a
+        pseudonym of the new type for it, and the end never keeps one of
+        another type (``DocumentProcessor._proposal_row``). Not drawn, it is
+        skipped (``DocumentProcessor._review_proposals``)."""
         names: dict[NameKey, list[NameKey]] = {}
         for review in session._entity_reviews:
             if review.custom_pseudonym or review.state not in (
@@ -373,6 +379,18 @@ class ValidationWorkflow:
                 detected.entity_type,
             )
             drawn_fors = names.setdefault(name, [])
+            if sent.entity_type != detected.entity_type:
+                if name in drawn_fors:
+                    drawn_fors.remove(name)
+                first_other = next(
+                    (
+                        index
+                        for index, (_, drawn_type) in enumerate(drawn_fors)
+                        if drawn_type != sent.entity_type
+                    ),
+                    len(drawn_fors),
+                )
+                drawn_fors.insert(first_other, name)
             if drawn_for not in drawn_fors:
                 drawn_fors.append(drawn_for)
         return names
@@ -438,10 +456,27 @@ class ValidationWorkflow:
                     # the title prefix a suggestion has, in place of the
                     # suggestion
                     custom = self._group_custom_pseudonym(session, group)
-                    pseudonym = (
-                        self._with_title(current_entity, custom)
-                        if custom
-                        else self._get_pseudonym(current_entity, pseudonym_assigner)
+                    # Story 20.2 (Lionel, 2026-12-08, "yes, a"): a group shown
+                    # again after [E] or [T] shows the change already made and
+                    # the pseudonym written for it, so Space accepts what is
+                    # shown
+                    changed = self._changed_entity(session, current_entity)
+                    if changed is None:
+                        pseudonym = (
+                            self._with_title(current_entity, custom)
+                            if custom
+                            else self._get_pseudonym(current_entity, pseudonym_assigner)
+                        )
+                    else:
+                        pseudonym = self._written_pseudonym(
+                            current_entity, changed, custom, pseudonym_assigner
+                        )
+                    other_changes = self._other_changes(
+                        session,
+                        group,
+                        current_entity,
+                        changed or current_entity,
+                        pseudonym_assigner,
                     )
 
                     # Display ambiguous warning if needed
@@ -453,7 +488,7 @@ class ValidationWorkflow:
 
                     # Display entity group for review
                     self.review_screen.display_entity(
-                        current_entity,
+                        changed or current_entity,
                         context,
                         pseudonym,
                         group_index + 1,
@@ -467,6 +502,8 @@ class ValidationWorkflow:
                         not_written=self._not_written(
                             session, group, sent_without_review
                         ),
+                        changed_from=current_entity if changed is not None else None,
+                        other_changes=other_changes or None,
                     )
 
                     # Get user action
@@ -822,6 +859,73 @@ class ValidationWorkflow:
             if review is not None and review.custom_pseudonym:
                 return review.custom_pseudonym
         return ""
+
+    @staticmethod
+    def _changed_entity(
+        session: ValidationSession, entity: DetectedEntity
+    ) -> DetectedEntity | None:
+        """The entity a place's review sends when [E] or [T] changed its text
+        or its type, else None (Story 20.2): what Space keeps when the group
+        is shown again (``mark_confirmed`` leaves the change in place)."""
+        review = session.get_entity_review(entity)
+        if review is None:
+            return None
+        sent = ValidationSession._sent_entity(review)
+        if (sent.text, sent.entity_type) == (entity.text, entity.entity_type):
+            return None
+        return sent
+
+    def _written_pseudonym(
+        self,
+        detected: DetectedEntity,
+        sent: DetectedEntity,
+        custom: str,
+        pseudonym_assigner: Callable[[DetectedEntity], str] | None,
+    ) -> str:
+        """The pseudonym shown for a place whose text or type was changed
+        (Story 20.2), the one the end writes under Story 11.5's rule: the
+        custom pseudonym; else, for a corrected text, the pseudonym drawn
+        for the name as detected (Lionel's answer 1 of Story 11.5); for a new
+        type, one drawn for it (``_shown_names`` lists it first). The title
+        prefix is the sent text's, as the end writes it."""
+        if custom:
+            return self._with_title(sent, custom)
+        if pseudonym_assigner is None:
+            return self._get_pseudonym(sent, None)
+        drawn_for = detected if sent.entity_type == detected.entity_type else sent
+        return self._with_title(sent, pseudonym_assigner(drawn_for))
+
+    def _other_changes(
+        self,
+        session: ValidationSession,
+        group: EntityGroup,
+        representative: DetectedEntity,
+        shown: DetectedEntity,
+        pseudonym_assigner: Callable[[DetectedEntity], str] | None,
+    ) -> list[tuple[DetectedEntity, DetectedEntity, str]]:
+        """Each other place of a group whose text or type was changed and
+        that sends another name than the one shown (Story 20.2): the place
+        as detected, the entity it sends and the pseudonym written for it,
+        once per distinct row, in the order of the places."""
+        rows: list[tuple[DetectedEntity, DetectedEntity, str]] = []
+        seen: set[tuple[str, str, str, str]] = set()
+        for entity in group.occurrences:
+            if entity == representative:
+                continue
+            sent = self._changed_entity(session, entity)
+            if sent is None or (sent.text, sent.entity_type) == (
+                shown.text,
+                shown.entity_type,
+            ):
+                continue
+            review = session.get_entity_review(entity)
+            custom = (review.custom_pseudonym if review is not None else None) or ""
+            written = self._written_pseudonym(entity, sent, custom, pseudonym_assigner)
+            row = (entity.text, sent.text, sent.entity_type, written)
+            if row not in seen:
+                seen.add(row)
+                rows.append((entity, sent, written))
+        return rows
 
     @staticmethod
     def _with_title(entity: DetectedEntity, pseudonym: str) -> str:

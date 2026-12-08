@@ -55,12 +55,6 @@ from gdpr_pseudonymizer.validation.workflow import (
     ValidationWorkflow,
 )
 
-TESTS_FIRST = pytest.mark.xfail(
-    strict=True,
-    raises=AssertionError,
-    reason="Story 20.2 tests first: the [P] screen shows the name as detected",
-)
-
 PASSPHRASE = "zorbalia_pass_A_123!"
 ENV = {"GDPR_PSEUDO_PASSPHRASE": PASSPHRASE}
 PERSON = "PERSON"
@@ -261,7 +255,6 @@ def _row_case(
     typed: Sequence[str],
     screens: int,
     expected: dict[int, list[str]],
-    marked: bool,
 ) -> Any:
     return pytest.param(
         text,
@@ -271,7 +264,6 @@ def _row_case(
         screens,
         expected,
         id=case_id,
-        marks=[TESTS_FIRST] if marked else [],
     )
 
 
@@ -310,7 +302,6 @@ ROW_CASES = [
                 f"→ Pseudonym: LOCATION:{ZQ}",
             ]
         },
-        True,
     ),
     _row_case(
         "P-edit-found",
@@ -320,7 +311,6 @@ ROW_CASES = [
         [ZQT],
         4,
         {3: EDITED},
-        True,
     ),
     _row_case(
         "P-edit-nowhere",
@@ -330,7 +320,6 @@ ROW_CASES = [
         [ZQT],
         4,
         {3: EDITED},
-        True,
     ),
     _row_case(
         "P-title",
@@ -347,7 +336,6 @@ ROW_CASES = [
                 f"→ Pseudonym: Mme PERSON:{ZQ}",
             ]
         },
-        True,
     ),
     _row_case(
         "P-edit-custom",
@@ -357,7 +345,6 @@ ROW_CASES = [
         [ZQT, QD],
         6,
         {5: [*EDITED[:3], f"→ Pseudonym: {QD}"]},
-        True,
     ),
     _row_case(
         "P-custom-edit",
@@ -367,7 +354,6 @@ ROW_CASES = [
         [QD, ZQT],
         6,
         {5: EDITED},
-        True,
     ),
     _row_case(
         "P-edit-type",
@@ -384,7 +370,6 @@ ROW_CASES = [
                 f"→ Pseudonym: LOCATION:{ZQT}",
             ]
         },
-        True,
     ),
     _row_case(
         "P-mixed-other",
@@ -394,7 +379,6 @@ ROW_CASES = [
         [MZT],
         4,
         {3: [*R_MEZOR_GROUP, OTHER_MZT]},
-        True,
     ),
     _row_case(
         "P-mixed-first",
@@ -412,7 +396,6 @@ ROW_CASES = [
                 f"→ Pseudonym: PERSON:{MZ}",
             ]
         },
-        True,
     ),
     _row_case(
         "P-back-group",
@@ -429,7 +412,6 @@ ROW_CASES = [
                 f"→ Pseudonym: PERSON:{MEZOR}",
             ]
         },
-        True,
     ),
     _row_case(
         "P-back-mixed",
@@ -448,7 +430,6 @@ ROW_CASES = [
                 OTHER_MZT,
             ]
         },
-        True,
     ),
     _row_case(
         "P-same-change",
@@ -465,7 +446,6 @@ ROW_CASES = [
                 f"→ Pseudonym: PERSON:{ZQ}",
             ]
         },
-        True,
     ),
     _row_case(
         "P-once",
@@ -483,7 +463,6 @@ ROW_CASES = [
                 OTHER_MZT,
             ]
         },
-        True,
     ),
     _row_case(
         "R-c1",
@@ -493,7 +472,6 @@ ROW_CASES = [
         [],
         2,
         {1: _first(ZQ, f"PERSON:{ZQ}"), 2: _first(VM, f"PERSON:{VM}")},
-        False,
     ),
     _row_case(
         "R-c2",
@@ -503,7 +481,6 @@ ROW_CASES = [
         [],
         4,
         {3: _first(ZQ, f"PERSON:{ZQ}")},
-        False,
     ),
     _row_case(
         "R-c3",
@@ -513,7 +490,6 @@ ROW_CASES = [
         [QD],
         4,
         {3: _first(ZQ, QD)},
-        False,
     ),
     _row_case(
         "R-c4",
@@ -529,7 +505,6 @@ ROW_CASES = [
             4: _first(MEZOR, f"PERSON:{MEZOR}"),
             5: _first(MZ, f"PERSON:{MZ}"),
         },
-        False,
     ),
     _row_case(
         "R-c5",
@@ -539,7 +514,6 @@ ROW_CASES = [
         [LOCATION, PERSON],
         6,
         {5: _first(ZQ, f"PERSON:{ZQ}")},
-        False,
     ),
     _row_case(
         "R-c6",
@@ -549,7 +523,6 @@ ROW_CASES = [
         [MZT],
         4,
         {1: R_MEZOR_GROUP, 2: _first(MEZOR, f"PERSON:{MEZOR}")},
-        False,
     ),
     _row_case(
         "R-c7",
@@ -563,15 +536,14 @@ ROW_CASES = [
             2: _first(VM, f"PERSON:{VM}"),
             4: _first(VM, f"PERSON:{VM}"),
         },
-        False,
     ),
 ]
 
 
 class TestPScreenRows:
     """The rows of the screens named, compared whole: a group shown again
-    after [E] or [T] shows the change (marked); a first visit and a group
-    with no change read as today (controls)."""
+    after [E] or [T] shows the change; a first visit and a group with no
+    change read as today (controls)."""
 
     @pytest.mark.parametrize(
         ("text", "names", "actions", "typed", "screens", "expected"), ROW_CASES
@@ -906,7 +878,6 @@ class TestShownNames:
     """``_shown_names``: a retyped name lists itself before the old type's
     entry, so the end keeps the pseudonym its [P] screen showed."""
 
-    @TESTS_FIRST
     def test_n_type(self) -> None:
         """N-type: [T] LOCATION, [P], Space."""
         _, session = _review(*P_TYPE)
@@ -915,7 +886,6 @@ class TestShownNames:
             (VM, PERSON): [(VM, PERSON)],
         }
 
-    @TESTS_FIRST
     def test_n_edit_type(self) -> None:
         """N-edit-type: [E], [P], [T] LOCATION, [P], Space."""
         _, session = _review(
@@ -930,7 +900,6 @@ class TestShownNames:
             (VM, PERSON): [(VM, PERSON)],
         }
 
-    @TESTS_FIRST
     def test_n_end_keeps(self) -> None:
         """N-end-keeps: with a pseudonym drawn for the name as a LOCATION
         (its [P] screen) and one as a PERSON (its first screen), the end
@@ -966,7 +935,6 @@ class TestShownNames:
         )
         assert proposals == {(ZQ, LOCATION): [person]}
 
-    @TESTS_FIRST
     def test_n_same_type(self) -> None:
         """N-same-type: one [T] retypes both places of a group; the second
         place finds its name already listed, removes it and puts it back
@@ -1168,7 +1136,6 @@ class TestProcessRun:
     """A real ``gdpr-pseudo process``: the [P] screen shows the change, and
     the written text is the one the screens' pseudonyms make."""
 
-    @TESTS_FIRST
     def test_p_run_type(self, tmp_path: Path, db: Path) -> None:
         """P-run-type: [T] LOCATION, [P], Space, Space."""
         run = _process(tmp_path, db, TWO, N2, ["t", "p", SPACE, SPACE], [LOCATION], 4)
@@ -1180,7 +1147,6 @@ class TestProcessRun:
         x, y = _pseudonym(run.screens[2]), _pseudonym(run.screens[3])
         assert run.written == f"{x} et {y} ont signé."
 
-    @TESTS_FIRST
     def test_p_run_edit(self, tmp_path: Path, db: Path) -> None:
         """P-run-edit: [E] « Zorbal Quentrix Talbe » (found), [P], Space,
         Space; « Talbe » is replaced with the name."""
@@ -1189,7 +1155,6 @@ class TestProcessRun:
         x, y = _pseudonym(run.screens[2]), _pseudonym(run.screens[3])
         assert run.written == f"{x} et {y} ont signé."
 
-    @TESTS_FIRST
     def test_p_run_edit_custom(self, tmp_path: Path, db: Path) -> None:
         """P-run-edit-custom: [E], [P], [C] « Quilla Dorn », [P], Space,
         Space (the epic's "[E], [P] then [C]")."""
@@ -1207,7 +1172,6 @@ class TestProcessRun:
         y = _pseudonym(run.screens[5])
         assert run.written == f"{QD} et {y} ont signé."
 
-    @TESTS_FIRST
     def test_p_run_custom_edit(self, tmp_path: Path, db: Path) -> None:
         """P-run-custom-edit: [C] « Quilla Dorn », [P], [E], [P], Space,
         Space (the epic's "[C], [P] then [E]"): the correction removed the
@@ -1225,7 +1189,6 @@ class TestProcessRun:
         x, y = _pseudonym(run.screens[4]), _pseudonym(run.screens[5])
         assert run.written == f"{x} et {y} ont signé."
 
-    @TESTS_FIRST
     def test_p_run_mixed(self, tmp_path: Path, db: Path) -> None:
         """P-run-mixed: a group whose places differ after [E] « Mézor
         Talbe » (it reaches « Mézor » only), then [P], Space, Space: the

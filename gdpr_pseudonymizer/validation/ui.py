@@ -277,6 +277,8 @@ class ReviewScreen:
         context_index: int = 1,
         variant_texts: list[str] | None = None,
         not_written: NotWritten | None = None,
+        changed_from: DetectedEntity | None = None,
+        other_changes: list[tuple[DetectedEntity, DetectedEntity, str]] | None = None,
     ) -> None:
         """Display single entity for review.
 
@@ -294,6 +296,13 @@ class ReviewScreen:
                 group's pseudonym (Story 15.1, B.5); None when it writes this
                 one at every place. Shown as two rows (C1, C2) after the
                 pseudonym, from ``not_written_lines``.
+            changed_from: The entity as detected, when ``entity`` is the change
+                already made to it with [E] or [T] (Story 20.2); shown as a
+                « Changed from: » row after the entity.
+            other_changes: Each other place of the group that carries a change
+                (Story 20.2): the entity as detected, the entity it sends and
+                the pseudonym written for it; one « Other change: » row each,
+                after the pseudonym.
         """
         self.console.clear()
         self.console.print()
@@ -319,6 +328,13 @@ class ReviewScreen:
             entity_display = f"⚠️  {entity_display} [yellow](ambiguous)[/yellow]"
 
         table.add_row("Entity:", entity_display)
+        # Story 20.2: the name and type as detected, before the change made
+        if changed_from is not None:
+            table.add_row(
+                "Changed from:",
+                f"[yellow]{escape(changed_from.text)} "
+                f"({changed_from.entity_type})[/yellow]",
+            )
 
         # Show variant forms if entity has variants
         if variant_texts:
@@ -343,6 +359,13 @@ class ReviewScreen:
             )
 
         table.add_row("→ Pseudonym:", f"[green]{pseudonym}[/green]")
+        # Story 20.2: each other place of the group that carries a change
+        for detected, sent, written in other_changes or []:
+            table.add_row(
+                "Other change:",
+                f"[yellow]{escape(detected.text)} → {escape(sent.text)} "
+                f"({sent.entity_type}), pseudonym {escape(written)}[/yellow]",
+            )
         # Story 15.1 (C1, C2): what is written instead, then the condition
         lines = not_written_lines(not_written) if not_written is not None else None
         if lines is not None:
