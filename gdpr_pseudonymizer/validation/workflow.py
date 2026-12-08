@@ -471,6 +471,7 @@ class ValidationWorkflow:
                         pseudonym = self._written_pseudonym(
                             session,
                             group,
+                            entity_groups,
                             current_entity,
                             changed,
                             pseudonym_assigner,
@@ -478,6 +479,7 @@ class ValidationWorkflow:
                     other_changes = self._other_changes(
                         session,
                         group,
+                        entity_groups,
                         current_entity,
                         changed or current_entity,
                         pseudonym_assigner,
@@ -880,6 +882,11 @@ class ValidationWorkflow:
         return sent
 
     @staticmethod
+    def _name_key(entity: DetectedEntity) -> NameKey:
+        """(mapping key, type) of an entity, as the end keys a name."""
+        return (mapping_key(entity.text, entity.entity_type), entity.entity_type)
+
+    @staticmethod
     def _kept_senders(
         session: ValidationSession, group: EntityGroup, sent: DetectedEntity
     ) -> list[EntityReview]:
@@ -904,6 +911,7 @@ class ValidationWorkflow:
         self,
         session: ValidationSession,
         group: EntityGroup,
+        shown_groups: Sequence[EntityGroup],
         detected: DetectedEntity,
         sent: DetectedEntity,
         pseudonym_assigner: Callable[[DetectedEntity], str] | None,
@@ -916,22 +924,35 @@ class ValidationWorkflow:
         for the first review sending it with none (``_shown_names``, whose
         first entry the end keeps): for a corrected text, drawn for the
         name as that review detected it (Lionel's answer 1 of Story 11.5);
-        for a new type, drawn for the name sent. The title prefix is the
-        sent text's, as the end writes it."""
+        for a new type, drawn for the name sent. The end skips a name the
+        review drew nothing for, and a group's screen draws for its
+        representative (Codex review 2): the first of them that is the
+        representative of a group shown is drawn for, else the first. The
+        title prefix is the sent text's, as the end writes it."""
         senders = self._kept_senders(session, group, sent)
         custom = next((r.custom_pseudonym for r in senders if r.custom_pseudonym), "")
         if custom:
             return self._with_title(sent, custom)
         if pseudonym_assigner is None:
             return self._get_pseudonym(sent, None)
-        first = next((r.entity for r in senders if not r.custom_pseudonym), detected)
-        drawn_for = first if first.entity_type == sent.entity_type else sent
+        drawn_fors = [
+            r.entity if r.entity.entity_type == sent.entity_type else sent
+            for r in senders
+            if not r.custom_pseudonym
+        ] or [detected if detected.entity_type == sent.entity_type else sent]
+        previewed = {
+            self._name_key(g.get_representative_entity()) for g in shown_groups
+        }
+        drawn_for = next(
+            (e for e in drawn_fors if self._name_key(e) in previewed), drawn_fors[0]
+        )
         return self._with_title(sent, pseudonym_assigner(drawn_for))
 
     def _other_changes(
         self,
         session: ValidationSession,
         group: EntityGroup,
+        shown_groups: Sequence[EntityGroup],
         representative: DetectedEntity,
         shown: DetectedEntity,
         pseudonym_assigner: Callable[[DetectedEntity], str] | None,
@@ -952,7 +973,7 @@ class ValidationWorkflow:
             ):
                 continue
             written = self._written_pseudonym(
-                session, group, entity, sent, pseudonym_assigner
+                session, group, shown_groups, entity, sent, pseudonym_assigner
             )
             row = (entity.text, sent.text, sent.entity_type, written)
             if row not in seen:

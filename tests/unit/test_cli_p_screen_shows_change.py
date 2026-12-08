@@ -57,12 +57,6 @@ from gdpr_pseudonymizer.validation.workflow import (
     ValidationWorkflow,
 )
 
-TESTS_FIRST = pytest.mark.xfail(
-    strict=True,
-    raises=AssertionError,
-    reason="Story 20.2 tests first: the [P] screen draws for a surname the end rejects",
-)
-
 PASSPHRASE = "zorbalia_pass_A_123!"
 ENV = {"GDPR_PSEUDO_PASSPHRASE": PASSPHRASE}
 PERSON = "PERSON"
@@ -1408,7 +1402,6 @@ class TestProcessRun:
         )
         return run
 
-    @TESTS_FIRST
     def test_p_run_surname_first(self, tmp_path: Path, db: Path) -> None:
         """Codex review 2: the [P] screen shows the pseudonym the end writes
         at both places of the corrected group."""
@@ -1422,7 +1415,6 @@ class TestProcessRun:
         x, y = _pseudonym(run.screens[2]), _pseudonym(run.screens[3])
         assert run.written == f"{x} a signé. {x} valide. {y} aussi."
 
-    @TESTS_FIRST
     def test_p_run_surname_first_file(self, tmp_path: Path, db: Path) -> None:
         """Codex review 2, control of the written file: as before this story,
         both corrected places get the pseudonym the first screen showed for
