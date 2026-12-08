@@ -469,7 +469,11 @@ class ValidationWorkflow:
                         )
                     else:
                         pseudonym = self._written_pseudonym(
-                            current_entity, changed, custom, pseudonym_assigner
+                            session,
+                            group,
+                            current_entity,
+                            changed,
+                            pseudonym_assigner,
                         )
                     other_changes = self._other_changes(
                         session,
@@ -875,24 +879,53 @@ class ValidationWorkflow:
             return None
         return sent
 
+    @staticmethod
+    def _kept_senders(
+        session: ValidationSession, group: EntityGroup, sent: DetectedEntity
+    ) -> list[EntityReview]:
+        """The reviews that send the name ``sent`` sends and that the end
+        keeps, in the order of the session (Story 20.2, Codex review 1): the
+        kept ones, and those of the group on screen, which Space confirms."""
+        name = (mapping_key(sent.text, sent.entity_type), sent.entity_type)
+        senders: list[EntityReview] = []
+        for review in session._entity_reviews:
+            if (
+                review.state
+                not in (EntityReviewState.CONFIRMED, EntityReviewState.MODIFIED)
+                and review.entity not in group.occurrences
+            ):
+                continue
+            other = ValidationSession._sent_entity(review)
+            if (mapping_key(other.text, other.entity_type), other.entity_type) == name:
+                senders.append(review)
+        return senders
+
     def _written_pseudonym(
         self,
+        session: ValidationSession,
+        group: EntityGroup,
         detected: DetectedEntity,
         sent: DetectedEntity,
-        custom: str,
         pseudonym_assigner: Callable[[DetectedEntity], str] | None,
     ) -> str:
         """The pseudonym shown for a place whose text or type was changed
-        (Story 20.2), the one the end writes under Story 11.5's rule: the
-        custom pseudonym; else, for a corrected text, the pseudonym drawn
-        for the name as detected (Lionel's answer 1 of Story 11.5); for a new
-        type, one drawn for it (``_shown_names`` lists it first). The title
-        prefix is the sent text's, as the end writes it."""
+        (Story 20.2), the one the end writes under Story 11.5's rule. The
+        end writes one pseudonym per name sent (Codex review 1): the custom
+        pseudonym of the first review sending it that holds one
+        (``ValidationSession.get_custom_pseudonyms``); else the one drawn
+        for the first review sending it with none (``_shown_names``, whose
+        first entry the end keeps): for a corrected text, drawn for the
+        name as that review detected it (Lionel's answer 1 of Story 11.5);
+        for a new type, drawn for the name sent. The title prefix is the
+        sent text's, as the end writes it."""
+        senders = self._kept_senders(session, group, sent)
+        custom = next((r.custom_pseudonym for r in senders if r.custom_pseudonym), "")
         if custom:
             return self._with_title(sent, custom)
         if pseudonym_assigner is None:
             return self._get_pseudonym(sent, None)
-        drawn_for = detected if sent.entity_type == detected.entity_type else sent
+        first = next((r.entity for r in senders if not r.custom_pseudonym), detected)
+        drawn_for = first if first.entity_type == sent.entity_type else sent
         return self._with_title(sent, pseudonym_assigner(drawn_for))
 
     def _other_changes(
@@ -918,9 +951,9 @@ class ValidationWorkflow:
                 shown.entity_type,
             ):
                 continue
-            review = session.get_entity_review(entity)
-            custom = (review.custom_pseudonym if review is not None else None) or ""
-            written = self._written_pseudonym(entity, sent, custom, pseudonym_assigner)
+            written = self._written_pseudonym(
+                session, group, entity, sent, pseudonym_assigner
+            )
             row = (entity.text, sent.text, sent.entity_type, written)
             if row not in seen:
                 seen.add(row)

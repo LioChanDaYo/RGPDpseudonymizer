@@ -55,12 +55,6 @@ from gdpr_pseudonymizer.validation.workflow import (
     ValidationWorkflow,
 )
 
-TESTS_FIRST = pytest.mark.xfail(
-    strict=True,
-    raises=AssertionError,
-    reason="Story 20.2 tests first: the [P] screen shows another pseudonym than the one written",
-)
-
 PASSPHRASE = "zorbalia_pass_A_123!"
 ENV = {"GDPR_PSEUDO_PASSPHRASE": PASSPHRASE}
 PERSON = "PERSON"
@@ -1318,7 +1312,6 @@ class TestProcessRun:
         x, y = _pseudonym(run.screens[2]), _pseudonym(run.screens[3])
         assert run.written == f"{x} et {y} ont signé."
 
-    @TESTS_FIRST
     def test_p_run_two_groups_one_name(self, tmp_path: Path, db: Path) -> None:
         """Codex review 1, P1 #1: two groups corrected with [E] to the same
         name, « Quilla Dorn », then [P] back to the second, Space, Space. The
@@ -1341,7 +1334,6 @@ class TestProcessRun:
         x, z = _pseudonym(run.screens[3]), _pseudonym(run.screens[4])
         assert run.written == f"{x} et {x} ont signé. {z} aussi."
 
-    @TESTS_FIRST
     def test_p_run_custom_on_other_place(self, tmp_path: Path, db: Path) -> None:
         """Codex review 1, P1 #2: [E] « Mézor Talbe » on a joined group
         (it reaches « Mézor » only), [C] « Quilla Dorn » on « MEZOR » sent
