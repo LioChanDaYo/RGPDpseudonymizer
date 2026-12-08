@@ -28,7 +28,9 @@ from __future__ import annotations
 
 import dataclasses
 import io
+import random
 import re
+import secrets
 from collections.abc import Sequence
 from contextlib import ExitStack
 from pathlib import Path
@@ -53,6 +55,12 @@ from gdpr_pseudonymizer.validation.ui import ReviewScreen
 from gdpr_pseudonymizer.validation.workflow import (
     ADD_MISSED_NAME_QUESTION,
     ValidationWorkflow,
+)
+
+TESTS_FIRST = pytest.mark.xfail(
+    strict=True,
+    raises=AssertionError,
+    reason="Story 20.2 tests first: the [P] screen draws for a surname the end rejects",
 )
 
 PASSPHRASE = "zorbalia_pass_A_123!"
@@ -85,6 +93,10 @@ TWOSAME = "Zorbal Quentrix et Vorlan Mestrix. Zorbal Quentrix aussi."
 # whose returned place gets a custom pseudonym
 THREE_NAMES = "Zorbal Quentrix et Vorlan Mestrix ont signé. Mézor Talbe aussi."
 PART2_ZQ = "Mézor Talbe a signé. MEZOR valide. Zorbal Quentrix aussi."
+# Codex review 2: a surname alone before the full name, one group whose
+# representative is the full name
+SURNAME_FIRST = "Quentrix a signé. Zorbal Quentrix valide. Vorlan Mestrix aussi."
+SURNAME = "Quentrix"
 
 N2 = [ZQ, VM]
 J = [MEZOR, MZ]
@@ -103,6 +115,8 @@ PSEUDONYM_ROW = "→ Pseudonym:"
 ENTER = "\r"
 SPACE = " "
 MAX_EXTRA_KEYS = 20
+# The seed of the pseudonym library's draws in the process runs
+SEED = 202
 # Every console of a command run reads this size, so no row of the screen
 # wraps (as ``test_stored_pseudonym_own_word.py``): a real draw can be long
 _WIDE = ConsoleDimensions(400, 100)
@@ -1115,9 +1129,14 @@ def _invoke_process(
     names: Sequence[str],
     keys: Sequence[str],
     typed: Sequence[str],
+    seed: int = SEED,
 ) -> Invoked:
     """One real ``gdpr-pseudo process`` run on ``text``, Enter at the
-    summary then the keys given, nothing checked."""
+    summary then the keys given, nothing checked. The pseudonym library's
+    draws come from ``random.Random(seed)`` (the orchestrator, Codex review
+    2): a first name or a surname drawn twice makes the end draw again
+    (Known limitations 4), so real draws would fail a screen-to-file
+    comparison at random."""
     source, output = tmp_path / "in.txt", tmp_path / "out.txt"
     source.write_text(text, encoding="utf-8")
     fake = FakeDetector(names)
@@ -1135,6 +1154,9 @@ def _invoke_process(
                     fake.detect_entities(text)
                 ),
             )
+        )
+        stack.enter_context(
+            patch.object(secrets, "choice", new=random.Random(seed).choice)
         )
         stack.enter_context(patch.object(readchar, "readkey", new=pressed))
         stack.enter_context(patch.object(Prompt, "ask", new=texts))
@@ -1175,10 +1197,13 @@ def _process(
     keys: Sequence[str],
     typed: Sequence[str],
     screens: int,
+    seed: int = SEED,
 ) -> Run:
     """One real ``gdpr-pseudo process`` run, checked: the rows of each
     screen shown and the written text."""
-    return _checked(_invoke_process(tmp_path, db, text, names, keys, typed), screens)
+    return _checked(
+        _invoke_process(tmp_path, db, text, names, keys, typed, seed), screens
+    )
 
 
 def _pseudonym(rows: list[str]) -> str:
@@ -1357,3 +1382,52 @@ class TestProcessRun:
         ]
         x, z = _pseudonym(run.screens[4]), _pseudonym(run.screens[6])
         assert run.written == f"{x} a signé. {QD} valide. {z} aussi."
+
+    def _surname_first(self, tmp_path: Path, db: Path) -> Run:
+        """Codex review 2: « Quentrix » then « Zorbal Quentrix », one group
+        shown as « Zorbal Quentrix » (the detector gives the places in the
+        order of the text, as a real one does); [E] « Quilla Dorn » on it,
+        [P] from « Vorlan Mestrix », Space, Space."""
+        run = _process(
+            tmp_path,
+            db,
+            SURNAME_FIRST,
+            [SURNAME, ZQ, VM],
+            ["e", "p", SPACE, SPACE],
+            [QD],
+            4,
+        )
+        _pre(
+            _without_pseudonym(run.screens[0])
+            == [
+                f"Entity: {ZQ} (2 occurrences)",
+                f"Also appears as: {SURNAME}",
+                "Type: PERSON",
+            ],
+            f"one group shown as the full name: {run.screens[0]!r}",
+        )
+        return run
+
+    @TESTS_FIRST
+    def test_p_run_surname_first(self, tmp_path: Path, db: Path) -> None:
+        """Codex review 2: the [P] screen shows the pseudonym the end writes
+        at both places of the corrected group."""
+        run = self._surname_first(tmp_path, db)
+        assert _without_pseudonym(run.screens[2]) == [
+            f"Entity: {QD} (2 occurrences)",
+            f"Changed from: {ZQ} (PERSON)",
+            f"Also appears as: {SURNAME}",
+            "Type: PERSON",
+        ]
+        x, y = _pseudonym(run.screens[2]), _pseudonym(run.screens[3])
+        assert run.written == f"{x} a signé. {x} valide. {y} aussi."
+
+    @TESTS_FIRST
+    def test_p_run_surname_first_file(self, tmp_path: Path, db: Path) -> None:
+        """Codex review 2, control of the written file: as before this story,
+        both corrected places get the pseudonym the first screen showed for
+        « Zorbal Quentrix » (a correction keeps the pseudonym shown, Story
+        11.5); passes on the base package."""
+        run = self._surname_first(tmp_path, db)
+        x, y = _pseudonym(run.screens[0]), _pseudonym(run.screens[1])
+        assert run.written == f"{x} a signé. {x} valide. {y} aussi."
