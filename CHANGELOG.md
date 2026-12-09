@@ -21,6 +21,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **The desktop app in English shows English for more than a hundred texts that were still in French (Story 16.2).** The screen-reader names and descriptions, the counts on the results screen, the batch statuses and messages, the review's document counter and notices, the cancel button of confirm windows and the shortcut list on the settings screen are now in English. In the French app, the keyboard-shortcut group titles now show in French (« Général », « Accueil »…), and the screen reader no longer says that cancelling a batch keeps the documents already processed.
 - **The command line uses the singular for a count of 1 (Story 19.2).** Messages such as "Exported 1 operations" and "(1 results)" now read "Exported 1 operation" and "(1 result)". Every other count reads as before.
 - **The desktop app writes the singular for a count of 1 (Story 19.1).** The results screen, the detection message, the review, the database screen, the batch screen and the batch report now read « 1 Personne », « 1 entité acceptée », « 1 correspondance » or « ~1 minute », in French and in English. Every other count reads as before.
+- **After [P], the command-line review shows the change already made (Story 20.2).** Going back with [P] to a name corrected with [E] or retyped with [T] now shows the corrected text, the new type and the pseudonym that will be written, so Space accepts what is shown. Before, the screen showed the name as detected while the file got the change.
 
 ---
 

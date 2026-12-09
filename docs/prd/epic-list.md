@@ -98,6 +98,12 @@
 
 ---
 
+### Epic 20: The Command-Line Review Counts Right After Names Come Back (next release, none planned)
+
+**Goal:** In the command-line review (`process`, `batch --workers 1`), after a correction with [E] sends places back to the review as their own names (Story 10.19), Shift+A and Shift+R count each place once and decide it once, and the final summary panel counts each place once on every path, a name decided again after [P] included. Today, with one name written « MEZOR » and « Mézor » and a correction found at neither place, Shift+A asks « Accept all 3 unique PERSON entities (2 total occurrences)? », confirms « ✓ Accepted all 4 PERSON entities (2 total occurrences) », and the final panel reads « ✓ Confirmed: 4 » before « Processing 2 entities » (QA of Story 19.2; PM, 2026-12-07, `dfada07`). Two names confirmed, one of them again after [P], read « ✓ Confirmed: 3 » before « Processing 2 entities »; the orchestrator added that case under Lionel's rule that old bugs get fixed, as it has the same cause (the panel counts decision records, not places). The PM measured that what is decided and written is already right; only the counts are wrong, from one cause. Story 20.1 fixes them, and also makes « Processing N » count a name added with [A] once (it read « Processing 4 » for 3 places), with a place added with [A] counted once as Added (the orchestrator, 2026-12-08); every key decides the same places as today; no wording, detection or desktop change; English only, so Lionel approves no text (Lionel, 2026-12-07: "yes small story"). Story 20.2, first: after [E] or [T], going back with [P] showed the name as detected while Space kept the hidden change, so the file got what was never shown; the [P] screen now shows the corrected text, the new type and the pseudonym written, and Space accepts what is shown (Lionel, 2026-12-08: "yes, a"); end states and files unchanged; new English checked by the PO. Stories 20.2 then 20.1; land on main first; no tag or PyPI release without Lionel's explicit go.
+
+---
+
 **Timeline: Epics 0-4: 14 weeks (v1.0 MVP). Epic 5: 6-7 weeks (v1.1). Epic 6: 10-14 weeks (v2.0). Epic 7: 4-6 weeks (v2.1). Epic 8: 5-7 weeks (v2.4). Epic 9: 8-12 weeks (v3.0). Epic 10: 13.5-20 weeks + 10.6 in parallel (v2.3 candidate, runs before Epic 9)**
 
 ---
