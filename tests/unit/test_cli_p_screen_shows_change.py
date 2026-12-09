@@ -1682,6 +1682,19 @@ def _dry_run_patch(make: Any) -> Any:
     return patch.object(DocumentProcessor, "_resolve_pseudonyms", new=resolve)
 
 
+def _failing_dry_run() -> Any:
+    """A patch of ``_resolve_pseudonyms`` that raises in the dry run only,
+    before it draws anything: the [P] screen falls back to its own rule."""
+    original = DocumentProcessor._resolve_pseudonyms
+
+    def resolve(self: Any, ctx: Any, *args: Any, **kwargs: Any) -> Any:
+        if _in_dry_run(ctx):
+            raise CustomPseudonymError("refused in the dry run")
+        return original(self, ctx, *args, **kwargs)
+
+    return patch.object(DocumentProcessor, "_resolve_pseudonyms", new=resolve)
+
+
 def _raise_custom(result: Any) -> Any:
     raise CustomPseudonymError("refused in the dry run")
 
@@ -2059,3 +2072,123 @@ class TestDryRun:
         )
         _pre(bool(run.written), "the file is written")
         assert len(runs) == 1
+
+    @DRY_RUN_FIRST
+    def test_d_pend_accept(self, tmp_path: Path, db: Path) -> None:
+        """D-pend-accept: [N] past « Zorbal Quentrix », « Vorlan Mestrix »
+        corrected to « Vorlan Quentrix » (one surname), [P], then Shift+A,
+        which keeps the place left pending: the [P] screen, shown while it
+        was pending, counted it as kept."""
+        run = _process(tmp_path, db, THREE, [ZQ, VM, QD], ["n", "e", "p", "A"], [VQ], 4)
+        assert run.written == (
+            f"{_pseudonym(run.screens[0])} et {_pseudonym(run.screens[3])} ont"
+            f" signé. {_pseudonym(run.screens[2])} aussi."
+        )
+
+
+def _fallback_run(
+    caplog: pytest.LogCaptureFixture,
+    tmp_path: Path,
+    db: Path,
+    text: str,
+    names: Names,
+    keys: Sequence[str],
+    typed: Sequence[str],
+    screens: int,
+) -> Run:
+    """A run whose dry run fails each time: the [P] screens show the rule
+    without it (the fallback). Checked first: the hook exists, and the
+    failures are logged."""
+    assert hasattr(DocumentProcessor, "_build_written_preview_hook")
+    caplog.set_level(logging.INFO)
+    run = _process(
+        tmp_path, db, text, names, keys, typed, screens, patches=[_failing_dry_run()]
+    )
+    failed = _log_events(caplog, "cli_dry_run_failed")
+    assert failed and {line.get("exc_type") for line in failed} == {
+        "CustomPseudonymError"
+    }
+    return run
+
+
+class TestFallback:
+    """The rule a [P] screen keeps when the dry run fails (Amendment v1.4,
+    the hook's guard): the earlier cases that saw it, run with the dry run
+    made to raise, so that its order (the end's list, the drawn entry, the
+    places on screen) is still seen in ``process`` runs."""
+
+    @DRY_RUN_FIRST
+    def test_f_retyped_then_corrected(
+        self, tmp_path: Path, db: Path, caplog: pytest.LogCaptureFixture
+    ) -> None:
+        """QA REQ-202-02 (xtype) with the dry run failing."""
+        run = _fallback_run(
+            caplog,
+            tmp_path,
+            db,
+            MULTI,
+            [ZQ, VM, (TALBE, LOCATION), (MZ, LOCATION)],
+            ["t", SPACE, "e", "p", SPACE, SPACE],
+            [LOCATION, ZQ],
+            6,
+        )
+        x, y = _pseudonym(run.screens[4]), _pseudonym(run.screens[1])
+        m = _pseudonym(run.screens[5])
+        assert run.written == f"{x} et {y} ont signé à {x} et à {m}."
+
+    @DRY_RUN_FIRST
+    def test_f_two_groups_one_name(
+        self, tmp_path: Path, db: Path, caplog: pytest.LogCaptureFixture
+    ) -> None:
+        """Codex review 1, P1 #1 (two groups corrected to one name) with the
+        dry run failing."""
+        run = _fallback_run(
+            caplog,
+            tmp_path,
+            db,
+            THREE_NAMES,
+            [ZQ, VM, MZT],
+            ["e", "e", "p", SPACE, SPACE],
+            [QD, QD],
+            5,
+        )
+        x, z = _pseudonym(run.screens[3]), _pseudonym(run.screens[4])
+        assert run.written == f"{x} et {x} ont signé. {z} aussi."
+
+    @DRY_RUN_FIRST
+    def test_f_surname_first(
+        self, tmp_path: Path, db: Path, caplog: pytest.LogCaptureFixture
+    ) -> None:
+        """Codex review 2 (a surname before its full name) with the dry run
+        failing."""
+        run = _fallback_run(
+            caplog,
+            tmp_path,
+            db,
+            SURNAME_FIRST,
+            [SURNAME, ZQ, VM],
+            ["e", "p", SPACE, SPACE],
+            [QD],
+            4,
+        )
+        x, y = _pseudonym(run.screens[2]), _pseudonym(run.screens[3])
+        assert run.written == f"{x} a signé. {x} valide. {y} aussi."
+
+    @DRY_RUN_FIRST
+    def test_f_rejected_group_among_senders(
+        self, tmp_path: Path, db: Path, caplog: pytest.LogCaptureFixture
+    ) -> None:
+        """QA TEST-202-02 (a rejected group on screen among two senders) with
+        the dry run failing."""
+        run = _fallback_run(
+            caplog,
+            tmp_path,
+            db,
+            THREE,
+            [ZQ, VM, QD],
+            ["e", "e", "p", "p", "r", "p", SPACE, SPACE, SPACE],
+            [MZT, MZT],
+            9,
+        )
+        x, q = _pseudonym(run.screens[6]), _pseudonym(run.screens[8])
+        assert run.written == f"{x} et {x} ont signé. {q} aussi."
