@@ -1,44 +1,49 @@
 schema: 1
 story: '20.2'
 story_title: 'After [P], the Review Shows the Change Already Made'
-scope: 'Final re-check of head 1eac2f1 (tests first 452bba1, fix 1eac2f1), after the FAIL of 0b0feed. Product base dfada07, story base b92b24f. Branch story/20.2-p-screen-shows-change, draft PR #147, main checkout. QA folder: rgpd-analysis/r202/qa (probe qa202.py; fuzzers qafuzz.py and qafuzz2.py, the second answering No once to « Ready to process document with validated entities? » so the review runs again; batch files; logs; scratch trees base = dfada07, mut3 = 1eac2f1 package and test file, tf_452bba1; never committed). Every .bat ran r171/dev/env.bat first; every Python run through the Poetry venv python.exe on Windows, nothing in WSL.'
-gate: FAIL
-status_reason: 'REQ-202-02 is fixed and every earlier finding is closed, but one new class of [P] screen that differs from the file turned up outside Known limitations 1, 4, 5 and 6 (REQ-202-04): a name sent after [E] or [T] that shares a first name or a surname with another person name written in the same document. It is the same writer rule as Known limitations 6 (the file equals the base, the end prints its notice), so Lionel can close it with a wording change to Known limitations 6 and no code; until he does, the bar of the story Codex stopping rule 2 makes it must-fix.'
+scope: 'Review of the dry-run amendment at 29b774d (SM 91faf46 and 0efd367, PO ac708df, tests first 71e78e0 and aa51295, fix 29b774d), after the FAIL of 97fbcb1 (REQ-202-04). Product base dfada07, previous head 1eac2f1, story base b92b24f. Branch story/20.2-p-screen-shows-change, draft PR #147, main checkout. QA folder: rgpd-analysis/r202/qa (probe qa202.py, now also with a stored-name first run, a database check at every key, a csv mode, log capture and a forced dry-run failure; fuzzers qafuzz.py and qafuzz2.py with the shared-part texts; qaperf.py; scratch trees base = dfada07, h1eac = 1eac2f1, mut4 = 29b774d package and test file, tf_71e78e0, tf_aa51295; never committed). Every .bat ran r171/dev/env.bat first; every Python run through the Poetry venv python.exe on Windows, nothing in WSL.'
+gate: PASS
+status_reason: 'REQ-202-04 is fixed: on every path and fuzzed session QA ran, each screen accepted after [P] shows what the file gets, Known limitations 1 and 6 close as the story says, every decision equals the base and 1eac2f1, the dry run writes nothing to the database, a forced dry-run failure keeps the review going with a name-free log line, and each dry run costs 0.10 to 0.16 s. What remains is a later key on another group (the screen was true when shown, the end reports the change), Known limitation 4 (measured, still reported) and one unmarked log line (low).'
 reviewer: 'Quinn (Test Architect)'
-updated: '2026-12-09T00:57:21Z'
+updated: '2026-12-09T10:21:18Z'
 
 top_issues:
-  - id: 'REQ-202-04'
-    severity: high
-    finding: 'After [E] or [T], when the name sent shares a word (a first name or a surname) with another person name written in the same document, the [P] screen shows the pseudonym drawn for the name as detected (Lionel answer 1 of Story 11.5), but the writer keeps every name part consistent across the run (_proposal_row: _part_accepted and _lone_name_accepted against the parts already registered, and _check_component_match for a lone word), rejects that proposal and writes one built on the other name part; the end prints « • name: shown → written ». Known limitations 6 names only the direction of a correction into a one-word name contained in another name. Measured, seeded and real draws, process and batch, head file = base file each time: mirrorDet (« Mézor a signé. Vorlan Mestrix valide. Quilla Dorn aussi. », Space on « Mézor », [E] « Mézor Talbe » on « Vorlan Mestrix », [P], Space, Space): screen « Entity: Mézor Talbe », « Changed from: Vorlan Mestrix (PERSON) », « → Pseudonym: Romain Soares »; file « Emmett Delage a signé. Emmett Lemaire valide. »; end « • Mézor Talbe: Romain Soares → Emmett Lemaire ». mirrorE (the lone « Mézor » itself a correction): the same. sharedSur ([E] « Mézor Talbe » and [E] « Zorbal Quentrix Talbe » on two groups, [P], [P]): screen « Romain Soares », file « Emile Delage », the surname of « Emmett Delage ». retypeLone ([E] « Mézor Talbe » on « Vorlan Mestrix », then [T] PERSON on the place « Talbe », [P]): screen « Odette Marchand », file « Soares ». The fuzzer reached it six more times (cases 8248, 20419, 20446, 20590, 20996, and 1120 under Known limitations 6). Boundary measured: a lone surname « Quentrix » plus a correction to « Zorbal Quentrix » matches (mirrorSur): the lone surname drew a whole pseudonym, so no part was fixed. Ordinary data: a document naming « Mézor » and « Mézor Talbe », or two people with one surname.'
-    suggested_action: 'Lionel decides: widen Known limitations 6 to « a name sent after [E] or [T] that shares a first name or a surname with another person name of the document » (no code; the rule lives in core/), or a fix in core/. QA proposes the wording change, as for Known limitations 6.'
+  - id: 'LOG-202-01'
+    severity: low
+    finding: 'During each dry run, pseudonym/library_manager.py logs « existing_mappings_loaded » (counts only, no name) without the dry_run mark: the mark rides on core/document_processor.py module logger only (Known limitations 7 names the mechanism, not this line). Measured by capturing every log record of a run: with the dry run, starting_entity_processing, entities_saved_batch and review_pseudonyms_resolved carry « dry_run »: true, and one existing_mappings_loaded does not; with the dry run forced to fail, those four are absent and cli_dry_run_failed appears.'
+    suggested_action: 'A line in Known limitations 7, or nothing: the line holds counts only.'
     suggested_owner: po
 
 resolved_issues:
+  - id: 'REQ-202-04'
+    severity: high
+    status: fixed
+    fixed_in: [71e78e0, aa51295, 29b774d]
+    verified: 'mirrorE, mirrorDet, sharedSur, retypeLone, storedShared MATCH seeded and with real draws, in process, batch and csv; 15 of the 16 shared-part fuzz failures of 1eac2f1 match on 29b774d (the 16th is a later key, below); tests first 71e78e0 (15 xfailed) and aa51295 (20 xfailed), all AssertionError under --runxfail, 0 XPASS.'
+  - id: 'REQ-202-03'
+    severity: high
+    status: fixed
+    fixed_in: [29b774d]
+    verified: 'Known limitations 6 closes: loneSur, loneFirst, overSpan MATCH (the screen shows the part the end writes, « Delage », « Emmett »).'
   - id: 'REQ-202-02'
     severity: high
     status: fixed
     fixed_in: [452bba1, 1eac2f1]
-    verified: 'QA final re-check: xtype, xtypeP and xtypeOrg match, seeded and real draws, process and batch; 452bba1 alone gives 3 xfailed, 3 AssertionError under --runxfail, 0 XPASS; QA mutants RM1 to RM6 of the new rule all killed.'
-  - id: 'REQ-202-03'
-    severity: high
-    status: waived
-    waived_by: 'Lionel, 2026-12-08 (« case 2 can stay as a know limit »): Known limitations 6.'
-    verified: 'loneSur, loneFirst and overSpan still mismatch as Known limitations 6 records; head file = base file.'
+    verified: 'xtype, xtypeP, xtypeOrg still MATCH on 29b774d.'
   - id: 'TEST-202-02'
     severity: low
     status: fixed
     fixed_in: [452bba1]
-    verified: 'test_p_run_rejected_group_among_senders and test_p_run_two_customs_one_name pass; on the new code the matching QA mutants RM1 and RM6 are killed by the first.'
+    verified: 'Final re-check.'
   - id: 'REQ-202-01'
     severity: low
     status: accepted
-    verified: 'Accepted by the orchestrator in place of the PO (2026-12-08), recorded in the story.'
+    verified: 'Accepted by the orchestrator in place of the PO (2026-12-08).'
   - id: 'REL-202-01'
     severity: low
     status: fixed
     fixed_in: [9f79ed9, b6a9975]
-    verified: 'Second review; markupClose, markupWord, markupTag still exit 0 and show the text whole on 1eac2f1.'
+    verified: 'markupClose, markupWord, markupTag still exit 0 and show the text whole on 29b774d.'
   - id: 'TEST-202-01'
     severity: low
     status: fixed
@@ -47,9 +52,9 @@ resolved_issues:
 
 waiver: { active: false }
 
-quality_score: 80
+quality_score: 100
 
-expires: '2026-12-23T00:57:21Z'
+expires: '2026-12-23T10:21:18Z'
 
 history:
   - at: '2026-12-08T13:28:04Z'
@@ -60,14 +65,31 @@ history:
     note: 'Re-review of 20ea133 after two Codex reviews: REQ-202-02, REQ-202-03 (high), TEST-202-02.'
   - at: '2026-12-09T00:57:21Z'
     gate: FAIL
-    note: 'Final re-check of 1eac2f1: REQ-202-02 fixed, REQ-202-03 waived as Known limitations 6, TEST-202-02 fixed, REQ-202-01 accepted; new REQ-202-04, the same writer rule in the other direction, for Lionel to waive by widening Known limitations 6 or to fix.'
+    note: 'Final re-check of 1eac2f1: REQ-202-02 fixed, REQ-202-03 waived as Known limitations 6, TEST-202-02 fixed, REQ-202-01 accepted; new REQ-202-04.'
+  - at: '2026-12-09T10:21:18Z'
+    gate: PASS
+    note: 'Review of the dry-run amendment at 29b774d (Lionel, 2026-12-09: « a i want fix it properly »): REQ-202-04 fixed, Known limitations 1 and 6 closed; one low note.'
 
 merge_blockers:
-  - 'REQ-202-04: Lionel widens Known limitations 6 (gate then WAIVED, no code) or asks for a fix.'
-  - 'CI on 1eac2f1: lint, quality, CodeQL, Analyze x2, ubuntu 3.11, ubuntu 3.13 and Windows green; macOS pending at QA time (gh pr checks 147). The QA commit changes only this gate and the story QA Results; its own CI run must be green too.'
+  - 'CI on 29b774d at QA time: lint, quality, CodeQL, Analyze x2, macOS and Windows green, the two ubuntu legs pending (gh pr checks 147). The QA commit changes only this gate and the story QA Results; its own CI run must be green too.'
+  - 'Codex for the amendment, as the story says (new reviews were part of Lionel option a).'
   - 'AC7: Lionel hand check before the release (not a merge gate).'
 
 merge_notes:
+  - 'Rule breaks by QA in this review: none found. No cd in any command; every .bat followed by its own guard check (yaml mtime 2026-11-27 19:06:30.565897900 +0100, git status --short --ignored equal to the 50-line baseline each time, the last after the QA commit); no ls or open on tests/ root files; long chains ran in the background with a guard after each .bat; rm -rf only on QA scratch folders.'
+  - '1. Writer and detection untouched: git diff 1eac2f1 29b774d -- gdpr_pseudonymizer/core holds an import, the class _DryMappingRepository, a pinned parameter and two lines in _build_pseudonym_assigner, a written_preview parameter of _run_validation, the new methods _build_written_preview_hook and _apply_pins, and two call sites in process_document (text and tabular); no hunk inside _resolve_pseudonyms, _proposal_row, _part_accepted, _lone_name_accepted, _check_component_match, _register_proposals, _review_proposals or refresh_review_proposals. git diff --stat 1eac2f1 29b774d over nlp, pseudonym, data, utils, cli and gui: empty (rc 0).'
+  - '2. The dry run cannot write: _DryMappingRepository.save_batch returns its input (the only write _resolve_pseudonyms reaches, document_processor.py around :1525); the audit repository of the dry context is never called (_log_success_operation is outside _resolve_pseudonyms); the stored rows are read once per document and find_all answers them; _custom_taken is restored in finally (its mutant HM5 changes nothing measurable: equal screens, files and notices on 9 custom-pseudonym paths, so the restore is a safety net); the module logger is restored in finally. Measured: the database files (main, -wal, -journal) hashed at every key read during the review stay in one state on all 235 driver runs (process, batch, csv, real and seeded draws, with a stored-name first run on 3 paths) and change only at the end. QA mutant HM4 (save_batch writing for real) is killed by 3 tests.'
+  - '3. Driver, 90 paths on 29b774d against dfada07 and 1eac2f1 (seed 7, process): every place final state, change and custom pseudonym, every decision and every entity sent equal on 90 of 90 against both. Screen against file: 74 MATCH, 1 MISMATCH (pendEdit: the probe expectation reads the place last screen, shown before the [E] that changed it; no screen showed the corrected place), 15 without an expected file; the same with real draws; batch --workers 1, 38 paths: 36 MATCH, 0 MISMATCH; csv, 17 paths seeded and real: 14 MATCH, 3 where the probe template names the wrong place because the groups come in cell order (same2E, loneSur, loneFirst), each read by hand: every screen equals its place in the file. The 1eac2f1 copy on the same 90 paths: 64 MATCH, 11 MISMATCH (REQ-202-04, Known limitations 6 and 1, pendBack). Files differ from 1eac2f1 on 13 paths and from the base on 15: on each the head writes values the head screens showed (the dry run draws move the seeded stream), no place is replaced or left in clear differently.'
+  - '3. Fuzz, 4,700 sessions on 29b774d (1,500 seeded, 1,000 real draws, 400 batch, 800 with a collision-heavy draw, 1,000 answering No at « Ready to process » once), 14 texts including the shared-part ones the story asks for: a first name alone plus the full name (« Zorbal », « Zorbal Quentrix »), a lone first name plus a full name (« Mézor », « Mézor Talbe »), two people sharing a surname (« Mézor Talbe », « Zorbal Talbe »), a retyped place next to a person (« Mézor Talbe a signé à Talbe »), and corrections into shared parts. 1,098 accepted changed-screen places matched. 6 failures, each a later key: with a broader check (any review outside the group on screen changed after the screen), all 6 become STALE: a [C] set after the [P] screen on another group whose name shares a part (cases 934, 5153, 5352, 5470, 5725, 20692; e.g. 5470: [E] « Zorbal Quentrix Talbe », [P], Space, then [C] « Orvane Dulac » on « Mézor Talbe », the file gets « Emir Dulac »); the screen was true when shown and the end reports the change. Seeded, head against base and against 1eac2f1 on 1,500 sessions: keys, typed texts, exit codes and every place final state equal on 1,500 of 1,500 both ways. On 1eac2f1 the same 1,500 sessions give 16 failures; 15 match on 29b774d, the 16th is case 934 above. Exit-1 sessions: CustomPseudonymError, by design.'
+  - '4. Known limitations, measured: 1 closes (efEditRevisitStored and twoTypeRevisitStored MATCH after a first run that stores the name; storedShared too; 1eac2f1 MISMATCH on efEditRevisitStored and storedShared); 6 closes (loneSur, loneFirst, overSpan MATCH, process, batch, csv); 4 still reported: forcing draws from the first three library values (kl4: « Zorbal Quentrix » retyped to LOCATION and shown on [P] as « Lyon », then the earlier place « Talbe » drawn « Lyon » on its own screen), the file gives « Lyon » to « Talbe » and « Toulouse » to « Zorbal Quentrix », and the end prints « • Zorbal Quentrix: Lyon → Toulouse » (5 of 8 forced runs); 5 measured last round, unchanged.'
+  - '5. Speed (qaperf.py, the SM blind-checked generated names read as data; a first run stores N names, a second reviews M with [E] then [P] three times, then Shift+A; 3 repeats): N=150, M=150: 2.39 s head, 1.90 s 1eac2f1, (2.39 - 1.90) / 3 = 0.16 s per dry run; N=200, M=100: 1.30 s and 1.00 s, 0.10 s per dry run; both under AC12 0.5 s. find_all calls in the document run 2 to 3, dry runs counted from the log 3.'
+  - '6. Fallback: QA forced the dry run to raise (an error message holding a name) on tP, mirrorDet, efEditRevisitStored and partP: every run exits 0, the review goes on, the screen falls back to the previous rule (mirrorDet and efEditRevisitStored mismatch as on 1eac2f1), and the log holds one line per dry run, {"exc_type": "RuntimeError", "event": "cli_dry_run_failed", ...}, with no name and no message. No dry-run log line holds a name on any run.'
+  - '7. Mutants by QA on mut4 (29b774d package and test file; unmutated 94 passed; restored and cmp-equal): HM1 (no pin) 13 failed; HM2 (the end ignores pins) 12; HM3 (the assigner ignores pins) 1 (test_d_c_same); HM4 (the dry repository writes) 3; HM6 (pending places not counted) 1 (test_d_pend_accept); HM7 (dry-run value ignored) 20; HM8 (no dry_run mark) 1 (test_d_dry_run_marked); HM9 (wrong place read) 28; HM5 (_custom_taken not restored) survives and is equivalent on every path probed.'
+  - 'Tests first: 71e78e0 gives 74 passed, 15 xfailed (not 20), aa51295 74 passed, 20 xfailed; --runxfail all AssertionError; 0 XPASS. No marker on the head (git grep rc 1). AC commands: two validation files and core/document_processor.py under gdpr_pseudonymizer; nothing else; 0 CR from b92b24f; CHANGELOG unchanged since 9d76621; test_review_rows_written.py adds the 4 lines of the amendment (a dry run is not the end). Head tests in the main checkout (poetry run, -n 4): the new file, test_held_out_leakage.py and the 17 Testing files (test_audit_entry_controls.py included) 776 passed; ruff rc 0; black 9 files unchanged; mypy on validation and core no issues in 15 files.'
+  - 'Observation, not counted: with a pending place counted as kept, a pin can share a part with a name finally left in clear (pendSkip, pendReject: « Vorlan Quentrix » written « Emile Delage » while « Zorbal Quentrix », whose screen showed « Emmett Delage », stays in clear). Screen and file agree; no name is revealed.'
+  - 'Not checked by QA: a real console window; macOS and Linux (CI only); the full local suite; the GUI; the SM sm2perf.py itself (QA used its own timing).'
+  - 'Final re-check (1eac2f1) notes follow, then the second and first review notes, unchanged.'
+third_review_notes:
   - 'Final re-check rule breaks: none found. No cd in any command; every .bat followed by its own guard check (yaml mtime 2026-11-27 19:06:30.565897900 +0100, git status --short --ignored equal to the 50-line baseline each time, the last one after the QA commit); no ls or open on tests/ root files; rm -rf only on QA scratch folders under r202/qa. Long fuzz chains ran in the background, each .bat still followed by its guard.'
   - 'The dev numbers confirmed (qa202.py, seed 7, head 1eac2f1 against base dfada07, process): on the 76 paths of the second review, places, decisions, entities sent and custom pseudonyms equal 76 of 76; files equal 72, the four others (same, sameP, sur1T, xtypeP) paths where the base wrote a value no screen showed; screen against file 60 MATCH and 3 MISMATCH, the three Known limitations 6 paths. QA total, 83 paths: 80 run seeded and with real draws (61 MATCH, 5 MISMATCH: Known limitations 6 x3 and REQ-202-04 x2, 14 without an expected file), plus sharedSur, retypeLone (REQ-202-04) and addDup; batch --workers 1 on 28 paths: 24 MATCH, the 3 mismatches of the same two classes. Decisions equal on all 83.'
   - 'Fuzzing (qafuzz.py, new this round): 7,000 random review sessions on the head through the real process or batch --workers 1 command, 9 texts (joined spellings, a surname before its full name, PERSON with LOCATION and ORG lists, one name in two types), keys Space, P, N, E, T, C, R, A, Shift+A, Shift+R, X, typed answers drawn by prompt; 2,600 of them answer No once to « Ready to process » and review again (qafuzz2.py), the one path where the screen record of drawn names starts empty while the end proposals carry over. In-process oracle: each written place against the last screen the user accepted (Space, Shift+A or N). 1,374 accepted changed-screen places matched. The 18 failures, each read by hand: 6 alignment artefacts of the oracle (« et » inside ORG pseudonyms, adjacent places: 1258, 5007, 5480, 5719, 8170, 23246); 6 REQ-202-04 or Known limitations 6 (1120, 8248, 20419, 20446, 20590, 20996); 6 a place added with [A] over a place already detected, where the [P] screen already shows Story 15.1 « Written instead: the pseudonym of Talbe (LOCATION) », so the screen is true (643, 665, 5445, 8070, 20031, 21300, each read in its output; addDup measured the same on base and head). Three exits 1 are CustomPseudonymError (« it now matches a name in this document »), the same on base. Seeded, head against base on 1,500 sessions: keys, typed texts, exit codes and every place final state equal in 1,500; the 68 sessions where a screen of a group with no change differs from its place file value write the same file as the base (base behaviour, Known limitations 2 or one pseudonym per name).'
@@ -110,43 +132,46 @@ first_review_notes:
 
 
 
+
 evidence:
-  tests_reviewed: 69
+  tests_reviewed: 94
   risks_identified: 1
   trace:
-    ac_covered: [1, 2, 4, 6, 8, 9, 10]
-    ac_gaps: [3]
+    ac_covered: [1, 2, 3, 4, 6, 8, 9, 10, 11, 12]
+    ac_gaps: []
     ac_pending: [5, 7]
   ac_notes:
-    AC1: 'Tests first proven for c2cc995, 9f79ed9, 5ffdf0d, 994ac53 and 452bba1; no marker on the head.'
-    AC2: 'Every key decides as on the base: 83 of 83 driver paths and 1,500 of 1,500 fuzz sessions (seeded, head against base).'
-    AC3: 'The screen equals the file on every path QA found except Known limitations 1, 4, 5, 6 and REQ-202-04.'
-    AC4: 'Two package files; the exit-code list exits 0; models.py unchanged.'
-    AC5: 'CI 8 of 9 green on 1eac2f1, macOS pending at QA time; Codex used twice; QA FAIL until REQ-202-04 is decided.'
-    AC6: 'CHANGELOG unchanged; its words hold except on the known limits and REQ-202-04.'
-    AC7: 'Lionel hand check; its two texts behave as expected (first review, real detector).'
-    AC8: 'File Locations files only, 0 CR.'
-    AC9: 'test_held_out_leakage.py passed in the Testing run.'
-    AC10: 'QA mutants on the final rule: 6 of 6 killed.'
+    AC1: 'Tests first proven for every tests-first commit, 71e78e0 (15 xfailed) and aa51295 (20) included; no marker on the head.'
+    AC2: 'Every key decides as on the base and as on 1eac2f1: 90 of 90 driver paths, 1,500 of 1,500 seeded fuzz sessions.'
+    AC3: 'Screen equals file on every accepted [P] screen QA reached, apart from later keys on other groups and Known limitations 4 (reported).'
+    AC4: 'The amended file set (validation/workflow.py, validation/ui.py, core/document_processor.py); no hunk in the writer functions; nlp, pseudonym, data, utils, cli, gui unchanged.'
+    AC5: 'CI on 29b774d green except two ubuntu legs pending at QA time; QA PASS; Codex per the story.'
+    AC6: 'CHANGELOG unchanged; its words now hold on the former Known limitations 1 and 6 too.'
+    AC7: 'Lionel hand check; its two texts behaved as expected in the first review.'
+    AC8: 'Amended File Locations only; 0 CR.'
+    AC9: 'test_held_out_leakage.py passed; QA probes use the invented names and the SM blind-checked list.'
+    AC10: 'Earlier mutants killed in earlier reviews; RM1 to RM6 last round.'
+    AC11: 'REQ-202-04 paths MATCH; QA mutants HM1 to HM9: 8 killed, HM5 equivalent.'
+    AC12: '0.16 s and 0.10 s per dry run (limit 0.5 s); find_all 2 to 3.'
 
 nfr_validation:
   security:
     status: PASS
-    notes: 'No change to detection, the database, the audit log or the places replaced; every decision equal to the base. On REQ-202-04 paths no name is left in clear; the value written differs from the one shown, and the end reports it.'
+    notes: 'The dry run writes nothing (database unchanged during every review measured; save_batch inert; HM4 killed); no name in any dry-run log line; decisions equal to the base.'
   performance:
     status: PASS
-    notes: 'One extra _shown_names pass per [P] screen of a changed group.'
+    notes: 'One dry run per [P] screen of a changed group, 0.10 to 0.16 s; stored rows read once per document.'
   reliability:
-    status: CONCERNS
-    notes: 'REQ-202-04 (same writer rule as Known limitations 6); otherwise the screen now reads the end list, and 1,374 fuzzed accepted places matched.'
+    status: PASS
+    notes: 'A failing dry run keeps the review going on the previous rule, with a name-free warning.'
   maintainability:
     status: PASS
-    notes: 'The screen now reads the end own list (_shown_names with the group on screen) instead of copying its rule; every mutant of the new rule is killed.'
+    notes: 'The screen now asks the writer itself instead of copying its rules; the writer functions are unchanged. LOG-202-01 low.'
 
 recommendations:
-  immediate:
-    - action: 'REQ-202-04: Lionel widens Known limitations 6 or asks for a core/ fix.'
-      refs: ['gdpr_pseudonymizer/core/document_processor.py (_proposal_row)']
+  immediate: []
   future:
-    - action: 'A later [C] or [E] on another group of the same name changes what an earlier accepted screen showed (one pseudonym per name, base behaviour), if Lionel wants a backlog line.'
+    - action: 'LOG-202-01: one sentence in Known limitations 7, if wanted.'
+      refs: ['gdpr_pseudonymizer/pseudonym/library_manager.py:930']
+    - action: 'A later [C] or [E] on another group sharing a name or a part changes what an earlier accepted screen showed (the end reports it), if Lionel wants a backlog line.'
       refs: ['gdpr_pseudonymizer/validation/workflow.py']
