@@ -64,6 +64,15 @@ from gdpr_pseudonymizer.validation.workflow import (
     ValidationWorkflow,
 )
 
+CODEX_A1_FIRST = pytest.mark.xfail(
+    strict=True,
+    raises=AssertionError,
+    reason=(
+        "Story 20.2 tests first: Codex amendment review 1, a pin that moves a"
+        " counter or a component left unpinned"
+    ),
+)
+
 PASSPHRASE = "zorbalia_pass_A_123!"
 ENV = {"GDPR_PSEUDO_PASSPHRASE": PASSPHRASE}
 PERSON = "PERSON"
@@ -117,6 +126,15 @@ OVER_SPAN = "Zorbal Quentrix a signé. Quentrix valide. Vorlan Mestrix aussi."
 SPAN = "Quentrix valide"
 SAME_TWO_TYPES = "Zorbal Quentrix et Vorlan Mestrix ont signé à Zorbal Quentrix."
 STORE_ZQT = "Zorbal Quentrix Talbe signe."
+# Codex amendment review 1: a lone surname taken from a name retyped and never
+# shown again; two names retyped to ORG beside a third
+MESTRIX = "Mestrix"
+ZORBAVILLE = "Zorbaville"
+LONE_PART = "Vorlan Mestrix a signé. Mestrix valide. Zorbaville aussi."
+TWO_ORG = "Zorbal Quentrix et Vorlan Mestrix ont signé à Talbe."
+_SENTENCES = re.compile(
+    r"(?P<first>.+) a signé\. (?P<second>.+) valide\. (?P<third>.+) aussi\."
+)
 
 N2 = [ZQ, VM]
 J = [MEZOR, MZ]
@@ -1171,6 +1189,7 @@ def _invoke_process(
     source_name: str = "in.txt",
     output_name: str = "out.txt",
     patches: Sequence[Any] = (),
+    theme: str | None = None,
 ) -> Invoked:
     """One real ``gdpr-pseudo process`` run on ``text``, Enter at the
     summary then the keys given, nothing checked. The pseudonym library's
@@ -1180,7 +1199,8 @@ def _invoke_process(
     comparison at random.
 
     ``command`` « batch » runs ``batch --workers 1`` on a folder holding the
-    one document; ``patches`` are entered around the run."""
+    one document; ``patches`` are entered around the run. ``theme``: the
+    ``--theme`` given, if any."""
     if command == "batch":
         folder, written = tmp_path / "batch_in", tmp_path / "batch_out"
         folder.mkdir()
@@ -1190,6 +1210,8 @@ def _invoke_process(
     else:
         source, output = tmp_path / source_name, tmp_path / output_name
         args = ["process", str(source), "--db", str(db), "-o", str(output)]
+    if theme is not None:
+        args += ["--theme", theme]
     source.write_text(text, encoding="utf-8")
     fake = FakeDetector(names)
     pressed = Keys([ENTER, *keys])
@@ -2167,3 +2189,83 @@ class TestFallback:
         )
         x, q = _pseudonym(run.screens[6]), _pseudonym(run.screens[8])
         assert run.written == f"{x} et {x} ont signé. {q} aussi."
+
+
+def _sentences(written: str) -> dict[str, str]:
+    """The three names written in ``LONE_PART``'s sentences."""
+    match = _SENTENCES.fullmatch(written)
+    _pre(match is not None, f"three sentences in {written!r}")
+    assert match is not None
+    return match.groupdict()
+
+
+LONE_PART_N = [(VM, LOCATION), (MESTRIX, LOCATION), (ZORBAVILLE, LOCATION)]
+
+
+class TestCodexAmendment:
+    """Codex amendment review 1: a pseudonym the end writes from a part of
+    another name (a lone surname) is the one its [P] screen showed, whatever
+    the theme; a pin does not move the value of a name no screen shows."""
+
+    @CODEX_A1_FIRST
+    def test_c_component_neutral_id(self, tmp_path: Path, db: Path) -> None:
+        """P1 #1 with ``--theme neutral_id``: « Vorlan Mestrix » and
+        « Mestrix », found as places, retyped to PERSON; [P], [N], [P],
+        Space, Space. « Mestrix » is written with a part of « Vorlan
+        Mestrix »'s value: its last [P] screen shows what is written."""
+        run = _process(
+            tmp_path,
+            db,
+            LONE_PART,
+            LONE_PART_N,
+            ["t", "t", "p", "n", "p", SPACE, SPACE],
+            [PERSON, PERSON],
+            7,
+            theme="neutral_id",
+        )
+        written = _sentences(run.written)
+        assert (written["second"], written["third"]) == (
+            _last(run, MESTRIX),
+            _last(run, ZORBAVILLE),
+        )
+
+    @CODEX_A1_FIRST
+    def test_c_component_one_p(self, tmp_path: Path, db: Path) -> None:
+        """P1 #1 with the default theme, one [P]: the same retypes, [P],
+        Space, Space. The name the part comes from is drawn at the end; the
+        [P] screen of « Mestrix » shows the part written."""
+        run = _process(
+            tmp_path,
+            db,
+            LONE_PART,
+            LONE_PART_N,
+            ["t", "t", "p", SPACE, SPACE],
+            [PERSON, PERSON],
+            5,
+        )
+        written = _sentences(run.written)
+        assert (written["second"], written["third"]) == (
+            _last(run, MESTRIX),
+            _last(run, ZORBAVILLE),
+        )
+
+    @CODEX_A1_FIRST
+    def test_c_unrelated_counter(self, tmp_path: Path, db: Path) -> None:
+        """P1 #2 with ``--theme neutral_id``: « Zorbal Quentrix » and
+        « Vorlan Mestrix », found as places, retyped to ORG; [P] back to the
+        second, Space, Space. « Zorbal Quentrix », shown on no [P] screen,
+        keeps the first ORG number, as the base writes it; the second gets
+        what its screen showed."""
+        run = _process(
+            tmp_path,
+            db,
+            TWO_ORG,
+            [(ZQ, LOCATION), (VM, LOCATION), (TALBE, LOCATION)],
+            ["t", "t", "p", SPACE, SPACE],
+            ["ORG", "ORG"],
+            5,
+            theme="neutral_id",
+        )
+        assert run.written == (
+            f"ORG-001 et {_last(run, VM)} ont signé à {_last(run, TALBE)}."
+        )
