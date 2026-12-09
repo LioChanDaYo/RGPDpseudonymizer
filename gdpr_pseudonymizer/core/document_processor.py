@@ -1725,6 +1725,10 @@ class DocumentProcessor:
                 dry_ctx = contexts[0]
                 dry_ctx.pseudonym_manager.reset_preview_state()
                 dry_ctx.pseudonym_manager.load_existing_mappings(stored)
+                # Codex amendment review 1, P1 #1: the neutral-ID counters the
+                # end starts from are the review's own, not those a previous dry
+                # run left
+                self._copy_id_counters(ctx, dry_ctx)
                 self._custom_taken = untracked_custom_values(stored)
                 proposals = self._review_proposals(shown_names, recorded, customs)
                 self._apply_pins(proposals, pinned, customs)
@@ -1747,20 +1751,17 @@ class DocumentProcessor:
                         prefix = self._compute_replacement_prefix(dry_ctx, entity)
                         value = text[len(prefix) :]
                         break
-                if value is not None and name not in customs:
-                    row = next(
-                        (
-                            r
-                            for r in result.saved_entities
-                            if (r.full_name, r.entity_type) == name
-                        ),
-                        None,
-                    )
-                    shown = proposals.get(name)
-                    if row is not None and (
+                # Codex amendment review 1: every value the dry run drew afresh
+                # is pinned, not only the one shown: a lone name takes its part
+                # from another name (P1 #1), and the names drawn before it keep
+                # their numbers (P1 #2), so the end writes what the dry run did
+                for row in result.saved_entities if value is not None else ():
+                    key = (row.full_name, row.entity_type)
+                    shown = proposals.get(key)
+                    if key not in customs and (
                         not shown or shown[0].pseudonym_full != row.pseudonym_full
                     ):
-                        pinned[name] = PseudonymProposal(
+                        pinned[key] = PseudonymProposal(
                             entity_type=row.entity_type,
                             theme=self.theme,
                             pseudonym_full=row.pseudonym_full,
@@ -1778,6 +1779,20 @@ class DocumentProcessor:
                 self._custom_taken = kept_taken
 
         return preview
+
+    @staticmethod
+    def _copy_id_counters(
+        source: _ProcessingContext, target: _ProcessingContext
+    ) -> None:
+        """The neutral-ID counters of ``source``'s library, set in
+        ``target``'s (Codex amendment review 1): the dry run numbers new
+        names from where the end will."""
+        given = source.pseudonym_manager._neutral_id_generator
+        taken = target.pseudonym_manager._neutral_id_generator
+        if given is None or taken is None:
+            return
+        for entity_type in ("PERSON", "LOCATION", "ORG"):
+            taken.set_counter(entity_type, given.get_counter(entity_type))
 
     @staticmethod
     def _apply_pins(

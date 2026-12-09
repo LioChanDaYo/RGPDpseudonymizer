@@ -64,15 +64,6 @@ from gdpr_pseudonymizer.validation.workflow import (
     ValidationWorkflow,
 )
 
-CODEX_A1_FIRST = pytest.mark.xfail(
-    strict=True,
-    raises=AssertionError,
-    reason=(
-        "Story 20.2 tests first: Codex amendment review 1, a pin that moves a"
-        " counter or a component left unpinned"
-    ),
-)
-
 PASSPHRASE = "zorbalia_pass_A_123!"
 ENV = {"GDPR_PSEUDO_PASSPHRASE": PASSPHRASE}
 PERSON = "PERSON"
@@ -2210,7 +2201,6 @@ class TestCodexAmendment:
     another name (a lone surname) is the one its [P] screen showed, whatever
     the theme; a pin does not move the value of a name no screen shows."""
 
-    @CODEX_A1_FIRST
     def test_c_component_neutral_id(self, tmp_path: Path, db: Path) -> None:
         """P1 #1 with ``--theme neutral_id``: « Vorlan Mestrix » and
         « Mestrix », found as places, retyped to PERSON; [P], [N], [P],
@@ -2232,7 +2222,6 @@ class TestCodexAmendment:
             _last(run, ZORBAVILLE),
         )
 
-    @CODEX_A1_FIRST
     def test_c_component_one_p(self, tmp_path: Path, db: Path) -> None:
         """P1 #1 with the default theme, one [P]: the same retypes, [P],
         Space, Space. The name the part comes from is drawn at the end; the
@@ -2252,7 +2241,6 @@ class TestCodexAmendment:
             _last(run, ZORBAVILLE),
         )
 
-    @CODEX_A1_FIRST
     def test_c_unrelated_counter(self, tmp_path: Path, db: Path) -> None:
         """P1 #2 with ``--theme neutral_id``: « Zorbal Quentrix » and
         « Vorlan Mestrix », found as places, retyped to ORG; [P] back to the
@@ -2273,7 +2261,6 @@ class TestCodexAmendment:
             f"ORG-001 et {_last(run, VM)} ont signé à {_last(run, TALBE)}."
         )
 
-    @CODEX_A1_FIRST
     def test_c_counter_order(self, tmp_path: Path, db: Path) -> None:
         """Codex amendment review 1, the counters, with ``--theme neutral_id``:
         Space on « Vorlan Mestrix » (`PER-001`), [R] on « Zorbal Quentrix »
