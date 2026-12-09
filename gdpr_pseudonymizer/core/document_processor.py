@@ -76,6 +76,7 @@ from gdpr_pseudonymizer.validation.models import (
     candidate_key,
 )
 from gdpr_pseudonymizer.validation.workflow import (
+    WrittenPreview,
     ask_for_missed_names,
     run_validation_workflow,
 )
@@ -200,6 +201,29 @@ class _ResolveResult:
     pseudonyms_changed: list[ChangedPseudonym] = field(default_factory=list)
     # Story 15.1: the entities written, one for each replacement (in order)
     written_entities: list[DetectedEntity] = field(default_factory=list)
+
+
+class _DryMappingRepository(SQLiteMappingRepository):
+    """The mapping repository of the end's dry run (Story 20.2, QA
+    REQ-202-04): it reads the database, answers `find_all` with the rows
+    read once per document (PERF-115-01), and saves nothing. `save_batch`
+    is the only write `_resolve_pseudonyms` reaches."""
+
+    def __init__(self, db_session: DatabaseSession, stored: list[Entity]) -> None:
+        super().__init__(db_session)
+        self._stored = stored
+
+    def find_all(
+        self,
+        entity_type: str | None = None,
+        is_ambiguous: bool | None = None,
+    ) -> list[Entity]:
+        if entity_type is None and is_ambiguous is None:
+            return list(self._stored)
+        return super().find_all(entity_type, is_ambiguous)
+
+    def save_batch(self, entities: list[Entity]) -> list[Entity]:
+        return entities
 
 
 class DocumentProcessor:
@@ -387,6 +411,7 @@ class DocumentProcessor:
         self,
         ctx: _ProcessingContext,
         proposals: dict[NameKey, PseudonymProposal] | None = None,
+        pinned: Mapping[NameKey, PseudonymProposal] | None = None,
     ) -> Callable[[DetectedEntity], str]:
         """Build a closure that generates pseudonym previews for validation.
 
@@ -434,6 +459,10 @@ class DocumentProcessor:
                 return existing_entity.pseudonym_full
 
             cache_key = (entity_text_stripped, entity.entity_type)
+            # Story 20.2 (QA REQ-202-04): a value a [P] screen's dry run
+            # drew for this name is the one every later screen shows
+            if pinned is not None and cache_key in pinned:
+                return pinned[cache_key].pseudonym_full
             if cache_key in preview_cache:
                 return preview_cache[cache_key]
 
@@ -541,6 +570,7 @@ class DocumentProcessor:
         types_selected: bool = False,
         shown_names: dict[NameKey, list[NameKey]] | None = None,
         on_custom_set: Callable[[Mapping[NameKey, str]], None] | None = None,
+        written_preview: WrittenPreview | None = None,
     ) -> list[DetectedEntity]:
         """Run entity validation workflow (interactive or auto-accept).
 
@@ -615,6 +645,7 @@ class DocumentProcessor:
                     cells=cells,
                     shown_names=shown_names,
                     on_custom_set=on_custom_set,
+                    written_preview=written_preview,
                 )
             else:
                 # Story 10.18: nothing is left to review; the command line
@@ -1642,6 +1673,127 @@ class DocumentProcessor:
 
         return on_custom_set
 
+    def _build_written_preview_hook(
+        self,
+        db_session: DatabaseSession,
+        ctx: _ProcessingContext,
+        recorded: Mapping[NameKey, PseudonymProposal],
+        pinned: dict[NameKey, PseudonymProposal],
+        document_text: str,
+        cells: Mapping[str, str] | None = None,
+    ) -> WrittenPreview:
+        """The command line's dry run of the end, for a [P] screen (Story
+        20.2, QA REQ-202-04; Lionel, 2026-12-09: "a i want fix it properly").
+
+        ``_resolve_pseudonyms`` runs on a context of its own, never the
+        review's, over the list the end would receive now, with the stored
+        rows read once per document (PERF-115-01) and nothing saved. It
+        returns the pseudonym the end writes for ``name`` (without its
+        prefix). A value it drew afresh is pinned: ``pinned`` holds it as the
+        name's first proposal (``_apply_pins``) and the review's assigner
+        shows it (``_build_pseudonym_assigner``), so the end keeps it. Any
+        error gives None, and the screen keeps its own rule."""
+        # The dry run's own context and the stored rows, made once per document
+        contexts: list[_ProcessingContext] = []
+        stored: list[Entity] = []
+
+        def preview(
+            entities: Sequence[DetectedEntity],
+            customs: Mapping[NameKey, str],
+            shown_names: Mapping[NameKey, list[NameKey]],
+            name: NameKey,
+        ) -> str | None:
+            # The orchestrator (from the PO's notes): every log line of the
+            # dry run carries ``dry_run`` (the module's logger, bound for its
+            # length: ``utils/logger.py`` merges no context variables), and the
+            # guard covers the answer and the pin too, so any error keeps the
+            # screen's own rule
+            global logger
+            plain = logger
+            kept_taken = self._custom_taken
+            try:
+                logger = plain.bind(dry_run=True)
+                if not contexts:
+                    stored.extend(ctx.mapping_repo.find_all())
+                    dry = self._init_processing_context(
+                        db_session, existing_entities=stored
+                    )
+                    # A dry run: nothing is saved
+                    dry.mapping_repo = _DryMappingRepository(db_session, stored)
+                    dry.compositional_engine.mapping_repository = dry.mapping_repo
+                    contexts.append(dry)
+                dry_ctx = contexts[0]
+                dry_ctx.pseudonym_manager.reset_preview_state()
+                dry_ctx.pseudonym_manager.load_existing_mappings(stored)
+                self._custom_taken = untracked_custom_values(stored)
+                proposals = self._review_proposals(shown_names, recorded, customs)
+                self._apply_pins(proposals, pinned, customs)
+                result = self._resolve_pseudonyms(
+                    dry_ctx,
+                    self._widen_added_places(list(entities)),
+                    custom_pseudonyms=dict(customs),
+                    document_text=document_text,
+                    proposals=proposals,
+                    cells=cells,
+                )
+                value: str | None = None
+                for entity, (_, _, text) in zip(
+                    result.written_entities, result.replacements
+                ):
+                    if (
+                        self._normalize_entity_text(dry_ctx, entity),
+                        entity.entity_type,
+                    ) == name:
+                        prefix = self._compute_replacement_prefix(dry_ctx, entity)
+                        value = text[len(prefix) :]
+                        break
+                if value is not None and name not in customs:
+                    row = next(
+                        (
+                            r
+                            for r in result.saved_entities
+                            if (r.full_name, r.entity_type) == name
+                        ),
+                        None,
+                    )
+                    shown = proposals.get(name)
+                    if row is not None and (
+                        not shown or shown[0].pseudonym_full != row.pseudonym_full
+                    ):
+                        pinned[name] = PseudonymProposal(
+                            entity_type=row.entity_type,
+                            theme=self.theme,
+                            pseudonym_full=row.pseudonym_full,
+                            pseudonym_first=row.pseudonym_first,
+                            pseudonym_last=row.pseudonym_last,
+                            is_ambiguous=bool(row.is_ambiguous),
+                            ambiguity_reason=row.ambiguity_reason,
+                        )
+                return value
+            except Exception as error:
+                plain.warning("cli_dry_run_failed", exc_type=type(error).__name__)
+                return None
+            finally:
+                logger = plain
+                self._custom_taken = kept_taken
+
+        return preview
+
+    @staticmethod
+    def _apply_pins(
+        proposals: dict[NameKey, list[PseudonymProposal]],
+        pinned: Mapping[NameKey, PseudonymProposal],
+        customs: Mapping[NameKey, str],
+    ) -> None:
+        """Each value a [P] screen's dry run drew afresh, first in its
+        name's proposals (Story 20.2, QA REQ-202-04): the end keeps it."""
+        for name, pin in pinned.items():
+            if name not in customs:
+                proposals[name] = [
+                    pin,
+                    *(p for p in proposals.get(name, []) if p != pin),
+                ]
+
     @staticmethod
     def _review_proposals(
         shown_names: Mapping[NameKey, list[NameKey]],
@@ -2137,8 +2289,10 @@ class DocumentProcessor:
                 self._set_place_words(ctx, detected_entities, document_text)
                 recorded: dict[NameKey, PseudonymProposal] = {}
                 shown_names: dict[NameKey, list[NameKey]] = {}
+                # Story 20.2 (QA REQ-202-04): the values [P] screens drew
+                pinned: dict[NameKey, PseudonymProposal] = {}
                 pseudonym_assigner = self._build_pseudonym_assigner(
-                    ctx, proposals=recorded
+                    ctx, proposals=recorded, pinned=pinned
                 )
                 custom_pseudonyms: dict[NameKey, str] = {}
                 validated_entities = self._run_validation(
@@ -2152,10 +2306,14 @@ class DocumentProcessor:
                     types_selected=entity_type_filter is not None,
                     shown_names=shown_names,
                     on_custom_set=self._build_custom_set_hook(ctx, recorded),
+                    written_preview=self._build_written_preview_hook(
+                        db_session, ctx, recorded, pinned, document_text, None
+                    ),
                 )
                 proposals = self._review_proposals(
                     shown_names, recorded, custom_pseudonyms
                 )
+                self._apply_pins(proposals, pinned, custom_pseudonyms)
                 # Story 10.22: the pseudonyms are chosen and saved under the
                 # database's write lock, one document at a time
                 with pseudonym_lock(db_session):
@@ -2219,8 +2377,10 @@ class DocumentProcessor:
                 self._set_place_words(ctx, detected_entities, document_text, cells)
                 recorded: dict[NameKey, PseudonymProposal] = {}
                 shown_names: dict[NameKey, list[NameKey]] = {}
+                # Story 20.2 (QA REQ-202-04): the values [P] screens drew
+                pinned: dict[NameKey, PseudonymProposal] = {}
                 pseudonym_assigner = self._build_pseudonym_assigner(
-                    ctx, proposals=recorded
+                    ctx, proposals=recorded, pinned=pinned
                 )
                 custom_pseudonyms: dict[NameKey, str] = {}
                 validated_entities = self._run_validation(
@@ -2235,10 +2395,14 @@ class DocumentProcessor:
                     types_selected=entity_type_filter is not None,
                     shown_names=shown_names,
                     on_custom_set=self._build_custom_set_hook(ctx, recorded),
+                    written_preview=self._build_written_preview_hook(
+                        db_session, ctx, recorded, pinned, document_text, cells
+                    ),
                 )
                 proposals = self._review_proposals(
                     shown_names, recorded, custom_pseudonyms
                 )
+                self._apply_pins(proposals, pinned, custom_pseudonyms)
                 # Story 10.15 (AC4): every name has its cell, before any
                 # pseudonym is stored
                 self._check_cells(tabular_doc, validated_entities)

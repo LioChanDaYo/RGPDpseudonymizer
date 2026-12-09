@@ -64,15 +64,6 @@ from gdpr_pseudonymizer.validation.workflow import (
     ValidationWorkflow,
 )
 
-DRY_RUN_FIRST = pytest.mark.xfail(
-    strict=True,
-    raises=AssertionError,
-    reason=(
-        "Story 20.2 tests first: REQ-202-04, the [P] screen does not ask the"
-        " end's dry run"
-    ),
-)
-
 PASSPHRASE = "zorbalia_pass_A_123!"
 ENV = {"GDPR_PSEUDO_PASSPHRASE": PASSPHRASE}
 PERSON = "PERSON"
@@ -1714,7 +1705,6 @@ class TestDryRun:
     compares the whole written text with the text its screens make, as QA's
     oracle does."""
 
-    @DRY_RUN_FIRST
     def test_d_mirror_det(self, tmp_path: Path, db: Path) -> None:
         """D-mirror-det: a lone « Mézor », and « Vorlan Mestrix » corrected
         to « Mézor Talbe », then [P], Space, Space."""
@@ -1726,7 +1716,6 @@ class TestDryRun:
             f" {_last(run, QD)} aussi."
         )
 
-    @DRY_RUN_FIRST
     def test_d_shared_sur(self, tmp_path: Path, db: Path) -> None:
         """D-shared-sur: two names corrected to « Mézor Talbe » and « Zorbal
         Quentrix Talbe » (one surname), [P], [P], Space ×3."""
@@ -1743,7 +1732,6 @@ class TestDryRun:
             f"{_last(run, ZQ)} et {_last(run, VM)} ont signé. {_last(run, QD)} aussi."
         )
 
-    @DRY_RUN_FIRST
     def test_d_retype_lone(self, tmp_path: Path, db: Path) -> None:
         """D-retype-lone: « Vorlan Mestrix » corrected to « Mézor Talbe »;
         in the LOCATION list [T] PERSON on « Talbe », [P], Space, Space."""
@@ -1761,7 +1749,6 @@ class TestDryRun:
             f" et à {_last(run, MZ)}."
         )
 
-    @DRY_RUN_FIRST
     def test_d_mirror_e(self, tmp_path: Path, db: Path) -> None:
         """D-mirror-e: « Zorbal Quentrix » corrected to « Mézor » and
         « Vorlan Mestrix » to « Mézor Talbe », [P], Space, Space."""
@@ -1778,7 +1765,6 @@ class TestDryRun:
             f"{_last(run, ZQ)} et {_last(run, VM)} ont signé. {_last(run, QD)} aussi."
         )
 
-    @DRY_RUN_FIRST
     def test_d_lone_sur(self, tmp_path: Path, db: Path) -> None:
         """D-lone-sur (Known limitations 6): Space on « Zorbal Quentrix »,
         « Vorlan Mestrix » corrected to « Quentrix », [P], Space, Space."""
@@ -1795,7 +1781,6 @@ class TestDryRun:
             f"{_last(run, ZQ)} et {_last(run, VM)} ont signé. {_last(run, QD)} aussi."
         )
 
-    @DRY_RUN_FIRST
     def test_d_lone_first(self, tmp_path: Path, db: Path) -> None:
         """D-lone-first (Known limitations 6): as D-lone-sur, corrected to
         « Zorbal »."""
@@ -1812,7 +1797,6 @@ class TestDryRun:
             f"{_last(run, ZQ)} et {_last(run, VM)} ont signé. {_last(run, QD)} aussi."
         )
 
-    @DRY_RUN_FIRST
     def test_d_over_span(self, tmp_path: Path, db: Path) -> None:
         """D-over-span (Known limitations 6): « Quentrix valide » detected,
         corrected to « Quentrix » after Space on « Zorbal Quentrix »."""
@@ -1830,7 +1814,6 @@ class TestDryRun:
             f" {_last(run, VM)} aussi."
         )
 
-    @DRY_RUN_FIRST
     def test_d_stored(self, tmp_path: Path, db: Path) -> None:
         """D-stored (Known limitations 1): a first run stores « Zorbal
         Quentrix Talbe »; then « Zorbal Quentrix » corrected to it, [P],
@@ -1851,7 +1834,6 @@ class TestDryRun:
             f"{_pseudonym(run.screens[2])} et {_pseudonym(run.screens[3])} ont signé."
         )
 
-    @DRY_RUN_FIRST
     def test_d_batch(self, tmp_path: Path, db: Path) -> None:
         """D-batch: D-shared-sur through ``batch --workers 1``."""
         run = _process(
@@ -1869,7 +1851,6 @@ class TestDryRun:
             f"{_last(run, ZQ)} et {_last(run, VM)} ont signé. {_last(run, QD)} aussi."
         )
 
-    @DRY_RUN_FIRST
     def test_d_read_once(self, tmp_path: Path, db: Path) -> None:
         """D-read-once: three [P] screens of a changed group, then Shift+A.
         The stored rows are read three times in the run: the review's
@@ -1889,7 +1870,6 @@ class TestDryRun:
         _pre(bool(run.written), "the file is written")
         assert len(reads) == 3
 
-    @DRY_RUN_FIRST
     def test_d_error(
         self, tmp_path: Path, db: Path, caplog: pytest.LogCaptureFixture
     ) -> None:
@@ -1914,7 +1894,6 @@ class TestDryRun:
         failed = _log_events(caplog, "cli_dry_run_failed")
         assert [line.get("exc_type") for line in failed] == ["CustomPseudonymError"]
 
-    @DRY_RUN_FIRST
     def test_d_error_answer(
         self, tmp_path: Path, db: Path, caplog: pytest.LogCaptureFixture
     ) -> None:
@@ -1939,7 +1918,6 @@ class TestDryRun:
         failed = _log_events(caplog, "cli_dry_run_failed")
         assert [line.get("exc_type") for line in failed] == ["RuntimeError"]
 
-    @DRY_RUN_FIRST
     def test_d_dry_run_marked(
         self, tmp_path: Path, db: Path, caplog: pytest.LogCaptureFixture
     ) -> None:
@@ -1954,7 +1932,6 @@ class TestDryRun:
         saved = _log_events(caplog, "entities_saved_batch")
         assert [line.get("dry_run") for line in saved] == [True, None]
 
-    @DRY_RUN_FIRST
     def test_d_pend_back(self, tmp_path: Path, db: Path) -> None:
         """D-pend-back: [N] past « Zorbal Quentrix », « Vorlan Mestrix »
         corrected to « Vorlan Quentrix » (one surname), [P], Space, then [P]
@@ -1973,7 +1950,6 @@ class TestDryRun:
             f"{_last(run, ZQ)} et {_last(run, VM)} ont signé. {_last(run, QD)} aussi."
         )
 
-    @DRY_RUN_FIRST
     def test_d_tabular(self, tmp_path: Path, db: Path) -> None:
         """D-tabular: D-mirror-det on a ``.csv``, one sentence a cell, a
         second column « x » keeping the comma as delimiter."""
@@ -2041,7 +2017,10 @@ class TestDryRun:
     def test_d_c_same(self, tmp_path: Path, db: Path) -> None:
         """D-c-same (control): « Zorbal Quentrix » found as a person and, at
         its second place, as a place; [T] LOCATION on the person, [P], Space
-        ×3: the two screens of the name and the file agree."""
+        ×3: the two screens of the name and the file agree. Seed 7, not 202: at
+        202 the first visit's own draw happens to equal the pinned value
+        (« Toulon » both), which hid mutant DM2 (the assigner ignoring the
+        pin)."""
         run = _process(
             tmp_path,
             db,
@@ -2050,6 +2029,7 @@ class TestDryRun:
             ["t", "p", SPACE, SPACE, SPACE],
             [LOCATION],
             5,
+            seed=7,
         )
         assert run.written == (
             f"{_pseudonym(run.screens[2])} et {_pseudonym(run.screens[3])}"
@@ -2073,7 +2053,6 @@ class TestDryRun:
         _pre(bool(run.written), "the file is written")
         assert len(runs) == 1
 
-    @DRY_RUN_FIRST
     def test_d_pend_accept(self, tmp_path: Path, db: Path) -> None:
         """D-pend-accept: [N] past « Zorbal Quentrix », « Vorlan Mestrix »
         corrected to « Vorlan Quentrix » (one surname), [P], then Shift+A,
@@ -2117,7 +2096,6 @@ class TestFallback:
     made to raise, so that its order (the end's list, the drawn entry, the
     places on screen) is still seen in ``process`` runs."""
 
-    @DRY_RUN_FIRST
     def test_f_retyped_then_corrected(
         self, tmp_path: Path, db: Path, caplog: pytest.LogCaptureFixture
     ) -> None:
@@ -2136,7 +2114,6 @@ class TestFallback:
         m = _pseudonym(run.screens[5])
         assert run.written == f"{x} et {y} ont signé à {x} et à {m}."
 
-    @DRY_RUN_FIRST
     def test_f_two_groups_one_name(
         self, tmp_path: Path, db: Path, caplog: pytest.LogCaptureFixture
     ) -> None:
@@ -2155,7 +2132,6 @@ class TestFallback:
         x, z = _pseudonym(run.screens[3]), _pseudonym(run.screens[4])
         assert run.written == f"{x} et {x} ont signé. {z} aussi."
 
-    @DRY_RUN_FIRST
     def test_f_surname_first(
         self, tmp_path: Path, db: Path, caplog: pytest.LogCaptureFixture
     ) -> None:
@@ -2174,7 +2150,6 @@ class TestFallback:
         x, y = _pseudonym(run.screens[2]), _pseudonym(run.screens[3])
         assert run.written == f"{x} a signé. {x} valide. {y} aussi."
 
-    @DRY_RUN_FIRST
     def test_f_rejected_group_among_senders(
         self, tmp_path: Path, db: Path, caplog: pytest.LogCaptureFixture
     ) -> None:

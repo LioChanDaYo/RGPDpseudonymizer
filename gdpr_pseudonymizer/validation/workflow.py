@@ -164,6 +164,20 @@ ADD_MISSED_NAME_QUESTION = "Add a name the detector missed before the file is wr
 NO_ANSWER_TEXT = "No answer could be read, so this document was not processed: the command line must ask whether to add a name the detector missed. Run it in a terminal to answer. No output was written for this file."
 
 
+# Story 20.2 (QA REQ-202-04): the end's dry run, given by `core`: the list the
+# end would receive, the custom pseudonyms, `_shown_names`, and a name; it
+# returns the pseudonym the end writes for that name, or None
+WrittenPreview = Callable[
+    [
+        Sequence[DetectedEntity],
+        Mapping[NameKey, str],
+        Mapping[NameKey, list[NameKey]],
+        NameKey,
+    ],
+    str | None,
+]
+
+
 class ValidationWorkflow:
     """Orchestrates the multi-step validation workflow."""
 
@@ -187,6 +201,7 @@ class ValidationWorkflow:
         cells: dict[str, str] | None = None,
         shown_names: dict[NameKey, list[NameKey]] | None = None,
         on_custom_set: Callable[[Mapping[NameKey, str]], None] | None = None,
+        written_preview: WrittenPreview | None = None,
     ) -> list[DetectedEntity]:
         """Execute the validation workflow.
 
@@ -264,6 +279,7 @@ class ValidationWorkflow:
                 pseudonym_checker,
                 on_custom_set,
                 sent_without_review=sent_without_review or [],
+                written_preview=written_preview,
             )
         except KeyboardInterrupt as e:
             # If this was an intentional quit (from Q key), don't prompt again
@@ -284,6 +300,7 @@ class ValidationWorkflow:
                 cells=cells,
                 shown_names=shown_names,
                 on_custom_set=on_custom_set,
+                written_preview=written_preview,
             )
 
         # Step 3: Ambiguous entities are handled during review
@@ -310,6 +327,7 @@ class ValidationWorkflow:
                 cells=cells,
                 shown_names=shown_names,
                 on_custom_set=on_custom_set,
+                written_preview=written_preview,
             )
 
         # Step 5: Return validated entities (and, Story 10.11, the custom
@@ -409,6 +427,7 @@ class ValidationWorkflow:
         pseudonym_checker: PseudonymChecker | None = None,
         on_custom_set: Callable[[Mapping[NameKey, str]], None] | None = None,
         sent_without_review: Sequence[DetectedEntity] = (),
+        written_preview: WrittenPreview | None = None,
     ) -> None:
         """Review entities by type in priority order using entity groups.
 
@@ -431,6 +450,14 @@ class ValidationWorkflow:
         drawn: set[NameKey] = set()
         if pseudonym_assigner is not None:
             pseudonym_assigner = self._recording(pseudonym_assigner, drawn)
+
+        # Story 20.2 (QA REQ-202-04): a [P] screen asks the end's dry run
+        def dry_run(group: EntityGroup, sent: DetectedEntity) -> str | None:
+            if written_preview is None:
+                return None
+            return self._dry_run(
+                session, group, sent, sent_without_review, written_preview
+            )
 
         # Review in priority order: PERSON → ORG → LOCATION
         priority_order = ["PERSON", "ORG", "LOCATION"]
@@ -488,6 +515,7 @@ class ValidationWorkflow:
                             current_entity,
                             changed,
                             pseudonym_assigner,
+                            dry_run,
                         )
                     other_changes = self._other_changes(
                         session,
@@ -496,6 +524,7 @@ class ValidationWorkflow:
                         current_entity,
                         changed or current_entity,
                         pseudonym_assigner,
+                        dry_run,
                     )
 
                     # Display ambiguous warning if needed
@@ -943,6 +972,7 @@ class ValidationWorkflow:
         detected: DetectedEntity,
         sent: DetectedEntity,
         pseudonym_assigner: Callable[[DetectedEntity], str] | None,
+        dry_run: Callable[[EntityGroup, DetectedEntity], str | None] | None = None,
     ) -> str:
         """The pseudonym shown for a place whose text or type was changed
         (Story 20.2), the one the end writes under Story 11.5's rule. The
@@ -961,6 +991,12 @@ class ValidationWorkflow:
         custom = next((r.custom_pseudonym for r in senders if r.custom_pseudonym), "")
         if custom:
             return self._with_title(sent, custom)
+        # Story 20.2 (QA REQ-202-04): the end's dry run gives what the end
+        # writes, its own rules (shared parts, lone names, stored names)
+        # included; without one, or when it gives nothing, the rule below
+        value = dry_run(group, sent) if dry_run is not None else None
+        if value is not None:
+            return self._with_title(sent, value)
         if pseudonym_assigner is None:
             return self._get_pseudonym(sent, None)
         entities = {self._name_key(r.entity): r.entity for r in reversed(senders)}
@@ -981,6 +1017,56 @@ class ValidationWorkflow:
         drawn_for = entities.get(key, sent)
         return self._with_title(sent, pseudonym_assigner(drawn_for))
 
+    @classmethod
+    def _dry_run(
+        cls,
+        session: ValidationSession,
+        group: EntityGroup,
+        sent: DetectedEntity,
+        sent_without_review: Sequence[DetectedEntity],
+        written_preview: WrittenPreview,
+    ) -> str | None:
+        """What the end would write for the name ``sent`` sends (Story 20.2,
+        QA REQ-202-04): the end's dry run over the list it would receive now,
+        in its order (the known names, then ``sent_entities``: the reviews,
+        then the names added with [A]), every pending place counted as kept
+        and the places of the group on screen confirmed (Space)."""
+        on_screen = [
+            review.entity
+            for review in session._entity_reviews
+            if review.state == EntityReviewState.PENDING
+            or review.entity in group.occurrences
+        ]
+        reviews = [
+            review
+            for review in session._entity_reviews
+            if review.state in (EntityReviewState.CONFIRMED, EntityReviewState.MODIFIED)
+            or review.entity in on_screen
+        ]
+        added = [
+            decision.modified_entity
+            for decision in session.user_decisions
+            if decision.action == "ADD" and decision.modified_entity
+        ]
+        entities = [
+            *sent_without_review,
+            *(ValidationSession._sent_entity(review) for review in reviews),
+            *added,
+        ]
+        customs: dict[NameKey, str] = {}
+        for review in reviews:
+            if review.custom_pseudonym:
+                customs.setdefault(
+                    cls._name_key(ValidationSession._sent_entity(review)),
+                    review.custom_pseudonym,
+                )
+        return written_preview(
+            entities,
+            customs,
+            cls._shown_names(session, on_screen),
+            cls._name_key(sent),
+        )
+
     def _other_changes(
         self,
         session: ValidationSession,
@@ -989,6 +1075,7 @@ class ValidationWorkflow:
         representative: DetectedEntity,
         shown: DetectedEntity,
         pseudonym_assigner: Callable[[DetectedEntity], str] | None,
+        dry_run: Callable[[EntityGroup, DetectedEntity], str | None] | None = None,
     ) -> list[tuple[DetectedEntity, DetectedEntity, str]]:
         """Each other place of a group whose text or type was changed and
         that sends another name than the one shown (Story 20.2): the place
@@ -1006,7 +1093,7 @@ class ValidationWorkflow:
             ):
                 continue
             written = self._written_pseudonym(
-                session, group, drawn, entity, sent, pseudonym_assigner
+                session, group, drawn, entity, sent, pseudonym_assigner, dry_run
             )
             row = (entity.text, sent.text, sent.entity_type, written)
             if row not in seen:
@@ -1424,6 +1511,7 @@ def run_validation_workflow(
     cells: dict[str, str] | None = None,
     shown_names: dict[NameKey, list[NameKey]] | None = None,
     on_custom_set: Callable[[Mapping[NameKey, str]], None] | None = None,
+    written_preview: WrittenPreview | None = None,
 ) -> list[DetectedEntity]:
     """Execute interactive validation workflow.
 
@@ -1465,4 +1553,5 @@ def run_validation_workflow(
         cells=cells,
         shown_names=shown_names,
         on_custom_set=on_custom_set,
+        written_preview=written_preview,
     )
