@@ -51,6 +51,7 @@ from gdpr_pseudonymizer.cli.main import app
 from gdpr_pseudonymizer.core.document_processor import (
     DocumentProcessor,
     ProcessingResult,
+    _DryMappingRepository,
 )
 from gdpr_pseudonymizer.core.mapping_key import mapping_key
 from gdpr_pseudonymizer.data.database import open_database
@@ -1028,6 +1029,9 @@ def test_cli_mark_after_an_add_then_a_correction(
         self: Any, ctx: Any, entities: list[DetectedEntity], *a: Any, **k: Any
     ) -> Any:
         result = real_resolve(self, ctx, entities, *a, **k)
+        # Story 20.2 (QA REQ-202-04): the [P] screen's dry run is not the end
+        if isinstance(ctx.mapping_repo, _DryMappingRepository):
+            return result
         ends.append(
             (
                 [copy.copy(e) for e in entities],
@@ -1075,7 +1079,11 @@ def test_cli_mark_after_an_add_then_a_correction(
         ),
         f"an organisation written at the added place: {written}",
     )
-    added_marks = [m for n, t, m in displays if (n, t) == added]
+    # Story 20.2: going back with [P] shows the added group with its correction
+    shown_as = (
+        [added, (typed[2], added[1])] if case == "edit_then_back_with_p" else [added]
+    )
+    added_marks = [m for n, t, m in displays if (n, t) in shown_as]
     expected_displays = 2 if case == "edit_then_back_with_p" else 1
     pre(len(added_marks) == expected_displays, f"the added group shown: {displays}")
     assert [_mark(m) for m in added_marks] == [None] * expected_displays
