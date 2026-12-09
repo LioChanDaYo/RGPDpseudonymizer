@@ -132,6 +132,9 @@ MESTRIX = "Mestrix"
 ZORBAVILLE = "Zorbaville"
 LONE_PART = "Vorlan Mestrix a signé. Mestrix valide. Zorbaville aussi."
 TWO_ORG = "Zorbal Quentrix et Vorlan Mestrix ont signé à Talbe."
+REJECTED_THEN_RETYPED = (
+    "Vorlan Mestrix et Zorbal Quentrix ont signé. Quilla Dorn à Talbe."
+)
 _SENTENCES = re.compile(
     r"(?P<first>.+) a signé\. (?P<second>.+) valide\. (?P<third>.+) aussi\."
 )
@@ -2269,3 +2272,27 @@ class TestCodexAmendment:
         assert run.written == (
             f"ORG-001 et {_last(run, VM)} ont signé à {_last(run, TALBE)}."
         )
+
+    @CODEX_A1_FIRST
+    def test_c_counter_order(self, tmp_path: Path, db: Path) -> None:
+        """Codex amendment review 1, the counters, with ``--theme neutral_id``:
+        Space on « Vorlan Mestrix » (`PER-001`), [R] on « Zorbal Quentrix »
+        (its `PER-002`, shown on its first screen, is never written); in the
+        place list « Quilla Dorn » retyped to PERSON, [P], Space, Space. Its
+        [P] screen shows what is written, numbered as the base numbers it,
+        after the review's own previews: `PER-003`."""
+        run = _process(
+            tmp_path,
+            db,
+            REJECTED_THEN_RETYPED,
+            [VM, ZQ, (QD, LOCATION), (TALBE, LOCATION)],
+            [SPACE, "r", "t", "p", SPACE, SPACE],
+            [PERSON],
+            6,
+            theme="neutral_id",
+        )
+        expected = (
+            f"{_pseudonym(run.screens[0])} et {ZQ} ont signé."
+            f" {_last(run, QD)} à {_last(run, TALBE)}."
+        )
+        assert (run.written, _last(run, QD)) == (expected, "PER-003")
