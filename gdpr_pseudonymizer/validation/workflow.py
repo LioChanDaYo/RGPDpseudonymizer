@@ -352,7 +352,9 @@ class ValidationWorkflow:
         self.summary_screen.wait_for_enter()
 
     @staticmethod
-    def _shown_names(session: ValidationSession) -> dict[NameKey, list[NameKey]]:
+    def _shown_names(
+        session: ValidationSession, on_screen: Sequence[DetectedEntity] = ()
+    ) -> dict[NameKey, list[NameKey]]:
         """For each name sent with no custom pseudonym, the (mapping key,
         type) of the detected entity of each of its reviews, in the order of
         the reviews, without repeats (Story 11.5): the names the review drew
@@ -363,12 +365,17 @@ class ValidationWorkflow:
         any name of another type: its group shown again with [P] drew a
         pseudonym of the new type for it, and the end never keeps one of
         another type (``DocumentProcessor._proposal_row``). Not drawn, it is
-        skipped (``DocumentProcessor._review_proposals``)."""
+        skipped (``DocumentProcessor._review_proposals``).
+
+        ``on_screen``: the places of a group on screen, counted as kept
+        (Space confirms them), for its screen to read the list the end will
+        read (Story 20.2, QA REQ-202-02); the end passes none."""
         names: dict[NameKey, list[NameKey]] = {}
         for review in session._entity_reviews:
-            if review.custom_pseudonym or review.state not in (
-                EntityReviewState.CONFIRMED,
-                EntityReviewState.MODIFIED,
+            if review.custom_pseudonym or (
+                review.state
+                not in (EntityReviewState.CONFIRMED, EntityReviewState.MODIFIED)
+                and review.entity not in on_screen
             ):
                 continue
             sent = ValidationSession._sent_entity(review)
@@ -419,6 +426,12 @@ class ValidationWorkflow:
                 time [C] sets one, so the groups displayed later are drawn
                 with it (Story 11.5, AC21; optional)
         """
+        # Story 20.2 (QA REQ-202-02): the names the screens draw a pseudonym
+        # for, the ones the end holds a proposal of
+        drawn: set[NameKey] = set()
+        if pseudonym_assigner is not None:
+            pseudonym_assigner = self._recording(pseudonym_assigner, drawn)
+
         # Review in priority order: PERSON → ORG → LOCATION
         priority_order = ["PERSON", "ORG", "LOCATION"]
 
@@ -471,7 +484,7 @@ class ValidationWorkflow:
                         pseudonym = self._written_pseudonym(
                             session,
                             group,
-                            entity_groups,
+                            drawn,
                             current_entity,
                             changed,
                             pseudonym_assigner,
@@ -479,7 +492,7 @@ class ValidationWorkflow:
                     other_changes = self._other_changes(
                         session,
                         group,
-                        entity_groups,
+                        drawn,
                         current_entity,
                         changed or current_entity,
                         pseudonym_assigner,
@@ -881,6 +894,21 @@ class ValidationWorkflow:
             return None
         return sent
 
+    @classmethod
+    def _recording(
+        cls,
+        pseudonym_assigner: Callable[[DetectedEntity], str],
+        drawn: set[NameKey],
+    ) -> Callable[[DetectedEntity], str]:
+        """``pseudonym_assigner``, adding the name of each entity it draws
+        for to ``drawn`` (Story 20.2, QA REQ-202-02)."""
+
+        def assign(entity: DetectedEntity) -> str:
+            drawn.add(cls._name_key(entity))
+            return pseudonym_assigner(entity)
+
+        return assign
+
     @staticmethod
     def _name_key(entity: DetectedEntity) -> NameKey:
         """(mapping key, type) of an entity, as the end keys a name."""
@@ -911,7 +939,7 @@ class ValidationWorkflow:
         self,
         session: ValidationSession,
         group: EntityGroup,
-        shown_groups: Sequence[EntityGroup],
+        drawn: set[NameKey],
         detected: DetectedEntity,
         sent: DetectedEntity,
         pseudonym_assigner: Callable[[DetectedEntity], str] | None,
@@ -920,14 +948,14 @@ class ValidationWorkflow:
         (Story 20.2), the one the end writes under Story 11.5's rule. The
         end writes one pseudonym per name sent (Codex review 1): the custom
         pseudonym of the first review sending it that holds one
-        (``ValidationSession.get_custom_pseudonyms``); else the one drawn
-        for the first review sending it with none (``_shown_names``, whose
-        first entry the end keeps): for a corrected text, drawn for the
-        name as that review detected it (Lionel's answer 1 of Story 11.5);
-        for a new type, drawn for the name sent. The end skips a name the
-        review drew nothing for, and a group's screen draws for its
-        representative (Codex review 2): the first of them that is the
-        representative of a group shown is drawn for, else the first. The
+        (``ValidationSession.get_custom_pseudonyms``); else the one
+        the end keeps (QA REQ-202-02): it reads the list ``_shown_names``
+        gives (a corrected text drawn for as detected, Lionel's answer 1 of
+        Story 11.5; a retyped name listed itself first), skips the entries
+        the review drew nothing for (Codex review 2) and keeps the first of
+        the others only when its type is the one sent. So the screen draws
+        for that first drawn entry when its type is the one sent, else for
+        the first entry of that type before it, which then comes first. The
         title prefix is the sent text's, as the end writes it."""
         senders = self._kept_senders(session, group, sent)
         custom = next((r.custom_pseudonym for r in senders if r.custom_pseudonym), "")
@@ -935,24 +963,29 @@ class ValidationWorkflow:
             return self._with_title(sent, custom)
         if pseudonym_assigner is None:
             return self._get_pseudonym(sent, None)
-        drawn_fors = [
-            r.entity if r.entity.entity_type == sent.entity_type else sent
-            for r in senders
-            if not r.custom_pseudonym
-        ] or [detected if detected.entity_type == sent.entity_type else sent]
-        previewed = {
-            self._name_key(g.get_representative_entity()) for g in shown_groups
-        }
-        drawn_for = next(
-            (e for e in drawn_fors if self._name_key(e) in previewed), drawn_fors[0]
+        entities = {self._name_key(r.entity): r.entity for r in reversed(senders)}
+        entities.setdefault(self._name_key(sent), sent)
+        entries = self._shown_names(session, group.occurrences).get(
+            self._name_key(sent), []
         )
+        first_drawn = next(
+            (i for i, entry in enumerate(entries) if entry in drawn), len(entries)
+        )
+        if first_drawn < len(entries) and entries[first_drawn][1] == sent.entity_type:
+            key = entries[first_drawn]
+        else:
+            key = next(
+                (e for e in entries[:first_drawn] if e[1] == sent.entity_type),
+                self._name_key(sent),
+            )
+        drawn_for = entities.get(key, sent)
         return self._with_title(sent, pseudonym_assigner(drawn_for))
 
     def _other_changes(
         self,
         session: ValidationSession,
         group: EntityGroup,
-        shown_groups: Sequence[EntityGroup],
+        drawn: set[NameKey],
         representative: DetectedEntity,
         shown: DetectedEntity,
         pseudonym_assigner: Callable[[DetectedEntity], str] | None,
@@ -973,7 +1006,7 @@ class ValidationWorkflow:
             ):
                 continue
             written = self._written_pseudonym(
-                session, group, shown_groups, entity, sent, pseudonym_assigner
+                session, group, drawn, entity, sent, pseudonym_assigner
             )
             row = (entity.text, sent.text, sent.entity_type, written)
             if row not in seen:

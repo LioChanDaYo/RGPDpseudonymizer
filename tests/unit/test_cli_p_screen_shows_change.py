@@ -57,12 +57,6 @@ from gdpr_pseudonymizer.validation.workflow import (
     ValidationWorkflow,
 )
 
-TESTS_FIRST = pytest.mark.xfail(
-    strict=True,
-    raises=AssertionError,
-    reason="Story 20.2 tests first: the [P] screen does not read the end's list",
-)
-
 PASSPHRASE = "zorbalia_pass_A_123!"
 ENV = {"GDPR_PSEUDO_PASSPHRASE": PASSPHRASE}
 PERSON = "PERSON"
@@ -1441,7 +1435,6 @@ class TestProcessRun:
         x, y = _pseudonym(run.screens[0]), _pseudonym(run.screens[1])
         assert run.written == f"{x} a signé. {x} valide. {y} aussi."
 
-    @TESTS_FIRST
     def test_p_run_retyped_then_corrected(self, tmp_path: Path, db: Path) -> None:
         """QA REQ-202-02 (xtype): [T] LOCATION on « Zorbal Quentrix » in the
         PERSON list, Space; in the LOCATION list [E] « Zorbal Quentrix » on
@@ -1465,7 +1458,6 @@ class TestProcessRun:
         m = _pseudonym(run.screens[5])
         assert run.written == f"{x} et {y} ont signé à {x} et à {m}."
 
-    @TESTS_FIRST
     def test_p_run_retyped_shown_then_corrected(self, tmp_path: Path, db: Path) -> None:
         """QA REQ-202-02 (xtypeP): as the case above, with [P] after the
         [T] in the PERSON list too. Two [P] screens for one name, one per
@@ -1488,7 +1480,6 @@ class TestProcessRun:
         x, m = _pseudonym(run.screens[6]), _pseudonym(run.screens[7])
         assert run.written == f"{first} et {y} ont signé à {x} et à {m}."
 
-    @TESTS_FIRST
     def test_p_run_retyped_org_then_corrected(self, tmp_path: Path, db: Path) -> None:
         """QA REQ-202-02 (xtypeOrg): Space, Space in the PERSON list; [T]
         LOCATION on « Talbe » in the ORG list; in the LOCATION list [E]
