@@ -978,13 +978,18 @@ def _written(
 
 
 def _rows_of(
-    confirmed: int, added: int, total: int, rejected: int = 0, custom: int = 0
+    confirmed: int,
+    added: int,
+    total: int,
+    rejected: int = 0,
+    custom: int = 0,
+    modified: int = 0,
 ) -> list[str]:
     """The panel's rows; « 🔄 Custom Pseudonyms » is printed only above 0."""
     return [
         f"✓ Confirmed: {confirmed}",
         f"✗ Rejected: {rejected}",
-        "✏️ Modified: 0",
+        f"✏️ Modified: {modified}",
         f"➕ Added: {added}",
         *([f"🔄 Custom Pseudonyms: {custom}"] if custom else []),
         f"Total entities to process: {total}",
@@ -1106,6 +1111,15 @@ RUN_CASES = [
             _validation(1),
         ),
         (ZQ, VM, 2),
+    ),
+    # Added after Codex review 1 (P3): « Processing N » counts a corrected place
+    _run_case(
+        "R-c5",
+        "twoEdit",
+        "process",
+        2,
+        ([], [], _rows_of(1, 0, 2, modified=1), _validation(2)),
+        (0, 1),
     ),
 ]
 
