@@ -827,17 +827,41 @@ class ValidationSession:
     def get_summary_stats(self) -> dict[str, int]:
         """Get summary statistics of validation decisions.
 
+        Story 20.1 (Epic 20, rule 6): each place of the review counts once,
+        by where its decisions leave it, however many decision records it
+        holds. A place added with [A] counts as added, whatever is decided on
+        it afterwards (the end always writes it, ``sent_entities``). Any other
+        place counts as rejected when it ends rejected; when it is kept, as
+        modified when it sends a corrected text or another type (a custom
+        pseudonym too or not), else as a custom pseudonym when it carries
+        one, else as confirmed. A place still to review counts in none.
+
         Returns:
             Dictionary with counts of confirmed, rejected, modified, added entities,
             including unique entity counts for deduplication display
         """
-        confirmed = sum(1 for d in self.user_decisions if d.action == "CONFIRM")
-        rejected = sum(1 for d in self.user_decisions if d.action == "REJECT")
-        modified = sum(1 for d in self.user_decisions if d.action == "MODIFY")
-        added = sum(1 for d in self.user_decisions if d.action == "ADD")
-        changed_pseudonym = sum(
-            1 for d in self.user_decisions if d.action == "CHANGE_PSEUDONYM"
-        )
+        added_ids = {d.entity_id for d in self.user_decisions if d.action == "ADD"}
+        confirmed = rejected = modified = changed_pseudonym = 0
+        for review in self._entity_reviews:
+            if review.entity_id in added_ids:
+                continue
+            if review.state == EntityReviewState.REJECTED:
+                rejected += 1
+            elif review.state in (
+                EntityReviewState.CONFIRMED,
+                EntityReviewState.MODIFIED,
+            ):
+                sent = self._sent_entity(review)
+                if (sent.text, sent.entity_type) != (
+                    review.entity.text,
+                    review.entity.entity_type,
+                ):
+                    modified += 1
+                elif review.custom_pseudonym:
+                    changed_pseudonym += 1
+                else:
+                    confirmed += 1
+        added = len(added_ids)
 
         # Calculate unique entity count
         unique_count = len(self.get_entity_groups())

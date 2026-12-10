@@ -22,6 +22,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **The command line uses the singular for a count of 1 (Story 19.2).** Messages such as "Exported 1 operations" and "(1 results)" now read "Exported 1 operation" and "(1 result)". Every other count reads as before.
 - **The desktop app writes the singular for a count of 1 (Story 19.1).** The results screen, the detection message, the review, the database screen, the batch screen and the batch report now read « 1 Personne », « 1 entité acceptée », « 1 correspondance » or « ~1 minute », in French and in English. Every other count reads as before.
 - **After [P], the command-line review shows the change already made (Story 20.2).** Going back with [P] to a name corrected with [E] or retyped with [T] now shows the corrected text, the new type and the pseudonym that will be written, so Space accepts what is shown. Before, the screen showed the name as detected while the file got the change.
+- **The command-line review counts each place once (Story 20.1).** After a correction sends names back to the review, Shift+A and Shift+R ask about and report the right number of names and places. The final summary and « Processing N entities » now count each place once, also after going back with [P] or adding a name with [A]. What is decided and written does not change.
 
 ---
 

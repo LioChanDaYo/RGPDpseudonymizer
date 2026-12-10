@@ -1,0 +1,95 @@
+schema: 1
+story: '20.1'
+story_title: 'The Command-Line Review Counts Each Place Once'
+scope: 'Review of the final head 48043e6 (tests first 7d26782, fix 777504c, CHANGELOG 48043e6) against the base 14ed0b9 (main, Story 20.2 merged). Branch story/20.1-sent-back-counts, draft PR #148, main checkout. QA folder: rgpd-analysis/r201/qa (probe qa201.py, built from QA 20.2 qa202.py with the count lines, a Shift oracle, a place oracle, a normalised output hash and the audit rows added; fuzzer qafuzz201.py; scratch trees base = git archive 14ed0b9, head = git archive 48043e6, mut, mut5, mut9; never committed). Every .bat ran r171/dev/env.bat first; every Python run through the Poetry venv python.exe on Windows, nothing in WSL.'
+gate: PASS
+status_reason: 'Every count QA read counts each place once and agrees with QA own oracle on every path and fuzzed session (0 of 165 driver paths, 125 axis runs and 430 sessions failed on the head; the same oracle fails the base in 132 paths and 162 sessions); everything else (screens, Story 20.2 [P] screens, decisions, states, entities sent, written files, audit rows) equals the base. What remains is low: two QA mutants that no test kills, and three notes for the PO and the dev.'
+reviewer: 'Quinn (Test Architect)'
+updated: '2026-12-10T19:16:48Z'
+
+top_issues:
+  - id: 'TEST-201-01'
+    severity: low
+    finding: 'Two QA mutants survive the story files of Testing (758 passed each), and real keys reach both. Q5: « Processing N » computed as Confirmed + Modified + Added (Custom Pseudonyms forgotten); [C] on one name, then Space, prints « Processing 1 entity. » while two places are written. Q9: the noun of « Processing N » taken from len(validated_entities); [A] « Talbe » LOCATION, Shift+R on the persons, Space on « Talbe » prints « Processing 1 entities. ». The head is right on both paths: « Processing 2 entities. » and « Processing 1 entity. », the oracle agrees.'
+    suggested_action: 'Two TestProcessRun cases, a custom pseudonym ([C] then Space) and an added place as the only place kept, if wanted. Not a merge blocker: the code is right on both paths.'
+    suggested_owner: dev
+  - id: 'OBS-201-01'
+    severity: low
+    finding: 'The audit log entity_count (shown as « Entities » by gdpr-pseudo stats) still counts a place added with [A] and then decided twice: 4 where the review now says « Processing 3 entities. » (15 of the 72 seeded process paths QA added, all with [A]; 6 against 4 with « Talbe » twice). The audit rows equal the base on 125 of 125 axis runs; on the base « Processing N » printed the same double count, so the two numbers agreed and were both wrong. The story leaves the audit log out of scope.'
+    suggested_action: 'A BACKLOG line with Lionel word, or nothing.'
+    suggested_owner: po
+  - id: 'OBS-201-02'
+    severity: low
+    finding: 'In batch, a name stored by an earlier document is written in the next one without review: « Processing 1 entity. » while two places change (doc2 « Vorlan Mestrix et Quilla Dorn ont signé. » after doc1 stored « Vorlan Mestrix »). The base prints the same. AC2 says « Total entities to process » equals the places written in every case; it holds for the places of the review.'
+    suggested_action: 'None for this story; a wording note if the PO wants AC2 read exactly.'
+    suggested_owner: po
+  - id: 'DOC-201-01'
+    severity: low
+    finding: 'Dev Agent Record not updated after Task 2.7: Completion Notes still say « The CHANGELOG entry is not written », and the File List does not name CHANGELOG.md (both written in 48043e6). QA may edit QA Results only.'
+    suggested_action: 'The dev updates the two lines (and adds this gate to the File List if wanted).'
+    suggested_owner: dev
+
+waiver: { active: false }
+
+quality_score: 100
+
+expires: '2026-12-24T19:16:48Z'
+
+evidence:
+  tests_reviewed: 88
+  risks_identified: 4
+  trace:
+    ac_covered: [1, 2, 3, 4, 6, 8, 9, 10]
+    ac_gaps: []
+    ac_pending: [5, 7]
+  ac_notes:
+    AC1: 'git diff 7d26782 777504c on the new file: only the 42 marker flags, the XFAIL object and comments; no assert, no expected value. The head file (no marker) on the base package: 42 failed, 46 passed, all 42 at an assertion on the compared value (26 panel tuples, 10 Shift tuples, 6 process lists), none at Failed: PRE, TypeError, AttributeError or StopIteration; on the head package 88 passed (workflow= line read in both logs). 7d26782 holds 42 marked and 26 unmarked params plus the 20 TestFinalStates cases. No marker on the head (git grep rc 1). CI on 7d26782 per the orchestrator.'
+    AC2: 'Every Shift question and report, panel and « Processing N » QA read agrees with QA oracle (below), on the head only.'
+    AC3: 'test_cli_singular_counts.py: the three lines (« Accept all 2 unique », « Reject all 2 unique », « count 2 names »), nothing else.'
+    AC4: '--name-only -- gdpr_pseudonymizer: validation/models.py, validation/workflow.py. --exit-code over nlp, pseudonym, core, data, gui (the brief list) and over the AC4 list (plus cli, locale, resources, validation/ui.py): rc 0 both. No accuracy run needed.'
+    AC5: 'CI on 48043e6: 9 of 9 checks pass (gh pr checks 148). QA PASS here. Codex not yet run: one read-only review of the final head is still due under the stopping rule.'
+    AC6: 'The added CHANGELOG line is byte-equal (cmp) to Dev Notes CHANGELOG draft (> stripped) at 708f73c, 777504c and 48043e6; under ## [Unreleased], ### Fixed, after Story 20.2 entry; one added line.'
+    AC7: 'Pending Lionel. QA ran his two steps with the real detector through CliRunner: [P] gives C2 T2 and « Processing 2 entities. » on the head (C3 T3 on the base); [A] « contrat » LOCATION gives C2 A1 T3 and « Processing 3 entities. », the file « Léa Bispo et Hannah Vaz Mestrix ont signe le Périgord. » (C3 A1 T4, « Processing 4 » on the base): as the story says, « Mestrix » in clear.'
+    AC8: 'git diff --name-only 14ed0b9...HEAD: CHANGELOG.md, the story, the two package files, the two test files (this gate added by the QA commit); 0 CR.'
+    AC9: 'QA probes use the story invented names; nothing QA wrote is committed except this gate and the QA Results.'
+    AC10: 'The two package files are the design of Dev Notes (the diff read against The design). QA mutants Q1 to Q10: 8 killed, Q5 and Q9 survive (TEST-201-01).'
+
+nfr_validation:
+  security:
+    status: PASS
+    notes: 'No change to what is decided or written: decisions, states, entities sent, custom pseudonyms, written files and audit rows equal to the base on every seeded run.'
+  performance:
+    status: PASS
+    notes: 'get_summary_stats walks the reviews once; _names_of walks the groups once per Shift question.'
+  reliability:
+    status: PASS
+    notes: 'Every run exit 0; « Ready to process » answered no then yes (2 paths, 146 fuzz sessions): each panel counts its own session.'
+  maintainability:
+    status: PASS
+    notes: 'Two small functions with docstrings naming the rule; ui.py untouched. TEST-201-01 low.'
+
+recommendations:
+  immediate: []
+  future:
+    - action: 'TEST-201-01: a [C] case and an added-place-only case in TestProcessRun.'
+      refs: ['tests/unit/test_cli_count_each_place_once.py', 'gdpr_pseudonymizer/validation/workflow.py:342-351']
+    - action: 'OBS-201-01: the audit entity_count and stats « Entities », if Lionel wants a BACKLOG line.'
+      refs: ['gdpr_pseudonymizer/core/document_processor.py:2021', 'gdpr_pseudonymizer/cli/commands/stats.py:177']
+    - action: 'DOC-201-01: Completion Notes and File List.'
+      refs: ['docs/stories/20.1.cli-sent-back-counts.story.md']
+
+merge_blockers:
+  - 'Codex: one read-only review of the final head, under the story stopping rule.'
+  - 'The QA commit changes only this gate and the story QA Results; its own CI run must be green too.'
+  - 'AC7: Lionel hand check before the release (not a merge gate).'
+
+review_notes:
+  - 'Rule breaks by QA, reported first: (1) my first diff command, git diff --stat 14ed0b9 HEAD, had no pathspec, so it spanned tests/ whole; it printed only the stat of the six changed files (the new test file and test_cli_singular_counts.py under tests/unit), nothing under the forbidden folders was opened. (2) To check the CHANGELOG entry placement I printed the heading lines of CHANGELOG.md lines 1 to 30 (## [Unreleased], ### Fixed, ## [2.3.2]), beyond the one hunk. No cd anywhere; nothing run in WSL Python; no stash, checkout, reset or clean; rm -rf only on QA scratch folders.'
+  - 'Guard: after every .bat (driver, fuzzer, pytest, each mutant) guard.sh checked C:/Users/devea/.gdpr-pseudo.yaml mtime 2026-11-27 19:06:30.565897900 +0100 and git status --short --ignored against the 50-line baseline taken first (equal to the dev baseline): 60 checks before the QA commit, all equal except the last (the new gate file, untracked, as expected), and one more after the commit.'
+  - 'Driver (qa201.py: real gdpr-pseudo process or batch --workers 1 through CliRunner, detector replaced or real, keys through readchar.readkey, typed texts through Prompt.ask, 400-column console, the output read with ANSI removed). Seeded (secrets.choice = Random(202).choice), process, 165 paths on the head and the base: the 91 paths of QA 20.2 (the [P] screens and pins included) and 74 new: Shift+A and Shift+R after [P], after [E] then [P], after a second [E] on a sent-back group, after [C], [T], [X], [N], [R] or [A]; [A] then [P]; [A] then Shift+A or Shift+R; [A] on a text found twice, twice in a row, of two types, of type PERSON, on a listed place; several types with Shift on each and a sent-back LOCATION group; a pending place; the real detector on the hand check text and on a joined spelling. Everything but the count lines equal on 165 of 165 (screens, prompts, notices, states, decisions apart from Shift second records, entities sent, custom pseudonyms, written file, log events); the counts change in 132.'
+  - 'Axes, head and base: batch --workers 1 (15 paths), csv (12), --theme neutral_id (10), real draws (10, oracle only), « Ready to process » answered no once (2), two-document batch with names in common (4). Everything but the counts equal, apart from a progress-spinner frame in two batch outputs and the pseudonyms of the real-draw runs. The first runs of the theme, decline and two-document axes crashed in the probe itself (cmd.exe splits a batch argument at « = »); QA changed the option separator and ran them again; only the second runs are counted. Audit rows (operations: type, files, modifications, entity_count, success, error, theme) equal on 125 of 125 runs.'
+  - 'QA oracle, independent of get_summary_stats: per place, the decision records replayed (an [A] place Added; else the last CONFIRM, REJECT, MODIFY or CHANGE_PSEUDONYM decides kept or rejected; kept: Modified when the last correction text or type differs from the detected one, else Custom when one is held, else Confirmed); the panel and Total must equal it, « Processing N » must equal its Total and the places whose text the written file changed (the file aligned on the original text around every detected or corrected span). Shift: « N unique » equals the groups owning a place (each place under the last group listing it) and the groups when none is listed twice; « M total » the distinct places; the report equals the records Shift wrote, one per place, and the places with no decision before. Head: 0 failures on 165 + 125 runs (159 Shift questions, 66 with a place listed twice; 295 panels, the written file read on 277, 1 with a shared span, 3 batch second documents not aligned, 12 csv not read, 2 declined). Base: fails in exactly the 132 paths whose counts change.'
+  - 'Fuzz (qafuzz201.py, 430 sessions on the head and the base: 150 seeded process, 120 seeded with a first [E] sending names back, 40 batch, 40 csv, 30 neutral_id, 50 real draws; random keys Space, P, N, E, T, C, R, X, A, Shift+A, Shift+R, « Ready to process » answered no once in 146): head 430 OK, base 162 BAD. Coverage on the head: Shift in 219 sessions (258 questions), a place listed twice in 70; [A] in 153; the written file judged in 382. Seeded head against base: states, entities sent and written files equal on 380 of 380; the output hash equal on 379, the one other a panel padded by one space for « 10 » against « 4 ».'
+  - 'Readers of the old per-record counts: get_summary_stats is called only at workflow.py:309. user_decisions is read by get_pending_entities (set of ids), sent_entities and Story 20.2 _dry_run (ADD records only), Shift decided, and get_summary_stats. The desktop app wraps ValidationSession but never calls get_summary_stats or Shift. The audit log reads len(validated_entities), unchanged (OBS-201-01). Story 20.2 dry run: its [P] screens and written files equal to the base on its 91 paths.'
+  - 'Mutants by QA on mut (48043e6 package; unmutated 758 passed, 1 deselected, on the 13 files of Dev Notes Testing; restored and cmp-equal at the end): Q1 (names = distinct places) 4 failed; Q2 (no decided.append in Shift+R) 4; Q3 (Modified compares text only) 1; Q4 (an added place rejected not Added) 3; Q5 (Processing without the custom pseudonyms) survived; Q6 (pending counted Rejected) 1; Q7 (Modified only in state MODIFIED) 2; Q8 (added read from state ADDED) 8; Q9 (Processing noun from the old length) survived; Q10 (Shift+A reports places decided before) 13. Q5 and Q9 reached by real keys (TEST-201-01).'
+  - 'Not checked by QA: a real console window; macOS and Linux (CI only); the full local suite (CI on 48043e6 green); the GUI tests (the desktop never calls the changed functions); Codex.'

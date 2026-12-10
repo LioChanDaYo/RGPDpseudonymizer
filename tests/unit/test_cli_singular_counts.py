@@ -666,12 +666,12 @@ class TestReviewWorkflow:
         [
             pytest.param(
                 "batch_accept",
-                "Accept all 3 unique PERSON entities (2 total occurrences)?",
+                "Accept all 2 unique PERSON entities (2 total occurrences)?",
                 id="C13-sent-back",
             ),
             pytest.param(
                 "batch_reject",
-                "Reject all 3 unique PERSON entities (2 total occurrences)?",
+                "Reject all 2 unique PERSON entities (2 total occurrences)?",
                 id="C15-sent-back",
             ),
         ],
@@ -682,7 +682,7 @@ class TestReviewWorkflow:
         « MEZOR » and « Mézor »). [E] with a correction found at neither place
         sends both places back to the review as their own names (Story
         10.19), so the type's list grows from 1 group to 3. Accept all and
-        Reject all on the next group count 3 names: the noun is the plural."""
+        Reject all on the next group count 2 names: the noun is the plural."""
         import gdpr_pseudonymizer.validation.workflow as workflow_module
         from gdpr_pseudonymizer.validation.models import ValidationSession
 
