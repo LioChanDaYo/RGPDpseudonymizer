@@ -194,6 +194,8 @@ CASES: dict[str, Case] = {
         ADD, N2, ("a", SPACE, SPACE, "e"), (TALBE, LOCATION, MZT), (2, 2, 2, 1)
     ),
     "addPerson": Case(ADD, N2, ("a", SPACE, SPACE), (TALBE, PERSON), (2, 2, 2)),
+    # [A] « Talbe », Shift+R on the persons, Space on « Talbe » (QA TEST-201-01)
+    "addLocShiftR": Case(ADD, N2, ("a", "R", SPACE), (TALBE, LOCATION), (2, 2, 1)),
 }
 
 
@@ -948,10 +950,13 @@ FRAMES = {
 }
 
 
-def _written(run: Run, text: str, shown: Sequence[int | None]) -> tuple[list, list]:
+def _written(
+    run: Run, text: str, shown: Sequence[int | str | None]
+) -> tuple[list[Any], list[Any]]:
     """What each place of the written text holds, and what it should hold:
-    the pseudonym read on the screen given, or (None: a place never shown)
-    a text other than the name (True)."""
+    the pseudonym read on the screen given (an index), the text given (a
+    custom pseudonym, or the name kept in clear), or (None: a place never
+    shown) a text other than the name (True)."""
     frame, names = FRAMES[text]
     match = re.fullmatch(frame, run.written)
     _pre(match is not None, f"the written text {run.written!r} has the frame")
@@ -962,18 +967,26 @@ def _written(run: Run, text: str, shown: Sequence[int | None]) -> tuple[list, li
         for value, name, screen in zip(values, names, shown)
     ]
     expected = [
-        _pseudonym(run.screens[screen]) if screen is not None else True
+        (
+            _pseudonym(run.screens[screen])
+            if isinstance(screen, int)
+            else True if screen is None else screen
+        )
         for screen in shown
     ]
     return actual, expected
 
 
-def _rows_of(confirmed: int, added: int, total: int) -> list[str]:
+def _rows_of(
+    confirmed: int, added: int, total: int, rejected: int = 0, custom: int = 0
+) -> list[str]:
+    """The panel's rows; « 🔄 Custom Pseudonyms » is printed only above 0."""
     return [
         f"✓ Confirmed: {confirmed}",
-        "✗ Rejected: 0",
+        f"✗ Rejected: {rejected}",
         "✏️ Modified: 0",
         f"➕ Added: {added}",
+        *([f"🔄 Custom Pseudonyms: {custom}"] if custom else []),
         f"Total entities to process: {total}",
     ]
 
@@ -991,7 +1004,7 @@ def _run_case(
     command: str,
     screens: int,
     expected: tuple[list[str], list[str], list[str], list[str]],
-    shown: tuple[int | None, ...],
+    shown: tuple[int | str | None, ...],
 ) -> Any:
     return pytest.param(
         case,
@@ -1069,6 +1082,31 @@ RUN_CASES = [
         ([], [], _rows_of(2, 0, 2), _validation(2)),
         (0, 1),
     ),
+    # Added after QA (TEST-201-01): « Processing N » counts a place with a
+    # custom pseudonym (QA's mutant Q5), and its noun follows the places when
+    # an added place is the only one kept (QA's mutant Q9; before the fix that
+    # place counted twice there)
+    _run_case(
+        "R-c3",
+        "twoCustom",
+        "process",
+        2,
+        ([], [], _rows_of(1, 0, 2, custom=1), _validation(2)),
+        (QD, 1),
+    ),
+    _run_case(
+        "R-c4",
+        "addLocShiftR",
+        "process",
+        3,
+        (
+            ["Reject all 2 unique PERSON entities (2 total occurrences)?"],
+            ["✗ Rejected all 2 PERSON entities (2 total occurrences)"],
+            _rows_of(0, 1, 1, rejected=2),
+            _validation(1),
+        ),
+        (ZQ, VM, 2),
+    ),
 ]
 
 
@@ -1088,7 +1126,7 @@ class TestProcessRun:
         command: str,
         screens: int,
         expected: tuple[list[str], list[str], list[str], list[str]],
-        shown: tuple[int | None, ...],
+        shown: tuple[int | str | None, ...],
     ) -> None:
         run = _process(tmp_path, db, CASES[case], screens, command)
         assert _messages(run) == expected
