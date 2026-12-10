@@ -120,12 +120,6 @@ KEY_ACTIONS = {
     "p": "previous",
 }
 
-XFAIL = pytest.mark.xfail(
-    strict=True,
-    raises=AssertionError,
-    reason="Story 20.1 tests first: a place counted once per group or record",
-)
-
 
 @dataclasses.dataclass(frozen=True)
 class Case:
@@ -410,14 +404,12 @@ def _shift(
     question: str,
     confirmation: str,
     records: list[tuple[str, str]],
-    marked: bool,
 ) -> Any:
     return pytest.param(
         case,
         (question, confirmation),
         records,
         id=case_id,
-        marks=XFAIL if marked else (),
     )
 
 
@@ -449,28 +441,28 @@ def _rejected(*names: str) -> list[tuple[str, str]]:
 
 
 SHIFT_CASES = [
-    # Marked: today a place sent back counts under the corrected name and
-    # under its new name, and is decided and counted twice
-    _shift("S-sentA", "sentA", *_accept(2, 2, 2), _confirmed(MEZOR, MZ), True),
-    _shift("S-sentR", "sentR", *_reject(2, 2, 2), _rejected(MEZOR, MZ), True),
-    _shift("S-sentRA", "sentRA", *_accept(2, 1, 2), _confirmed(MZ), True),
-    _shift("S-sentRR", "sentRR", *_reject(2, 1, 2), _rejected(MZ), True),
-    _shift("S-sentSkipA", "sentSkipA", *_accept(2, 2, 2), _confirmed(MEZOR, MZ), True),
-    _shift("S-partA", "partA", *_accept(2, 1, 2), _confirmed(MEZOR), True),
-    _shift("S-partR", "partR", *_reject(2, 1, 2), _rejected(MEZOR), True),
-    _shift("S-threeA", "threeA", *_accept(3, 3, 3), _confirmed(MEZOR, MZ, ZQ), True),
-    _shift("S-threeR", "threeR", *_reject(3, 3, 3), _rejected(MEZOR, MZ, ZQ), True),
-    _shift("S-sentPR", "sentPR", *_reject(2, 0, 2), [], True),
+    # Changed by the fix: before it, a place sent back counted under the
+    # corrected name and under its new name, and was decided and counted twice
+    _shift("S-sentA", "sentA", *_accept(2, 2, 2), _confirmed(MEZOR, MZ)),
+    _shift("S-sentR", "sentR", *_reject(2, 2, 2), _rejected(MEZOR, MZ)),
+    _shift("S-sentRA", "sentRA", *_accept(2, 1, 2), _confirmed(MZ)),
+    _shift("S-sentRR", "sentRR", *_reject(2, 1, 2), _rejected(MZ)),
+    _shift("S-sentSkipA", "sentSkipA", *_accept(2, 2, 2), _confirmed(MEZOR, MZ)),
+    _shift("S-partA", "partA", *_accept(2, 1, 2), _confirmed(MEZOR)),
+    _shift("S-partR", "partR", *_reject(2, 1, 2), _rejected(MEZOR)),
+    _shift("S-threeA", "threeA", *_accept(3, 3, 3), _confirmed(MEZOR, MZ, ZQ)),
+    _shift("S-threeR", "threeR", *_reject(3, 3, 3), _rejected(MEZOR, MZ, ZQ)),
+    _shift("S-sentPR", "sentPR", *_reject(2, 0, 2), []),
     # Controls: as today
-    _shift("S-c1", "plainA", *_accept(1, 2, 2), _confirmed(MEZOR, MZ), False),
-    _shift("S-c2", "plainR", *_reject(1, 2, 2), _rejected(MEZOR, MZ), False),
-    _shift("S-c3", "twoA", *_accept(2, 1, 2), _confirmed(VM), False),
-    _shift("S-c4", "twoPA", *_accept(2, 1, 2), _confirmed(VM), False),
-    _shift("S-c5", "twoR", *_reject(2, 1, 2), _rejected(VM), False),
-    _shift("S-c6", "twoRevisitA", *_accept(2, 1, 2), _confirmed(VM), False),
-    _shift("S-c7", "twoRevisitR", *_reject(2, 1, 2), _rejected(VM), False),
-    _shift("S-c8", "addLocA", *_accept(1, 1, 1, LOCATION), _confirmed(TALBE), False),
-    _shift("S-c9", "addLocR", *_reject(1, 1, 1, LOCATION), _rejected(TALBE), False),
+    _shift("S-c1", "plainA", *_accept(1, 2, 2), _confirmed(MEZOR, MZ)),
+    _shift("S-c2", "plainR", *_reject(1, 2, 2), _rejected(MEZOR, MZ)),
+    _shift("S-c3", "twoA", *_accept(2, 1, 2), _confirmed(VM)),
+    _shift("S-c4", "twoPA", *_accept(2, 1, 2), _confirmed(VM)),
+    _shift("S-c5", "twoR", *_reject(2, 1, 2), _rejected(VM)),
+    _shift("S-c6", "twoRevisitA", *_accept(2, 1, 2), _confirmed(VM)),
+    _shift("S-c7", "twoRevisitR", *_reject(2, 1, 2), _rejected(VM)),
+    _shift("S-c8", "addLocA", *_accept(1, 1, 1, LOCATION), _confirmed(TALBE)),
+    _shift("S-c9", "addLocR", *_reject(1, 1, 1, LOCATION), _rejected(TALBE)),
 ]
 
 
@@ -668,59 +660,60 @@ class TestFinalStates:
 # ---------------------------------------------------------------------------
 
 
-def _panel(case: str, expected: tuple[int, int, int, int, int], marked: bool) -> Any:
-    return pytest.param(case, expected, id=f"P-{case}", marks=XFAIL if marked else ())
+def _panel(case: str, expected: tuple[int, int, int, int, int]) -> Any:
+    return pytest.param(case, expected, id=f"P-{case}")
 
 
 PANEL_CASES = [
-    # Marked: (Confirmed, Rejected, Modified, Added, Custom Pseudonyms)
-    _panel("sentA", (2, 0, 0, 0, 0), True),
-    _panel("sentSkipA", (2, 0, 0, 0, 0), True),
-    _panel("sentR", (0, 2, 0, 0, 0), True),
-    _panel("sentRA", (1, 1, 0, 0, 0), True),
-    _panel("sentRR", (1, 1, 0, 0, 0), True),
-    _panel("partA", (1, 0, 1, 0, 0), True),
-    _panel("partR", (0, 1, 1, 0, 0), True),
-    _panel("threeA", (3, 0, 0, 0, 0), True),
-    _panel("threeR", (0, 3, 0, 0, 0), True),
-    _panel("sentPSpace", (2, 0, 0, 0, 0), True),
-    _panel("twoRevisit", (2, 0, 0, 0, 0), True),
-    _panel("twoRevisitA", (2, 0, 0, 0, 0), True),
-    _panel("twoRevisitR", (1, 1, 0, 0, 0), True),
-    _panel("twoRevisitFlip", (1, 1, 0, 0, 0), True),
-    _panel("twoEditRevisit", (1, 0, 1, 0, 0), True),
-    _panel("twoCustomRevisit", (1, 0, 0, 0, 1), True),
+    # Changed by the fix: (Confirmed, Rejected, Modified, Added, Custom
+    # Pseudonyms)
+    _panel("sentA", (2, 0, 0, 0, 0)),
+    _panel("sentSkipA", (2, 0, 0, 0, 0)),
+    _panel("sentR", (0, 2, 0, 0, 0)),
+    _panel("sentRA", (1, 1, 0, 0, 0)),
+    _panel("sentRR", (1, 1, 0, 0, 0)),
+    _panel("partA", (1, 0, 1, 0, 0)),
+    _panel("partR", (0, 1, 1, 0, 0)),
+    _panel("threeA", (3, 0, 0, 0, 0)),
+    _panel("threeR", (0, 3, 0, 0, 0)),
+    _panel("sentPSpace", (2, 0, 0, 0, 0)),
+    _panel("twoRevisit", (2, 0, 0, 0, 0)),
+    _panel("twoRevisitA", (2, 0, 0, 0, 0)),
+    _panel("twoRevisitR", (1, 1, 0, 0, 0)),
+    _panel("twoRevisitFlip", (1, 1, 0, 0, 0)),
+    _panel("twoEditRevisit", (1, 0, 1, 0, 0)),
+    _panel("twoCustomRevisit", (1, 0, 0, 0, 1)),
     # A correction and a custom pseudonym count as Modified (the
     # orchestrator, 2026-12-08)
-    _panel("twoEditCustom", (1, 0, 1, 0, 0), True),
-    _panel("twoCustomEdit", (1, 0, 1, 0, 0), True),
+    _panel("twoEditCustom", (1, 0, 1, 0, 0)),
+    _panel("twoCustomEdit", (1, 0, 1, 0, 0)),
     # [T] LOCATION, [P], [T] PERSON: the type back, no change left
-    _panel("twoTypePT", (2, 0, 0, 0, 0), True),
-    _panel("twoTypeRevisitR", (1, 1, 0, 0, 0), True),
-    _panel("partPR", (1, 1, 0, 0, 0), True),
+    _panel("twoTypePT", (2, 0, 0, 0, 0)),
+    _panel("twoTypeRevisitR", (1, 1, 0, 0, 0)),
+    _panel("partPR", (1, 1, 0, 0, 0)),
     # A place added with [A] counts once, as Added, whatever is decided on it
-    _panel("addLocSpace", (2, 0, 0, 1, 0), True),
-    _panel("addLocA", (2, 0, 0, 1, 0), True),
-    _panel("addLocR", (2, 0, 0, 1, 0), True),
-    _panel("addLocReject", (2, 0, 0, 1, 0), True),
-    _panel("addLocEdit", (2, 0, 0, 1, 0), True),
+    _panel("addLocSpace", (2, 0, 0, 1, 0)),
+    _panel("addLocA", (2, 0, 0, 1, 0)),
+    _panel("addLocR", (2, 0, 0, 1, 0)),
+    _panel("addLocReject", (2, 0, 0, 1, 0)),
+    _panel("addLocEdit", (2, 0, 0, 1, 0)),
     # Controls: as today
-    _panel("plainA", (2, 0, 0, 0, 0), False),
-    _panel("plainSpace", (2, 0, 0, 0, 0), False),
-    _panel("twoA", (2, 0, 0, 0, 0), False),
-    _panel("twoPA", (2, 0, 0, 0, 0), False),
-    _panel("plainR", (0, 2, 0, 0, 0), False),
-    _panel("sentSpace", (2, 0, 0, 0, 0), False),
-    _panel("sentReject", (0, 2, 0, 0, 0), False),
-    _panel("partSpace", (1, 0, 1, 0, 0), False),
-    _panel("twoPlain", (2, 0, 0, 0, 0), False),
-    _panel("twoEdit", (1, 0, 1, 0, 0), False),
-    _panel("twoCustom", (1, 0, 0, 0, 1), False),
-    _panel("twoType", (1, 0, 1, 0, 0), False),
-    _panel("addPerson", (2, 0, 0, 1, 0), False),
+    _panel("plainA", (2, 0, 0, 0, 0)),
+    _panel("plainSpace", (2, 0, 0, 0, 0)),
+    _panel("twoA", (2, 0, 0, 0, 0)),
+    _panel("twoPA", (2, 0, 0, 0, 0)),
+    _panel("plainR", (0, 2, 0, 0, 0)),
+    _panel("sentSpace", (2, 0, 0, 0, 0)),
+    _panel("sentReject", (0, 2, 0, 0, 0)),
+    _panel("partSpace", (1, 0, 1, 0, 0)),
+    _panel("twoPlain", (2, 0, 0, 0, 0)),
+    _panel("twoEdit", (1, 0, 1, 0, 0)),
+    _panel("twoCustom", (1, 0, 0, 0, 1)),
+    _panel("twoType", (1, 0, 1, 0, 0)),
+    _panel("addPerson", (2, 0, 0, 1, 0)),
     # A place left pending counts in none
-    _panel("twoSkip", (1, 0, 0, 0, 0), False),
-    _panel("sentPR", (2, 0, 0, 0, 0), False),
+    _panel("twoSkip", (1, 0, 0, 0, 0)),
+    _panel("sentPR", (2, 0, 0, 0, 0)),
 ]
 
 
@@ -999,7 +992,6 @@ def _run_case(
     screens: int,
     expected: tuple[list[str], list[str], list[str], list[str]],
     shown: tuple[int | None, ...],
-    marked: bool,
 ) -> Any:
     return pytest.param(
         case,
@@ -1008,7 +1000,6 @@ def _run_case(
         expected,
         shown,
         id=case_id,
-        marks=XFAIL if marked else (),
     )
 
 
@@ -1020,7 +1011,7 @@ _SENT_A_LINES = (
 )
 
 RUN_CASES = [
-    _run_case("R-sentA", "sentA", "process", 2, _SENT_A_LINES, (1, None), True),
+    _run_case("R-sentA", "sentA", "process", 2, _SENT_A_LINES, (1, None)),
     _run_case(
         "R-twoRevisit",
         "twoRevisit",
@@ -1028,7 +1019,6 @@ RUN_CASES = [
         4,
         ([], [], _rows_of(2, 0, 2), _validation(2)),
         (2, 3),
-        True,
     ),
     _run_case(
         "R-addLocSpace",
@@ -1037,7 +1027,6 @@ RUN_CASES = [
         4,
         ([], [], _rows_of(2, 1, 3), _validation(3)),
         (1, 2, 3),
-        True,
     ),
     _run_case(
         "R-addLocR",
@@ -1051,7 +1040,6 @@ RUN_CASES = [
             _validation(3),
         ),
         (1, 2, 3),
-        True,
     ),
     # One place sends two different entities (its correction and its ADD
     # record): the written file as today
@@ -1062,9 +1050,8 @@ RUN_CASES = [
         4,
         ([], [], _rows_of(2, 1, 3), _validation(3)),
         (1, 2, 3),
-        True,
     ),
-    _run_case("R-batch", "sentA", "batch", 2, _SENT_A_LINES, (1, None), True),
+    _run_case("R-batch", "sentA", "batch", 2, _SENT_A_LINES, (1, None)),
     # Controls: as today
     _run_case(
         "R-c1",
@@ -1073,7 +1060,6 @@ RUN_CASES = [
         1,
         ([], [], _rows_of(2, 0, 2), _validation(2)),
         (0, None),
-        False,
     ),
     _run_case(
         "R-c2",
@@ -1082,7 +1068,6 @@ RUN_CASES = [
         2,
         ([], [], _rows_of(2, 0, 2), _validation(2)),
         (0, 1),
-        False,
     ),
 ]
 

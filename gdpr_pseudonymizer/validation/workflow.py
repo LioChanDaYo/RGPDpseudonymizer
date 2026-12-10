@@ -339,10 +339,16 @@ class ValidationWorkflow:
         if shown_names is not None:
             shown_names.clear()
             shown_names.update(self._shown_names(session))
-        noun = "entity" if len(validated_entities) == 1 else "entities"
-        display_info_message(
-            f"Validation complete. Processing {len(validated_entities)} {noun}."
+        # Story 20.1 (Epic 20, rule 7): each place once (a place added with [A]
+        # and then confirmed or corrected is sent twice, ``sent_entities``)
+        places = len(
+            {
+                review.entity_id if review is not None else id(entity)
+                for entity, review in session.sent_entities()
+            }
         )
+        noun = "entity" if places == 1 else "entities"
+        display_info_message(f"Validation complete. Processing {places} {noun}.")
 
         return validated_entities
 
@@ -708,9 +714,11 @@ class ValidationWorkflow:
                     elif action == "batch_accept":
                         # Print newline to reset terminal after readchar
                         print()
-                        group_noun = "entity" if len(entity_groups) == 1 else "entities"
+                        # Story 20.1 (Epic 20, rules 1 to 3): each place under one name
+                        names = self._names_of(entity_groups)
+                        group_noun = "entity" if names == 1 else "entities"
                         if get_confirmation(
-                            f"Accept all {len(entity_groups)} unique {entity_type} "
+                            f"Accept all {names} unique {entity_type} "
                             f"{group_noun} ({total_occurrences} total {occurrence_noun})?"
                         ):
                             # Accept all groups, counting affected entities
@@ -722,6 +730,7 @@ class ValidationWorkflow:
                                 for e in eg.occurrences:
                                     if e not in decided:
                                         session.mark_confirmed(e)
+                                        decided.append(e)
                                         affected += 1
                             affected_noun = "entity" if affected == 1 else "entities"
                             display_success_message(
@@ -736,9 +745,11 @@ class ValidationWorkflow:
                     elif action == "batch_reject":
                         # Print newline to reset terminal after readchar
                         print()
-                        group_noun = "entity" if len(entity_groups) == 1 else "entities"
+                        # Story 20.1 (Epic 20, rules 1 to 3): each place under one name
+                        names = self._names_of(entity_groups)
+                        group_noun = "entity" if names == 1 else "entities"
                         if get_confirmation(
-                            f"Reject all {len(entity_groups)} unique {entity_type} "
+                            f"Reject all {names} unique {entity_type} "
                             f"{group_noun} ({total_occurrences} total {occurrence_noun})?"
                         ):
                             # Reject all groups, counting affected entities
@@ -750,6 +761,7 @@ class ValidationWorkflow:
                                 for e in eg.occurrences:
                                     if e not in decided:
                                         session.mark_rejected(e)
+                                        decided.append(e)
                                         affected += 1
                             affected_noun = "entity" if affected == 1 else "entities"
                             display_info_message(
@@ -764,6 +776,19 @@ class ValidationWorkflow:
                     elif action == "invalid":
                         display_warning_message("Invalid key. Press H for help.")
                         continue
+
+    @staticmethod
+    def _names_of(entity_groups: Sequence[EntityGroup]) -> int:
+        """The names of a type's list (Story 20.1, Epic 20, rules 1 to 3):
+        each place counted under the last group that lists it (a place a
+        correction sends back comes back as its own group, right after the
+        corrected one, Story 10.19), and a group with no place of its own not
+        counted."""
+        owner: dict[int, int] = {}
+        for index, group in enumerate(entity_groups):
+            for place in group.occurrences:
+                owner[id(place)] = index
+        return len(set(owner.values()))
 
     @staticmethod
     def _sent_name(session: ValidationSession, entity: DetectedEntity) -> NameKey:
