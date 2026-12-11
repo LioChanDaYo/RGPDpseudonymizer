@@ -937,10 +937,8 @@ class TestKeysAfterP:
 
     def test_k_type_e(self) -> None:
         """K-type-e: [T] LOCATION, [P], then [E] « Zorbal Quentrix Talbe »:
-        the correction starts from the name as detected and drops the type
-        change, so the place sends a PERSON. It pins
-        today's behaviour, changed by Story 20.3
-        (Known limitations 3); it does not say that behaviour is right."""
+        the correction keeps the type the review sends, so the place sends a
+        LOCATION (Story 20.3)."""
         _, session = _review(
             TWO,
             N2,
@@ -948,8 +946,8 @@ class TestKeysAfterP:
             [LOCATION, ZQT],
             4,
         )
-        assert _places(session) == [_zq("MODIFIED", ZQT, PERSON), VM_TWO_OK]
-        assert _sent(session) == [(ZQT, PERSON, 0, 15), SENT_VM_TWO]
+        assert _places(session) == [_zq("MODIFIED", ZQT, LOCATION), VM_TWO_OK]
+        assert _sent(session) == [(ZQT, LOCATION, 0, 15), SENT_VM_TWO]
 
 
 # ---------------------------------------------------------------------------

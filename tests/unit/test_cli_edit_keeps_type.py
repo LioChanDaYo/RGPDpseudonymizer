@@ -57,12 +57,6 @@ from gdpr_pseudonymizer.validation.workflow import (
     ValidationWorkflow,
 )
 
-XFAIL = pytest.mark.xfail(
-    strict=True,
-    raises=AssertionError,
-    reason="Story 20.3 tests first: [E] drops a type and never undoes",
-)
-
 PASSPHRASE = "zorbalia_pass_A_123!"
 ENV = {"GDPR_PSEUDO_PASSPHRASE": PASSPHRASE}
 PERSON = "PERSON"
@@ -529,32 +523,25 @@ def _join(mezor: str, mezor_state: str, zq_state: str) -> list[Place]:
 
 
 EDIT_AFTER_TYPE = [
-    pytest.param(
-        "tPE", [_zq_location("MODIFIED", 15), VM_TWO], {}, id="T-two", marks=XFAIL
-    ),
-    pytest.param(
-        "efTPE", [_zq_location("MODIFIED", 21), VM_EF], {}, id="T-ef", marks=XFAIL
-    ),
+    pytest.param("tPE", [_zq_location("MODIFIED", 15), VM_TWO], {}, id="T-two"),
+    pytest.param("efTPE", [_zq_location("MODIFIED", 21), VM_EF], {}, id="T-ef"),
     pytest.param(
         "tPEP",
         [_zq_location("CONFIRMED", 15), VM_TWO],
         {5: ZQT_LOCATION},
         id="T-two-p",
-        marks=XFAIL,
     ),
     pytest.param(
         "efTPEP",
         [_zq_location("CONFIRMED", 21), VM_EF],
         {5: ZQT_LOCATION},
         id="T-ef-p",
-        marks=XFAIL,
     ),
     pytest.param(
         "joinTPE",
         _join("MODIFIED", "CONFIRMED", "CONFIRMED"),
         {},
         id="T-join",
-        marks=XFAIL,
     ),
     pytest.param(
         "joinTPEP",
@@ -570,7 +557,6 @@ EDIT_AFTER_TYPE = [
             ]
         },
         id="T-join-p",
-        marks=XFAIL,
     ),
     # « MEZOR » was decided by [T] before Shift, as today
     pytest.param(
@@ -578,14 +564,12 @@ EDIT_AFTER_TYPE = [
         _join("MODIFIED", "MODIFIED", "CONFIRMED"),
         {},
         id="T-join-a",
-        marks=XFAIL,
     ),
     pytest.param(
         "joinTPER",
         _join("MODIFIED", "MODIFIED", "REJECTED"),
         {},
         id="T-join-shift-r",
-        marks=XFAIL,
     ),
     # [T], [P], [R], [P], [E]: the type of the rejected review's change
     pytest.param(
@@ -593,14 +577,12 @@ EDIT_AFTER_TYPE = [
         [_zq_location("MODIFIED", 15), VM_TWO],
         {},
         id="T-rejected",
-        marks=XFAIL,
     ),
     pytest.param(
         "tPEA",
         [_zq_location("MODIFIED", 15), VM_TWO],
         {},
         id="T-shift-a",
-        marks=XFAIL,
     ),
 ]
 
@@ -632,9 +614,7 @@ UNDONE_TYPED = [ZQ_EF_LOCATION, VM_EF]
 UNDONE_TYPED_COUNTS = (1, 0, 1, 0, 0)
 
 UNDO = [
-    pytest.param(
-        "ePe", UNDONE, UNDONE_COUNTS, [True, True], {}, id="U-ef", marks=XFAIL
-    ),
+    pytest.param("ePe", UNDONE, UNDONE_COUNTS, [True, True], {}, id="U-ef"),
     pytest.param(
         "ePeP",
         UNDONE,
@@ -642,7 +622,6 @@ UNDO = [
         [True, True],
         {5: ZQ_FIRST},
         id="U-ef-p",
-        marks=XFAIL,
     ),
     pytest.param(
         "twoEPE",
@@ -651,12 +630,9 @@ UNDO = [
         [True, True],
         {},
         id="U-two",
-        marks=XFAIL,
     ),
     # The custom pseudonym goes with the correction (Q-E)
-    pytest.param(
-        "ePcPe", UNDONE, UNDONE_COUNTS, [True, True], {}, id="U-custom", marks=XFAIL
-    ),
+    pytest.param("ePcPe", UNDONE, UNDONE_COUNTS, [True, True], {}, id="U-custom"),
     pytest.param(
         "ePcPeP",
         UNDONE,
@@ -664,7 +640,6 @@ UNDO = [
         [True, True],
         {7: ZQ_FIRST},
         id="U-custom-p",
-        marks=XFAIL,
     ),
     # The custom pseudonym the correction removed does not come back (Known
     # limitations 2)
@@ -675,7 +650,6 @@ UNDO = [
         [True, True],
         {},
         id="U-after-custom",
-        marks=XFAIL,
     ),
     # The text undone, the type chosen with [T] kept
     pytest.param(
@@ -685,7 +659,6 @@ UNDO = [
         [False, True],
         {},
         id="U-type-edit",
-        marks=XFAIL,
     ),
     pytest.param(
         "tPePeP",
@@ -694,7 +667,6 @@ UNDO = [
         [False, True],
         {7: ZQ_LOCATION},
         id="U-type-edit-p",
-        marks=XFAIL,
     ),
     pytest.param(
         "ePtPe",
@@ -703,7 +675,6 @@ UNDO = [
         [False, True],
         {},
         id="U-edit-type",
-        marks=XFAIL,
     ),
     pytest.param(
         "ePtPeP",
@@ -712,7 +683,6 @@ UNDO = [
         [False, True],
         {7: ZQ_LOCATION},
         id="U-edit-type-p",
-        marks=XFAIL,
     ),
     pytest.param(
         "ePRPe",
@@ -721,11 +691,8 @@ UNDO = [
         [True, True],
         {},
         id="U-rejected",
-        marks=XFAIL,
     ),
-    pytest.param(
-        "ePeA", UNDONE, UNDONE_COUNTS, [True, True], {}, id="U-shift-a", marks=XFAIL
-    ),
+    pytest.param("ePeA", UNDONE, UNDONE_COUNTS, [True, True], {}, id="U-shift-a"),
     pytest.param(
         "ePeR",
         [ZQ_TWO, VM_EF_NO],
@@ -733,7 +700,6 @@ UNDO = [
         [True, True],
         {},
         id="U-shift-r",
-        marks=XFAIL,
     ),
     # A mixed group whose named place has no change: every text correction
     # of the group is undone, each place from its own state
@@ -744,7 +710,6 @@ UNDO = [
         [True, True],
         {},
         id="U-mixed",
-        marks=XFAIL,
     ),
     pytest.param(
         "partPeP",
@@ -753,7 +718,6 @@ UNDO = [
         [True, True],
         {5: MEZOR_GROUP},
         id="U-mixed-p",
-        marks=XFAIL,
     ),
     pytest.param(
         "part2Pe",
@@ -762,7 +726,6 @@ UNDO = [
         [True, True],
         {},
         id="U-mixed-first",
-        marks=XFAIL,
     ),
     # « Mézor Talbe » (another group) stays
     pytest.param(
@@ -776,7 +739,6 @@ UNDO = [
         [True, False, True],
         {},
         id="U-back",
-        marks=XFAIL,
     ),
 ]
 
@@ -1202,7 +1164,6 @@ class TestProcessRun:
     [P] screen shows what is written, and the written text is the one the
     screens' pseudonyms make."""
 
-    @XFAIL
     def test_r_type(self, tmp_path: Path, db: Path) -> None:
         """R-type (tPEP): [T] LOCATION, [P], [E] « Zorbal Quentrix Talbe »,
         [P], Space, Space."""
@@ -1219,7 +1180,6 @@ class TestProcessRun:
         x, y = _pseudonym(run.screens[4]), _pseudonym(run.screens[5])
         assert run.written == f"{x} et {y} ont signé."
 
-    @XFAIL
     def test_r_type_ef(self, tmp_path: Path, db: Path) -> None:
         """R-type-ef (efTPEP): the same keys on EF, where the correction is
         found (0-21): « Talbe » is covered by the place pseudonym."""
@@ -1236,7 +1196,6 @@ class TestProcessRun:
         x, y = _pseudonym(run.screens[4]), _pseudonym(run.screens[5])
         assert run.written == f"{x} et {y} ont signé."
 
-    @XFAIL
     def test_r_join(self, tmp_path: Path, db: Path) -> None:
         """R-join (joinTPEP): [T] LOCATION on the joined group
         « MEZOR »/« Mézor », [P], [E] « Mézor Talbe » (it reaches « Mézor »
@@ -1265,7 +1224,6 @@ class TestProcessRun:
         w = _pseudonym(run.screens[6])
         assert run.written == f"{x} a signé. {z} valide. {w} aussi."
 
-    @XFAIL
     def test_r_undo(self, tmp_path: Path, db: Path) -> None:
         """R-undo (ePeP): [E] « Zorbal Quentrix Talbe », [P], [E] « Zorbal
         Quentrix », [P], Space, Space: the place is written as detected."""
@@ -1283,7 +1241,6 @@ class TestProcessRun:
         assert run.written == f"{x} Talbe et {y} ont signé."
         assert _panel(run) == _panel_of(2, 0, 2)
 
-    @XFAIL
     def test_r_undo_custom(self, tmp_path: Path, db: Path) -> None:
         """R-undo-custom (ePcPeP): [E], [P], [C] « Quilla Dorn », [P], [E]
         « Zorbal Quentrix », [P], Space, Space: the custom pseudonym goes
@@ -1302,7 +1259,6 @@ class TestProcessRun:
         assert x != QD
         assert run.written == f"{x} Talbe et {y} ont signé."
 
-    @XFAIL
     def test_r_undo_type(self, tmp_path: Path, db: Path) -> None:
         """R-undo-type (tPePeP): [T] LOCATION, [P], [E] « Zorbal Quentrix
         Talbe », [P], [E] « Zorbal Quentrix », [P], Space, Space: the text
@@ -1321,7 +1277,6 @@ class TestProcessRun:
         assert run.written == f"{x} Talbe et {y} ont signé."
         assert _panel(run) == _panel_of(1, 1, 2)
 
-    @XFAIL
     def test_r_widen(self, tmp_path: Path, db: Path) -> None:
         """R-widen (addPe): [A] « Quentrix Talbe » LOCATION, [E] « Zorbal
         Quentrix Talbe », [P], [E] « Zorbal Quentrix », Space, Space. The
@@ -1340,7 +1295,6 @@ class TestProcessRun:
         x, y = _pseudonym(run.screens[5]), _pseudonym(run.screens[4])
         assert run.written == f"{x} et {y} ont signé."
 
-    @XFAIL
     def test_r_batch_type(self, tmp_path: Path, db: Path) -> None:
         """R-batch-type (tPE through ``batch --workers 1``): [T] LOCATION,
         [P], [E] « Zorbal Quentrix Talbe », Space."""
@@ -1358,7 +1312,6 @@ class TestProcessRun:
         x, y = _pseudonym(run.screens[2]), _pseudonym(run.screens[3])
         assert run.written == f"{x} et {y} ont signé."
 
-    @XFAIL
     def test_r_batch_undo(self, tmp_path: Path, db: Path) -> None:
         """R-batch-undo (ePe through ``batch --workers 1``): [E] « Zorbal
         Quentrix Talbe », [P], [E] « Zorbal Quentrix », Space."""
