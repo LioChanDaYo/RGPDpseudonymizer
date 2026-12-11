@@ -73,6 +73,8 @@ MZT = "Mézor Talbe"
 MEZOR = "MEZOR"
 QT = "Quentrix Talbe"
 TITLED = "Mme Zorbal Quentrix"
+# QA TEST-203-01: a first correction found nowhere in EF
+ZT = "Zorbal Talbe"
 
 TWO = "Zorbal Quentrix et Vorlan Mestrix ont signé."
 EF = "Zorbal Quentrix Talbe et Vorlan Mestrix ont signé."
@@ -231,6 +233,21 @@ CASES = {
         6,
     ),
     "tPEA": Case(TWO, N2, [RETYPE, PREVIOUS, EDIT, ACCEPT_ALL], [LOCATION, ZQT], 4),
+    # QA TEST-203-01: a second [E] after [T] (QA's tPEPE and ePtPEP)
+    "tPEPE": Case(
+        EF,
+        N2,
+        [RETYPE, PREVIOUS, EDIT, PREVIOUS, EDIT, PREVIOUS, CONFIRM, CONFIRM],
+        [LOCATION, ZQT, ZQT],
+        8,
+    ),
+    "ePtPEP": Case(
+        EF,
+        N2,
+        [EDIT, PREVIOUS, RETYPE, PREVIOUS, EDIT, PREVIOUS, CONFIRM, CONFIRM],
+        [ZT, LOCATION, ZQT],
+        8,
+    ),
     # [E] with the name as detected
     "ePe": Case(EF, N2, [EDIT, PREVIOUS, EDIT, CONFIRM], [ZQT, ZQ], 4),
     "ePeP": Case(
@@ -583,6 +600,20 @@ EDIT_AFTER_TYPE = [
         [_zq_location("MODIFIED", 15), VM_TWO],
         {},
         id="T-shift-a",
+    ),
+    # QA TEST-203-01: a second [E], after [T] on a corrected name, keeps the
+    # type: the review then holds a correction, not a [T] alone
+    pytest.param(
+        "tPEPE",
+        [_zq_location("CONFIRMED", 21), VM_EF],
+        {7: ZQT_LOCATION},
+        id="T-edit-twice",
+    ),
+    pytest.param(
+        "ePtPEP",
+        [_zq_location("CONFIRMED", 21), VM_EF],
+        {7: ZQT_LOCATION},
+        id="T-edit-type-edit",
     ),
 ]
 
@@ -1194,6 +1225,23 @@ class TestProcessRun:
         )
         assert _without_pseudonym(run.screens[4]) == RETYPED_ZQT
         x, y = _pseudonym(run.screens[4]), _pseudonym(run.screens[5])
+        assert run.written == f"{x} et {y} ont signé."
+
+    def test_r_type_edit_twice(self, tmp_path: Path, db: Path) -> None:
+        """R-type-edit-twice (QA's tPEPE, TEST-203-01): [T] LOCATION, [P],
+        [E] « Zorbal Quentrix Talbe », [P], [E] « Zorbal Quentrix Talbe »
+        again, [P], Space, Space: the second correction keeps the type."""
+        run = _process(
+            tmp_path,
+            db,
+            EF,
+            N2,
+            ["t", "p", "e", "p", "e", "p", SPACE, SPACE],
+            [LOCATION, ZQT, ZQT],
+            8,
+        )
+        assert _without_pseudonym(run.screens[6]) == RETYPED_ZQT
+        x, y = _pseudonym(run.screens[6]), _pseudonym(run.screens[7])
         assert run.written == f"{x} et {y} ont signé."
 
     def test_r_join(self, tmp_path: Path, db: Path) -> None:
