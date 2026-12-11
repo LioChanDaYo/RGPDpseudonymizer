@@ -1,0 +1,82 @@
+schema: 1
+story: '20.3'
+story_title: 'A Correction After a Type Change Keeps the Type'
+scope: 'Review of the final head a7226b2 (tests first 6ffc572, fix 5852f95, CHANGELOG a7226b2) against the base d66c849 (main, Stories 20.2 and 20.1 merged). Branch story/20.3-edit-keeps-type, draft PR #150, main checkout. QA folder: rgpd-analysis/r203/qa (probe qa203.py, built from QA 20.2 qa202.py with the story paths, the source of each entity sent, the panel and « Processing N », path FLAGS computed outside the code under test and an undo invariant; fuzzer qafuzz203.py with an undo mode; comparators cmp.sh and cmpfz.sh; scratch trees base = git archive d66c849, head = git archive a7226b2, tf = d66c849 package with the 6ffc572 test file, mut = a7226b2 package with the two test files, qm1 and qm9 = head with one QA mutant each; never committed). Every .bat ran r171/dev/env.bat first, then cmd.exe /c "cd /d <main checkout> && poetry run ..."; nothing in WSL.'
+gate: PASS
+status_reason: 'Both paths do what the story says on every path and fuzzed session QA ran: [E] after [T] keeps the type, [E] with the name as detected sends the detected entity again (text, span, source), with the [T] type kept, and a name added with [A] widens over it as when nothing was corrected. Off the two paths the head equals the base whole, seeded (88 of 90 QA 20.2 paths, the other 2 being the two paths; 3,333 of 3,333 unflagged fuzz sessions). Counts follow Story 20.1, Story 20.2 pins and Known limitations 9 and 10 are unchanged. What remains is low: one test gap reached by real keys (the code is right), and one exotic screen-against-file case after undoing a lone first name.'
+reviewer: 'Quinn (Test Architect)'
+updated: '2026-12-11T06:47:07Z'
+
+top_issues:
+  - id: 'TEST-203-01'
+    severity: low
+    finding: 'QA mutants that every test passes (157 passed each, the new file and Story 20.2 file). QM9: [E] keeps the type only when the review holds a [T] alone, not after an earlier correction. Real keys reach it: [T] LOCATION, [P], [E] « Zorbal Quentrix Talbe », [P], [E] again (a second correction), or [E], [P], [T], [P], [E]. On QM9 the place goes back to PERSON and the file gets « Emmett Delage » where the head writes the place « Nantes » (logs m9_q_tPEPE, m9_q_ePtPEP against hs7_q_tPEPE, hs7_q_ePtPEP, all MATCH). The head is right on both paths. QM1 and QM3: the undo early return ignores the source (or compares the text only); reached only after Known limitations 1 (a variant typed in a joined group), then the undo: the place keeps its « corrected by hand » mark, and with a name added with [A] over it the file changes (m1_q_variantJoinAdd « Emile Martel valide. » against the head « Nice valide. »). Exotic. QM4 and QM5 (the ambiguity mark of the restored entity): only the ambiguity warning of a later screen changes (q_amb_ePeP shows it again on the head). QM2 (span ignored in the early return) and QM6 (undo without the MODIFY record) are equivalent: a correction always has the corrected source, and no reader tells the records apart.'
+    suggested_action: 'One TestEditAfterType row with a second [E] after [T] (tPEPE or ePtPE, expected LOCATION), if wanted. Not a merge blocker: the code is right on the path.'
+    suggested_owner: dev
+  - id: 'OBS-203-01'
+    severity: low
+    finding: 'Undoing a lone first name next to its full name: the full name unchanged screen shows a value drawn while the first name was corrected, and the file gets another. Steps (5 keys, process, seeded): « Mézor a signé. Mézor Talbe valide. Vorlan Mestrix aussi. »; [E] « Talbe » on « Mézor », [P], [E] « Mézor » (the undo), Space on « Mézor Talbe » (screen « Giulia Pedrosa »), Space. The file gets « Emmett Martel » (the first name shared with « Mézor »), and the end prints « • Mézor Talbe: Giulia Pedrosa → Emmett Martel » (hs7_q_loneUndo, q_loneUndoP). On the base the same keys keep the correction, so the screen matches. The base has the mirror case on a shorter path: [E] « Talbe » on « Mézor », Space on « Mézor Talbe » shows « Emmett Guillot » and writes « Anthony Lemaire » (bs7_q_loneE, also q_loneTback): an unchanged screen does not follow a change to another group sharing a part, Story 20.2 class of no-change screens. Fuzz: 9 sessions of 1,000 in undo mode (hw1, hw2 STALEU), all with a lone first name and its full name. Nothing is left in clear; the end reports the value written.'
+    suggested_action: 'A Known limitations line (a rare combination: an undo, a lone first name and its full name in one document), or nothing. Lionel word if a BACKLOG line is wanted.'
+    suggested_owner: po
+
+waiver: { active: false }
+
+quality_score: 100
+
+expires: '2026-12-25T06:47:07Z'
+
+evidence:
+  tests_reviewed: 60
+  risks_identified: 2
+  trace:
+    ac_covered: [1, 2, 3, 5, 7, 8, 9]
+    ac_gaps: []
+    ac_pending: [4, 6]
+  ac_notes:
+    AC1: 'tf (d66c849 package, 6ffc572 test file): 23 passed, 36 xfailed, 0 XPASS; with --runxfail 36 failed, 23 passed, 36 AssertionError lines at the test file, 0 Failed: PRE, 0 AttributeError, TypeError or StopIteration (workflow= line names the tf copy). git diff 6ffc572 5852f95 on the new file removes only the XFAIL object and marks (and black re-joins five pytest.param lines); no expected value moves. No marker on the head: git grep rc 1.'
+    AC2: 'K-type-e is the only hunk of test_cli_p_screen_shows_change.py (docstring and LOCATION, :937 and :948). The head tests in the main checkout (poetry run, -n 4 --dist loadscope, -m "not slow"): the new file, test_held_out_leakage.py and the 17 Testing files, 889 passed. The 23 controls pass on the base package (tf).'
+    AC3: '--name-only -- gdpr_pseudonymizer: validation/workflow.py only; --exit-code over nlp, pseudonym, core, data, gui, cli, locale, resources, validation/models.py and validation/ui.py: rc 0. The added lines hold comments and one docstring, no string literal. ruff rc 0, black 3 files unchanged, mypy validation no issues.'
+    AC4: 'CI on a7226b2: 9 of 9 checks pass (gh pr checks 150). QA PASS here. Codex not yet run: one read-only review of the final head under the stopping rule.'
+    AC5: 'git diff d66c849...HEAD -- CHANGELOG.md adds one line under [Unreleased], ### Fixed, after Story 20.1 entry; its words match the draft Lionel approved. The behaviour it describes holds on every QA path.'
+    AC6: 'Pending Lionel. QA ran his two steps with the real detector through CliRunner: step 4 « Changed from: Quilla Dorn (PERSON) », « Type: LOCATION », the place name written (« Le contrat de Saint-Denis … »), the end notice for the first screen person; step 5 Confirmed 2, Modified 0, « Le contrat de <person> Talbe … ». On the base: PERSON written, and Confirmed 1, Modified 1 with the whole name replaced.'
+    AC7: 'git diff --name-only d66c849...HEAD: CHANGELOG.md, the story, validation/workflow.py, the two test files (this gate added by the QA commit); 0 CR.'
+    AC8: 'QA probes use the story invented names (and « Zorbal Talbe », « Mézor Quentrix », « MEZOR QUENTRIX », « Quentrix Talbe », « Zorbaville », « Mestrix Talbe », « Quilla Mestrix », combinations of the blind-checked words, as QA 20.2 did); nothing QA wrote is committed except this gate and the QA Results.'
+    AC9: 'validation/workflow.py is The design (the diff read against it; 42 insertions). QA mutants QM1 to QM11: QM7, QM8, QM10, QM11 killed; QM9, QM1, QM3, QM4, QM5 survive (TEST-203-01); QM2, QM6 equivalent.'
+
+nfr_validation:
+  security:
+    status: PASS
+    notes: 'The undo restores the detected entity with its source, so the « corrected by hand » mark goes and a name added with [A] widens over it as on a never-corrected place (q_addPe, q_addPeP, q_addJoinPe write the place value, as addPlain; the base writes the person). No name left in clear on any run; off the two paths every place, decision, entity sent, custom pseudonym and written file equals the base.'
+  performance:
+    status: PASS
+    notes: 'One review lookup per place in _apply_correction and _undo_correction; no new dry run.'
+  reliability:
+    status: PASS
+    notes: 'Exit 0 on every QA driver run; every fuzz exit 1 is CustomPseudonymError, the same on the base.'
+  maintainability:
+    status: PASS
+    notes: 'The type rule mirrors change_entity_type; the undo goes through mark_modified and mark_confirmed, so models.py does not change. TEST-203-01 low.'
+
+recommendations:
+  immediate: []
+  future:
+    - action: 'TEST-203-01: a TestEditAfterType row with a second [E] after [T], if wanted.'
+      refs: ['tests/unit/test_cli_edit_keeps_type.py']
+    - action: 'OBS-203-01: a Known limitations line for an undo on a lone first name next to its full name, if wanted.'
+      refs: ['docs/stories/20.3.cli-edit-keeps-type.story.md']
+
+merge_blockers:
+  - 'Codex: one read-only review of the final head under the stopping rule (Task 3.2). The QA commit changes only this gate and the story QA Results; its own CI run must be green too.'
+  - 'AC6: Lionel hand check before the release (not a merge gate).'
+
+merge_notes:
+  - 'Rule breaks by QA, reported first: (1) one WSL command began with « cd /tmp; » (a read-only grep over gdpr_pseudonymizer/core, cli and validation/models.py; nothing written). No other cd. (2) The AC5 check (git diff d66c849...HEAD -- CHANGELOG.md, the story own command) printed the hunk with its context lines, a little of a root file. (3) git archive and git ls-tree named tests/conftest.py and tests/helpers.py (copied into the tf and mut scratch trees for pytest, never opened); no git command took tests/ whole. Deviation: the persona STEP 3 (.bmad-core/core-config.yaml) was not opened, outside the allowed search set; the gate path follows the 20.1 and 20.2 gates.'
+  - 'Guard checks: after every .bat, mutant loop included, 70 checks, each « yaml=ok diff_vs_baseline=none » (.gdpr-pseudo.yaml modified 2026-11-27 19:06:30.565897900 +0100; git status --short --ignored equal to the 50-line baseline, Lionel two entries untouched); the last after the QA commit. rm -rf only on QA scratch folders under r203/qa.'
+  - '1. Process, seeded (Random(7)), head against base: the 90 QA 20.2 paths, 88 equal in every line (screens, notices, places, decisions, entities sent with their source, custom pseudonyms, panel, written file), the other 2 being ePundo and tPe, the two paths. 64 QA 20.3 paths: 46 differ, each flagged on one of the two paths; the 18 unflagged equal the base. Head screen against file: 38 MATCH; MISMATCH on q_loneE, q_loneEFull, q_loneTback (the base too), q_loneUndo and q_loneUndoP (OBS-203-01) and q_storedZQ_ePeP (a probe error: a stored name is not reviewed). The base fails 11 of the head MATCH paths (its undo defect).'
+  - '2. Other axes: batch --workers 1 (48 QA 20.3 paths: 39 flagged differ, 9 unflagged equal; the 38 QA 20.2 batch paths equal); csv (48 paths: 37 flagged differ, 11 equal; the 17 QA 20.2 csv paths equal, 3 probe mismatches equal on the base as in QA 20.2); real draws twice and collision-heavy draws once on 48 paths (26 MATCH each, only q_storedZQ_ePeP); --theme neutral_id on 10 paths (KL9 « PER-002-P » and KL10 « ORG-002 » equal to the base; the 4 paths with an expectation MATCH); the hand-check text with the real detector (AC6).'
+  - '3. The story paths, read one by one on the head: [E] after [T] keeps LOCATION in tPE, tPEP, efTPEP, tPEA (Shift+A), tPRPEP ([R] first), tPEPE (two corrections), tPEtP ([T] ORG after), joinTPEP (« Other change: Mézor → Mézor Talbe (LOCATION) », the value written), storedZQ_tPEP (a stored LOCATION name, written « Tours »). The undo sends the detected entity (UNDOCHECK ok: text, span, source spacy) in ePe, ePeP, twoEPEP, ePcPeP and cPePeP (custom removed), ePRPeP, ePeA, ePePA, ePeR, ePePeP, titleEPeP, amb_ePeP (ambiguity mark back), partPe(P), part2PeP, backPeP, storedZQT_ePeP, storedVM_ePeP, storedZQknown_ePeP; with the [T] type kept in tPePeP, ePtPeP, storedZQ_tPePeP; ePtPePtP back to PERSON with [T]. Empty [E], first-visit [E], cPeP (custom kept) equal the base.'
+  - '4. Story 20.1 counts: an undone place counts Confirmed (ePeP C2 M0), an undone place keeping its [T] type Modified (tPePeP C1 M1); Total equals « Processing N » on every driver run and in every fuzz session (0 TOTAL!=PROC).'
+  - '5. [A] and the widening (naive_addPe): addPe, addPeP ([P] after the undo shows « Written instead: the pseudonym of Quentrix Talbe (LOCATION) »), EaddPe ([A] after the correction), addJoinPe (undo in a joined group with an added name over it): the head writes the added place value, as addPlain and addJoinPlain; the base writes the person. A stored name from an earlier document: storedZQT_ePeP (the correction target stored), storedVM_ePeP, storedZQknown_ePeP: undone, MATCH. Known limitations 6 measured (q_kl6): both corrections removed, each place from its own state, as the story predicts; « Mézor » written with its own pseudonym (Known limitations 3).'
+  - '6. Fuzz, 7,100 head sessions (process seeded, real draws, batch, random keys, and an undo mode where [E] types the detected name 85 percent of the time on a corrected group), 4,300 base sessions on the same seeds. Head against base, 4,300 pairs: 3,333 unflagged sessions equal whole (keys, typed texts, places, panel, screen hash, written file), 0 differ; 967 flagged. Head: 0 FAIL on changed screens, 0 UNDOBAD (1,799 undone places), 0 count errors; in the three runs that check every screen after an undo (hu2, hw1, hw2), 486 undone places with an accepted screen after the undo, 477 matching and 9 STALEU (OBS-203-01); 10 STALEMM, all unflagged, the QA 20.2 later-[C]-on-another-group class. The same oracle gives 868 UNDOBAD on the base.'
+  - '7. Mutants by QA on mut (a7226b2 package and the two test files; unmutated 157 passed; restored and equal to a7226b2): QM7 (undo only on a MODIFIED review) 4 failed; QM8 (corrected source kept by the undo) 18; QM10 (undo after mark_confirmed) 12; QM11 (type not kept from a rejected review) 1; QM9, QM1, QM3, QM4, QM5 survive (TEST-203-01); QM2, QM6 equivalent. QM9 and QM1 caught by QA probes on their own copies (qm9, qm1).'
+  - 'Not checked by QA: a real console window; macOS and Linux (CI only); the full local suite (CI covers it); the dev mutants M1 to M9 (the dev log); Known limitations 4 ([A], [T] then [E] on the added name); Codex.'
