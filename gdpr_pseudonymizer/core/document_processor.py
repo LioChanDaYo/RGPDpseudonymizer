@@ -141,7 +141,11 @@ class ProcessingResult:
         success: Whether processing completed successfully
         input_file: Input file path
         output_file: Output file path
-        entities_detected: Total number of entities detected
+        entities_detected: The number of places written in the document, each
+            once (Story 20.4: ``_ResolveResult.written_entities``); names
+            stored by an earlier document count where they are written, and
+            a place another written place covers does not count. It equals
+            entities_new + entities_reused
         entities_new: Number of newly assigned pseudonyms
         entities_reused: Number of reused pseudonyms (idempotency)
         processing_time_seconds: Total processing time in seconds
@@ -2007,18 +2011,22 @@ class DocumentProcessor:
         self,
         ctx: _ProcessingContext,
         input_path: str,
-        validated_entities: list[DetectedEntity],
+        written_entities: list[DetectedEntity],
         processing_time: float,
         model_version: str | None = None,
     ) -> None:
-        """Log successful processing operation to audit trail."""
+        """Log successful processing operation to audit trail.
+
+        Story 20.4: its entity_count is the number of places written
+        (``_ResolveResult.written_entities``), each once.
+        """
         operation = Operation(
             operation_type="PROCESS",
             files_processed=[input_path],
             model_name=self.model_name,
             model_version=model_version or self._get_model_version(),
             theme_selected=self.theme,
-            entity_count=len(validated_entities),
+            entity_count=len(written_entities),
             processing_time_seconds=processing_time,
             success=True,
             error_message=None,
@@ -2252,7 +2260,7 @@ class DocumentProcessor:
                 self._log_success_operation(
                     ctx,
                     input_path,
-                    validated_entities,
+                    resolve_result.written_entities,
                     time.time() - audit_start,
                     model_version=model_version,
                 )
@@ -2260,7 +2268,7 @@ class DocumentProcessor:
                     success=True,
                     input_file="",
                     output_file=output_path,
-                    entities_detected=len(validated_entities),
+                    entities_detected=len(resolve_result.written_entities),
                     entities_new=resolve_result.entities_new,
                     entities_reused=resolve_result.entities_reused,
                     processing_time_seconds=processing_time,
@@ -2346,13 +2354,13 @@ class DocumentProcessor:
                 write_file(output_path, pseudonymized_text)
                 processing_time = time.time() - start_time
                 self._log_success_operation(
-                    ctx, input_path, validated_entities, processing_time
+                    ctx, input_path, resolve_result.written_entities, processing_time
                 )
                 return ProcessingResult(
                     success=True,
                     input_file=input_path,
                     output_file=output_path,
-                    entities_detected=len(validated_entities),
+                    entities_detected=len(resolve_result.written_entities),
                     entities_new=resolve_result.entities_new,
                     entities_reused=resolve_result.entities_reused,
                     processing_time_seconds=processing_time,
@@ -2445,13 +2453,13 @@ class DocumentProcessor:
 
                 processing_time = time.time() - start_time
                 self._log_success_operation(
-                    ctx, input_path, validated_entities, processing_time
+                    ctx, input_path, resolve_result.written_entities, processing_time
                 )
                 return ProcessingResult(
                     success=True,
                     input_file=input_path,
                     output_file=output_path,
-                    entities_detected=len(validated_entities),
+                    entities_detected=len(resolve_result.written_entities),
                     entities_new=resolve_result.entities_new,
                     entities_reused=resolve_result.entities_reused,
                     processing_time_seconds=processing_time,
@@ -2567,7 +2575,7 @@ class DocumentProcessor:
                     success=True,
                     input_file=input_path,
                     output_file=output_path,
-                    entities_detected=len(validated_entities),
+                    entities_detected=len(resolve_result.written_entities),
                     entities_new=resolve_result.entities_new,
                     entities_reused=resolve_result.entities_reused,
                     processing_time_seconds=processing_time,

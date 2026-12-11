@@ -4,9 +4,9 @@
 row's ``entity_count`` of a successful document (what ``gdpr-pseudo stats``
 and ``gdpr-pseudo export`` show) count the places written in the document,
 each once (``_ResolveResult.written_entities``), so they equal « New
-entities » plus « Reused entities ». Today they count the list sent to the
-writer: a place added with [A] and decided again is in it twice, and a place
-another written place covers is in it too.
+entities » plus « Reused entities ». Before the fix they counted the list
+sent to the writer: a place added with [A] and decided again is in it twice,
+and a place another written place covers is in it too.
 
 Written by the BMAD dev agent (Claude), before the fix. Five classes:
 - ``TestProcessRun``: a real ``gdpr-pseudo process`` through ``CliRunner``
@@ -63,12 +63,6 @@ from gdpr_pseudonymizer.data.repositories.mapping_repository import (
 from gdpr_pseudonymizer.nlp.entity_detector import DetectedEntity
 from gdpr_pseudonymizer.utils.tabular_reader import read_csv_structured
 from gdpr_pseudonymizer.validation.workflow import ADD_MISSED_NAME_QUESTION
-
-XFAIL = pytest.mark.xfail(
-    strict=True,
-    raises=AssertionError,
-    reason="Story 20.4 tests first: a place counted twice or not written",
-)
 
 PASSPHRASE = "zorbalia_pass_A_123!"
 ENV = {"GDPR_PSEUDO_PASSPHRASE": PASSPHRASE}
@@ -612,7 +606,7 @@ def _list_twice() -> list[DetectedEntity]:
 
 
 # ---------------------------------------------------------------------------
-# TestProcessRun (14 marked)
+# TestProcessRun (14 cases)
 # ---------------------------------------------------------------------------
 
 _ADD_THEN = [ADD_KEY, SPACE, SPACE]
@@ -624,7 +618,6 @@ PROCESS_CASES = [
         None,
         ".txt",
         _expected([3], (3, 3, 0), [3]),
-        marks=XFAIL,
         id="R-add-space",
     ),
     pytest.param(
@@ -632,7 +625,6 @@ PROCESS_CASES = [
         None,
         ".txt",
         _expected([3], (3, 3, 0), [3]),
-        marks=XFAIL,
         id="R-add-a",
     ),
     pytest.param(
@@ -640,7 +632,6 @@ PROCESS_CASES = [
         None,
         ".txt",
         _expected([3], (3, 3, 0), [3]),
-        marks=XFAIL,
         id="R-add-custom",
     ),
     pytest.param(
@@ -648,7 +639,6 @@ PROCESS_CASES = [
         None,
         ".txt",
         _expected([3], (3, 3, 0), [3]),
-        marks=XFAIL,
         id="R-add-type",
     ),
     pytest.param(
@@ -656,7 +646,6 @@ PROCESS_CASES = [
         None,
         ".txt",
         _expected([3], (3, 3, 0), [3]),
-        marks=XFAIL,
         id="R-add-edit",
     ),
     pytest.param(
@@ -664,7 +653,6 @@ PROCESS_CASES = [
         None,
         ".txt",
         _expected([3], (3, 3, 0), [3]),
-        marks=XFAIL,
         id="R-add-edit-found",
     ),
     pytest.param(
@@ -672,7 +660,6 @@ PROCESS_CASES = [
         None,
         ".txt",
         _expected([4], (4, 3, 1), [4]),
-        marks=XFAIL,
         id="R-add-twice",
     ),
     pytest.param(
@@ -680,7 +667,6 @@ PROCESS_CASES = [
         None,
         ".txt",
         _expected([3], (2, 2, 0), [2]),
-        marks=XFAIL,
         id="R-add-over",
     ),
     pytest.param(
@@ -688,7 +674,6 @@ PROCESS_CASES = [
         None,
         ".txt",
         _expected([3], (2, 2, 0), [2]),
-        marks=XFAIL,
         id="R-add-edit-over",
     ),
     pytest.param(
@@ -701,7 +686,6 @@ PROCESS_CASES = [
         None,
         ".txt",
         _expected([3], (2, 2, 0), [2]),
-        marks=XFAIL,
         id="R-add-undo",
     ),
     pytest.param(
@@ -709,7 +693,6 @@ PROCESS_CASES = [
         None,
         ".txt",
         _expected([3], (2, 2, 0), [2]),
-        marks=XFAIL,
         id="R-add-same",
     ),
     pytest.param(
@@ -717,7 +700,6 @@ PROCESS_CASES = [
         STORED,
         ".txt",
         _expected([2], (3, 2, 1), [1, 3]),
-        marks=XFAIL,
         id="R-stored-add",
     ),
     pytest.param(
@@ -725,7 +707,6 @@ PROCESS_CASES = [
         STORED,
         ".txt",
         _expected([2], (2, 2, 0), [1, 2]),
-        marks=XFAIL,
         id="R-stored-over",
     ),
     pytest.param(
@@ -733,7 +714,6 @@ PROCESS_CASES = [
         None,
         ".csv",
         _expected([3], (3, 3, 0), [3]),
-        marks=XFAIL,
         id="R-csv-add",
     ),
 ]
@@ -759,7 +739,7 @@ class TestProcessRun:
 
 
 # ---------------------------------------------------------------------------
-# TestBatchRun (2 marked)
+# TestBatchRun (2 cases)
 # ---------------------------------------------------------------------------
 
 
@@ -767,7 +747,6 @@ class TestBatchRun:
     """``gdpr-pseudo batch --workers 1``: the summary's totals are the sum of
     each document's places written; each audit row counts its own."""
 
-    @XFAIL
     def test_two_documents(self, tmp_path: Path, db: Path) -> None:
         """B-two-docs: a.txt STORE (Space), b.txt ADD ([A] « Talbe »
         LOCATION, Space, Space)."""
@@ -777,7 +756,6 @@ class TestBatchRun:
             [1, 2], (4, 3, 1), [1, 3], batch=True
         )
 
-    @XFAIL
     def test_add(self, tmp_path: Path, db: Path) -> None:
         """B-add: addLocSpace through ``batch``."""
         step = Step(ADD, N2, [*_ADD_THEN, SPACE], _ADD_LOC)
@@ -788,7 +766,7 @@ class TestBatchRun:
 
 
 # ---------------------------------------------------------------------------
-# TestWithoutReview (2 marked)
+# TestWithoutReview (2 cases)
 # ---------------------------------------------------------------------------
 
 
@@ -796,14 +774,12 @@ class TestWithoutReview:
     """``process_document(skip_validation=True)``: a detector that sends two
     places at one spot, or one inside the other, counts the place written."""
 
-    @XFAIL
     def test_nested(self, tmp_path: Path, db: Path) -> None:
         """N-nested: EF, « Zorbal Quentrix » PERSON 0-15 and « Zorbal
         Quentrix Talbe » LOCATION 0-21, VM."""
         result, _ = _direct(tmp_path, db, EF, [ZQ, (ZQT, LOCATION), VM])
         assert (_numbers(result), _audit(db, 1)) == ((2, 2, 0), [2])
 
-    @XFAIL
     def test_same(self, tmp_path: Path, db: Path) -> None:
         """N-same: TWO, « Zorbal Quentrix » PERSON and LOCATION at 0-15,
         VM."""
@@ -812,7 +788,7 @@ class TestWithoutReview:
 
 
 # ---------------------------------------------------------------------------
-# TestFinalize (5 marked)
+# TestFinalize (5 cases)
 # ---------------------------------------------------------------------------
 
 
@@ -820,34 +796,29 @@ class TestFinalize:
     """``finalize_document`` given the desktop's lists (``g_base.log``) and
     ``finalize_document_tabular``: one number per place written."""
 
-    @XFAIL
     def test_twice(self, tmp_path: Path, db: Path) -> None:
         """F-twice: one place twice in the list."""
         result, _ = _finalize(tmp_path, db, TWO, _list_twice())
         assert (_numbers(result), _audit(db, 1)) == ((2, 2, 0), [2])
 
-    @XFAIL
     def test_over(self, tmp_path: Path, db: Path) -> None:
         """F-over (gOver): « Quentrix Talbe » added by hand at 7-21, sent
         widened to 0-21 over the found « Zorbal Quentrix »."""
         result, _ = _finalize(tmp_path, db, EF, _list_over())
         assert (_numbers(result), _audit(db, 1)) == ((2, 2, 0), [2])
 
-    @XFAIL
     def test_wide(self, tmp_path: Path, db: Path) -> None:
         """F-wide (gWide): « Zorbal Quentrix Talbe » added by hand over the
         found « Zorbal Quentrix »."""
         result, _ = _finalize(tmp_path, db, EF, _list_wide())
         assert (_numbers(result), _audit(db, 1)) == ((2, 2, 0), [2])
 
-    @XFAIL
     def test_same(self, tmp_path: Path, db: Path) -> None:
         """F-same (gSame): « Zorbal Quentrix » added by hand as a LOCATION at
         the found PERSON's place."""
         result, _ = _finalize(tmp_path, db, TWO, _list_same())
         assert (_numbers(result), _audit(db, 1)) == ((2, 2, 0), [2])
 
-    @XFAIL
     def test_tabular(self, tmp_path: Path, db: Path) -> None:
         """F-tab: ``finalize_document_tabular``, cell Sheet1!A2 given
         [ZQ, ZQ, VM]; it writes no audit row."""
@@ -871,7 +842,7 @@ class TestFinalize:
 
 
 # ---------------------------------------------------------------------------
-# TestControls (18; pass on the base and after the fix)
+# TestControls (18; passed on the base and pass after the fix)
 # ---------------------------------------------------------------------------
 
 
