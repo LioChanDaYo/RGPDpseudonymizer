@@ -61,6 +61,7 @@ PASSPHRASE = "zorbalia_pass_A_123!"
 ENV = {"GDPR_PSEUDO_PASSPHRASE": PASSPHRASE}
 PERSON = "PERSON"
 LOCATION = "LOCATION"
+ORG = "ORG"
 SPACY = "spacy"
 CORRECTED = "corrected"
 
@@ -83,6 +84,10 @@ PART2 = "Mézor Talbe a signé. MEZOR valide."
 BACK = "MEZOR a signé. Mézor Talbe valide. Zorbal Quentrix aussi."
 
 N2 = [ZQ, VM]
+# Codex review 1, P3: both names detected as places
+N2_LOCATION = [(ZQ, LOCATION), (VM, LOCATION)]
+# A name found: its text, or its text with its type
+Names = Sequence[str | tuple[str, str]]
 J = [MEZOR, MZ]
 J3 = [MEZOR, MZ, ZQ]
 
@@ -150,18 +155,19 @@ def _rows(screen: str) -> list[str]:
     ]
 
 
-def _session(text: str, names: Sequence[str]) -> ValidationSession:
-    """A session holding, in the order of the text, one PERSON entity per
-    occurrence of each name."""
+def _session(text: str, names: Names) -> ValidationSession:
+    """A session holding, in the order of the text, one entity per occurrence
+    of each name: a PERSON, or of the type given beside the name."""
     session = ValidationSession(document_path="a.txt", document_text=text)
     found = []
-    for name in names:
+    for item in names:
+        name, kind = (item, PERSON) if isinstance(item, str) else item
         start = text.find(name)
         while start != -1:
             found.append(
                 DetectedEntity(
                     text=name,
-                    entity_type=PERSON,
+                    entity_type=kind,
                     start_pos=start,
                     end_pos=start + len(name),
                     confidence=0.9,
@@ -180,12 +186,13 @@ def _assigner(entity: DetectedEntity) -> str:
 
 @dataclasses.dataclass(frozen=True)
 class Case:
-    """A review: the text, the names found (PERSON), the actions, the texts
+    """A review: the text, the names found (PERSON, or of the type
+    given beside the name), the actions, the texts
     typed and the number of screens shown (the same today and after the
     fix). The cases keep the names of the SM's probe (``sm203u.py``)."""
 
     text: str
-    names: Sequence[str]
+    names: Names
     actions: Sequence[str]
     typed: Sequence[str]
     screens: int
@@ -247,6 +254,36 @@ CASES = {
         [EDIT, PREVIOUS, RETYPE, PREVIOUS, EDIT, PREVIOUS, CONFIRM, CONFIRM],
         [ZT, LOCATION, ZQT],
         8,
+    ),
+    # Codex review 1, P3: a type other than LOCATION (ORG), and LOCATION to
+    # PERSON on names detected as places
+    "efTOrgPE": Case(EF, N2, [RETYPE, PREVIOUS, EDIT, CONFIRM], [ORG, ZQT], 4),
+    "efTOrgPEP": Case(
+        EF, N2, [RETYPE, PREVIOUS, EDIT, PREVIOUS, CONFIRM, CONFIRM], [ORG, ZQT], 6
+    ),
+    "locTPE": Case(
+        EF, N2_LOCATION, [RETYPE, PREVIOUS, EDIT, CONFIRM], [PERSON, ZQT], 4
+    ),
+    "tOrgPePe": Case(
+        EF,
+        N2,
+        [RETYPE, PREVIOUS, EDIT, PREVIOUS, EDIT, CONFIRM],
+        [ORG, ZQT, ZQ],
+        6,
+    ),
+    "tOrgPePeP": Case(
+        EF,
+        N2,
+        [RETYPE, PREVIOUS, EDIT, PREVIOUS, EDIT, PREVIOUS, CONFIRM, CONFIRM],
+        [ORG, ZQT, ZQ],
+        8,
+    ),
+    "locTPePe": Case(
+        EF,
+        N2_LOCATION,
+        [RETYPE, PREVIOUS, EDIT, PREVIOUS, EDIT, CONFIRM],
+        [PERSON, ZQT, ZQ],
+        6,
     ),
     # [E] with the name as detected
     "ePe": Case(EF, N2, [EDIT, PREVIOUS, EDIT, CONFIRM], [ZQT, ZQ], 4),
@@ -615,6 +652,29 @@ EDIT_AFTER_TYPE = [
         {7: ZQT_LOCATION},
         id="T-edit-type-edit",
     ),
+    # Codex review 1, P3: the type kept is the one chosen with [T], whatever
+    # it is (ORG), and from a detected LOCATION too
+    pytest.param(
+        "efTOrgPE",
+        [_changed(ZQ, 0, "MODIFIED", (ZQT, ORG, 0, 21, CORRECTED)), VM_EF],
+        {},
+        id="T-org",
+    ),
+    pytest.param(
+        "efTOrgPEP",
+        [_changed(ZQ, 0, "CONFIRMED", (ZQT, ORG, 0, 21, CORRECTED)), VM_EF],
+        {5: _screen(ZQT, ZQ, ORG, f"ORG:{ZQT}")},
+        id="T-org-p",
+    ),
+    pytest.param(
+        "locTPE",
+        [
+            _changed(ZQ, 0, "MODIFIED", (ZQT, PERSON, 0, 21, CORRECTED)),
+            (VM, 25, 39, "CONFIRMED", VM, LOCATION, 25, 39, SPACY, None),
+        ],
+        {},
+        id="T-location-person",
+    ),
 ]
 
 
@@ -770,6 +830,35 @@ UNDO = [
         [True, False, True],
         {},
         id="U-back",
+    ),
+    # Codex review 1, P3: the undo keeps a type other than LOCATION (ORG),
+    # and PERSON chosen on a name detected as a place
+    pytest.param(
+        "tOrgPePe",
+        [_changed(ZQ, 0, "CONFIRMED", (ZQ, ORG, 0, 15, SPACY)), VM_EF],
+        UNDONE_TYPED_COUNTS,
+        [False, True],
+        {},
+        id="U-type-org",
+    ),
+    pytest.param(
+        "tOrgPePeP",
+        [_changed(ZQ, 0, "CONFIRMED", (ZQ, ORG, 0, 15, SPACY)), VM_EF],
+        UNDONE_TYPED_COUNTS,
+        [False, True],
+        {7: _screen(ZQ, ZQ, ORG, f"ORG:{ZQ}")},
+        id="U-type-org-p",
+    ),
+    pytest.param(
+        "locTPePe",
+        [
+            _changed(ZQ, 0, "CONFIRMED", (ZQ, PERSON, 0, 15, SPACY)),
+            (VM, 25, 39, "CONFIRMED", VM, LOCATION, 25, 39, SPACY, None),
+        ],
+        UNDONE_TYPED_COUNTS,
+        [False, True],
+        {},
+        id="U-location-person",
     ),
 ]
 
