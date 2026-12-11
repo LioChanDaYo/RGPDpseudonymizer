@@ -598,7 +598,12 @@ class ValidationWorkflow:
                             sent_back = self._apply_correction(session, group, new_text)
                             entity_groups[group_index + 1 : group_index + 1] = sent_back
                         else:
+                            # Story 20.3: the name as detected undoes a text
+                            # correction; each key undoes its own change, so a
+                            # type changed with [T] stays
                             for entity in group.occurrences:
+                                if new_text:
+                                    self._undo_correction(session, entity)
                                 session.mark_confirmed(entity)
                         group_index += 1
                         break
@@ -1220,9 +1225,18 @@ class ValidationWorkflow:
                 start_pos, end_pos = reached
             else:
                 start_pos, end_pos = self._locate_modified_span(text, entity, new_text)
+            # Story 20.3: the type the place's review sends, a type changed
+            # with [T] included, as [T] keeps a correction (Story 10.11, AC11)
+            review = session.get_entity_review(entity)
+            kept = (
+                review.modified_entity
+                if review is not None and review.modified_entity is not None
+                else entity
+            )
             modified_entity = replace(
                 entity,
                 text=new_text,
+                entity_type=kept.entity_type,
                 start_pos=start_pos,
                 end_pos=end_pos,
                 is_ambiguous=False,
@@ -1238,6 +1252,34 @@ class ValidationWorkflow:
             )
             for _, places in sorted(unreached.items())
         ]
+
+    @staticmethod
+    def _undo_correction(session: ValidationSession, entity: DetectedEntity) -> None:
+        """[E] with the name as detected (Story 20.3): a place whose review
+        sends a corrected text sends its detected entity again (its text,
+        span, cell and source), with the type a [T] gave it, if any. Recorded
+        as a modification, which removes a custom pseudonym set on the
+        corrected name (Story 10.11, Q-E). A place with no text correction is
+        left as it is."""
+        review = session.get_entity_review(entity)
+        if review is None:
+            return
+        sent = ValidationSession._sent_entity(review)
+        if (sent.text, sent.start_pos, sent.end_pos, sent.source) == (
+            entity.text,
+            entity.start_pos,
+            entity.end_pos,
+            entity.source,
+        ):
+            return
+        session.mark_modified(
+            entity,
+            (
+                entity
+                if sent.entity_type == entity.entity_type
+                else replace(entity, entity_type=sent.entity_type, is_ambiguous=False)
+            ),
+        )
 
     @staticmethod
     def _locate_modified_span(
