@@ -473,12 +473,22 @@ class Counts:
     export: tuple[list[Any], list[str]]
 
 
-def _counts(run: Run, db: Path, work: Path, *, batch: bool = False) -> Counts:
-    rows = len(run.written)
+def _processing(run: Run) -> list[str]:
+    """The « Validation complete. Processing N entities. » lines, one per
+    document reviewed."""
     processing = [
         line for line in _lines(run.shown) if line.startswith("Validation complete")
     ]
-    _pre(len(processing) == rows, f"one « Processing N » per document: {processing}")
+    _pre(
+        len(processing) == len(run.written),
+        f"one « Processing N » per document: {processing}",
+    )
+    return processing
+
+
+def _counts(run: Run, db: Path, work: Path, *, batch: bool = False) -> Counts:
+    rows = len(run.written)
+    processing = _processing(run)
     return Counts(
         processing,
         _result_lines(run, batch=batch),
@@ -898,9 +908,10 @@ class TestControls:
             db = _new_db(work)
             run = _process(work, db, step)
             names = _pseudonyms(db)
-            seen.append((_rows_of(db), run.written))
+            seen.append((_processing(run), _rows_of(db), run.written))
             expected.append(
                 (
+                    [_processing_line(3)],
                     sorted([(place, kind), (VM, PERSON), (ZQ, PERSON)]),
                     [
                         f"{names.get((ZQ, PERSON))} et {names.get((VM, PERSON))}"
@@ -939,9 +950,10 @@ class TestControls:
             db = _new_db(work)
             run = _process(work, db, step)
             names = _pseudonyms(db)
-            seen.append((_rows_of(db), run.written))
+            seen.append((_processing(run), _rows_of(db), run.written))
             expected.append(
                 (
+                    [_processing_line(3)],
                     sorted([(first, kind), (VM, PERSON)]),
                     [
                         f"{names.get((first, kind))} et {names.get((VM, PERSON))}"
@@ -965,7 +977,7 @@ class TestControls:
             db = _new_db(work)
             run = _process(work, db, step, pre=STORED)
             names = _pseudonyms(db)
-            seen.append((_rows_of(db), run.written))
+            seen.append((_processing(run), _rows_of(db), run.written))
             if label == "add":
                 text = (
                     f"{names.get((ZQ, PERSON))} et {names.get((VM, PERSON))}"
@@ -973,7 +985,8 @@ class TestControls:
                 )
             else:
                 text = f"{names.get(third)} et {names.get((VM, PERSON))} ont signé."
-            expected.append((sorted([third, (VM, PERSON), (ZQ, PERSON)]), [text]))
+            rows = sorted([third, (VM, PERSON), (ZQ, PERSON)])
+            expected.append(([_processing_line(2)], rows, [text]))
         assert seen == expected
 
     def test_files_csv(self, tmp_path: Path, db: Path) -> None:
@@ -986,7 +999,9 @@ class TestControls:
             f"{names.get((ZQ, PERSON))} et {names.get((VM, PERSON))}"
             f" ont signé à {names.get((TALBE, LOCATION))}."
         )
-        assert (_rows_of(db), [_written_csv(text) for text in run.written]) == (
+        written = [_written_csv(text) for text in run.written]
+        assert (_processing(run), _rows_of(db), written) == (
+            [_processing_line(3)],
             sorted([(TALBE, LOCATION), (VM, PERSON), (ZQ, PERSON)]),
             [[CSV_HEADER, [cell, "x"]]],
         )
@@ -1023,14 +1038,14 @@ class TestControls:
             columns == set(_COMPARED) | set(_NOT_COMPARED),
             f"the audit row's fields: {sorted(columns)}",
         )
-        fields = []
+        fields, processing = [], []
         for label, step in (
             ("plain", Step(TWO, N2, [SPACE, SPACE])),
             ("add", Step(ADD, N2, [*_ADD_THEN, SPACE], _ADD_LOC)),
         ):
             work = tmp_path / label
             db = _new_db(work)
-            _process(work, db, step)
+            processing.append(_processing(_process(work, db, step)))
             operations = _operations(db)
             _pre(len(operations) == 1, f"{len(operations)} PROCESS rows")
             values = {name: getattr(operations[0], name) for name in _COMPARED}
@@ -1039,7 +1054,8 @@ class TestControls:
             ]
             fields.append(values)
         plain, add = fields
-        assert (add, plain["operation_type"], plain["success"]) == (
+        assert (processing, add, plain["operation_type"], plain["success"]) == (
+            [[_processing_line(2)], [_processing_line(3)]],
             plain,
             "PROCESS",
             True,
