@@ -69,7 +69,7 @@ interface Entity {
 - `model_version`: str - Model version (e.g., fr_core_news_lg-3.7.0)
 - `theme_selected`: str - Pseudonym theme used
 - `user_modifications`: dict (JSON, optional) - Changes made in validation mode
-- `entity_count`: int - Total entities detected/processed
+- `entity_count`: int - Entities processed; for a successful PROCESS operation, the number of names replaced in the file, each place counted once
 - `processing_time_seconds`: float - Performance tracking (NFR1-2 validation)
 - `success`: bool - Operation completed without errors
 - `error_message`: str (optional) - Error details if failed

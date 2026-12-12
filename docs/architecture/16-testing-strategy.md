@@ -54,7 +54,7 @@ def test_reprocess_document_reuses_mappings(test_db, tmp_path):
 
     # First processing
     result1 = orchestrator.process_document("input.txt", "output1.txt")
-    assert result1.entities_detected == 2
+    assert result1.entities_detected == 2  # names replaced in the file, each place counted once
 
     # Second processing (same document)
     result2 = orchestrator.process_document("input.txt", "output2.txt")

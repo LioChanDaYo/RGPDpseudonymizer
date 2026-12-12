@@ -53,7 +53,7 @@ Dataclass returned by `DocumentProcessor.process_document()`:
 | `success` | `bool` | Whether processing completed successfully |
 | `input_file` | `str` | Input file path |
 | `output_file` | `str` | Output file path |
-| `entities_detected` | `int` | Total entities detected |
+| `entities_detected` | `int` | Number of names replaced in the file, each place counted once (`entities_new` + `entities_reused`) |
 | `entities_new` | `int` | Newly assigned pseudonyms |
 | `entities_reused` | `int` | Reused pseudonyms (idempotency) |
 | `processing_time_seconds` | `float` | Total processing time |
@@ -321,7 +321,7 @@ with open_database("mappings.db", "your-passphrase") as db_session:
 | `timestamp` | `datetime` | Operation timestamp |
 | `operation_type` | `str` | PROCESS, BATCH, VALIDATE, etc. |
 | `files_processed` | `list[str]` | JSON array of file paths |
-| `entity_count` | `int` | Entities processed |
+| `entity_count` | `int` | Entities processed; for a successful PROCESS operation, the number of names replaced in the file, each place counted once |
 | `processing_time_seconds` | `float` | Duration |
 | `success` | `bool` | Outcome |
 
@@ -561,7 +561,7 @@ result = processor.process_document(
 )
 
 if result.success:
-    print(f"Processed {result.entities_detected} entities")
+    print(f"Names replaced: {result.entities_detected}")
     print(f"New: {result.entities_new}, Reused: {result.entities_reused}")
     print(f"Time: {result.processing_time_seconds:.2f}s")
 else:
