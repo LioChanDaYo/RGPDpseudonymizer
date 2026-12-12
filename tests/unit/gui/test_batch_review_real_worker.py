@@ -328,10 +328,11 @@ def test_prev_then_validate_never_sends_to_waiting_doc(  # type: ignore[no-untyp
     assert record["notice"] is True
     assert record["stored_1_at_click"] is False
     table = batch.bs.summary_table
+    # Story 20.4 (Lionel, 2026-12-11): only the names actually replaced count
     assert [
         (table.item(r, 0).text(), table.item(r, 1).text(), table.item(r, 3).text())
         for r in range(table.rowCount())
-    ] == [("doc0.txt", "3", "Traité"), ("doc1.txt", "2", "Traité")]
+    ] == [("doc0.txt", "2", "Traité"), ("doc1.txt", "2", "Traité")]
 
 
 def test_batch_without_going_back_unchanged(  # type: ignore[no-untyped-def]
