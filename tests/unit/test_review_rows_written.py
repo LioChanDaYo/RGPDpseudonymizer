@@ -742,10 +742,10 @@ def test_written_group_shows_what_is_written(tmp_path: Path, draws: _Draws) -> N
     assert _changed(run.result) == []
 
 
-def test_audit_counts_every_entity_sent(tmp_path: Path, draws: _Draws) -> None:
-    """K4 (AC12, Lionel's Q5): S1 with the place first, every group
-    confirmed: the audit log's one PROCESS row counts the two entities
-    sent, though one is written."""
+def test_audit_counts_each_place_written(tmp_path: Path, draws: _Draws) -> None:
+    """K4 (AC12; Story 20.4, Lionel's answer of 2026-12-11): S1 with the
+    place first, every group confirmed: the audit log's one PROCESS row
+    counts the one place written."""
     db = _new_db(tmp_path)
     _text_cli(tmp_path, db, S1, S1_PLACE_FIRST)
     with open_database(db, PASSPHRASE) as session:
@@ -753,7 +753,7 @@ def test_audit_counts_every_entity_sent(tmp_path: Path, draws: _Draws) -> None:
             operation_type="PROCESS"
         )
         counts = [operation.entity_count for operation in operations]
-    assert counts == [2]
+    assert counts == [1]
 
 
 # --- T2 (after STOP B): the command line's lines C1 and C2 -------------------
