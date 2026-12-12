@@ -42,6 +42,7 @@ from pathlib import Path
 from typing import Any
 from unittest.mock import PropertyMock, patch
 
+import openpyxl
 import pytest
 import readchar
 from rich.console import Console, ConsoleDimensions
@@ -94,6 +95,11 @@ STORE = "Zorbal Quentrix signe."
 SENT = "MEZOR a signé. Mézor valide."
 CSV = "nom,lieu\nZorbal Quentrix et Vorlan Mestrix ont signé à Talbe.,x\n"
 CSV_HEADER = ["nom", "lieu"]
+# QA TEST-204-01: one text in two or three cells, each name at the same
+# position in every cell (a count by span that leaves the cell out merges them)
+CSV_ROWS = "nom,lieu\n" + f"{TWO},x\n" * 3
+CSV_ROWS_ADD = "nom,lieu\n" + f"{ADD},x\n" * 3
+XLSX_ROWS = [["nom", "lieu"], [TWO, "x"], [TWO, TWO]]
 
 # A name found: its text (a PERSON), or its text with its type
 Names = Sequence[str | tuple[str, str]]
@@ -274,6 +280,8 @@ class Step:
     names: Names
     keys: Sequence[str]
     typed: Sequence[str] = ()
+    # a workbook's rows, when the document is an ``.xlsx`` (``text`` unused)
+    rows: Sequence[Sequence[str]] = ()
 
 
 # A first ``process`` run that stores « Zorbal Quentrix » (the stored name)
@@ -308,7 +316,10 @@ def _cli(
         output = work / f"{stem}_out{suffix}"
         args = ["process", str(sources[0]), "--db", str(db), "-o", str(output)]
     for source, text in zip(sources, texts):
-        source.write_text(text, encoding="utf-8")
+        if suffix == ".xlsx":
+            _write_xlsx(source, step.rows)
+        else:
+            source.write_text(text, encoding="utf-8")
     pressed = Keys([ENTER, *step.keys])
     typed = Typed(step.typed)
     with ExitStack() as stack:
@@ -336,7 +347,28 @@ def _cli(
     else:
         outputs = [output] if output.is_file() else []
     _pre(len(outputs) == len(texts), f"{len(outputs)} output files written")
-    return Run(shown, [path.read_text(encoding="utf-8") for path in outputs])
+    return Run(shown, [_read_written(path) for path in outputs])
+
+
+def _write_xlsx(path: Path, rows: Sequence[Sequence[str]]) -> None:
+    workbook = openpyxl.Workbook()
+    sheet = workbook.active
+    _pre(sheet is not None, "a workbook with a sheet")
+    for row in rows:
+        sheet.append(list(row))
+    workbook.save(path)
+
+
+def _read_written(path: Path) -> str:
+    """The written text; a workbook's cells, one row per line."""
+    if path.suffix != ".xlsx":
+        return path.read_text(encoding="utf-8")
+    workbook = openpyxl.load_workbook(path)
+    return "\n".join(
+        ",".join(str(cell) for cell in row)
+        for sheet in workbook.worksheets
+        for row in sheet.iter_rows(values_only=True)
+    )
 
 
 def _process(
@@ -736,6 +768,45 @@ class TestProcessRun:
     ) -> None:
         run = _process(tmp_path, db, step, pre=pre, suffix=suffix)
         assert _counts(run, db, tmp_path) == expected
+
+    @pytest.mark.parametrize(
+        ("step", "suffix", "expected"),
+        [
+            pytest.param(
+                Step(CSV_ROWS, N2, [SPACE, SPACE]),
+                ".csv",
+                _expected([6], (6, 2, 4), [6]),
+                id="R-csv-cells",
+            ),
+            pytest.param(
+                Step(CSV_ROWS_ADD, N2, [*_ADD_THEN, SPACE], _ADD_LOC),
+                ".csv",
+                _expected([9], (9, 3, 6), [9]),
+                id="R-csv-cells-add",
+            ),
+            pytest.param(
+                Step("", N2, [SPACE, SPACE], rows=XLSX_ROWS),
+                ".xlsx",
+                _expected([6], (6, 2, 4), [6]),
+                id="R-xlsx-cells",
+            ),
+        ],
+    )
+    def test_spreadsheet_cells(
+        self, tmp_path: Path, db: Path, step: Step, suffix: str, expected: Counts
+    ) -> None:
+        """QA TEST-204-01: a spreadsheet whose names stand at the same
+        position in two or three cells: each cell's place counts, so «
+        Entities detected », the audit row, ``stats`` and ``export`` equal New
+        plus Reused."""
+        run = _process(tmp_path, db, step, suffix=suffix)
+        counts = _counts(run, db, tmp_path)
+        numbers = [int(line.rsplit(" ", 1)[1]) for line in counts.lines]
+        assert (counts, numbers[0], counts.audit[-1]) == (
+            expected,
+            numbers[1] + numbers[2],
+            numbers[1] + numbers[2],
+        )
 
 
 # ---------------------------------------------------------------------------
