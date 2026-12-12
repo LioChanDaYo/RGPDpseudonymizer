@@ -100,6 +100,12 @@ CSV_HEADER = ["nom", "lieu"]
 CSV_ROWS = "nom,lieu\n" + f"{TWO},x\n" * 3
 CSV_ROWS_ADD = "nom,lieu\n" + f"{ADD},x\n" * 3
 XLSX_ROWS = [["nom", "lieu"], [TWO, "x"], [TWO, TWO]]
+# Codex review 1, P3: « Zorbal Quentrix » at Sheet1!A2 and at Sheet2!A2 (a count
+# by cell address and span that leaves the sheet out merges them)
+XLSX_SHEETS = [
+    ("Sheet1", [["nom", "lieu"], [STORE, "x"]]),
+    ("Sheet2", [["nom", "lieu"], [STORE, "x"]]),
+]
 
 # A name found: its text (a PERSON), or its text with its type
 Names = Sequence[str | tuple[str, str]]
@@ -282,6 +288,8 @@ class Step:
     typed: Sequence[str] = ()
     # a workbook's rows, when the document is an ``.xlsx`` (``text`` unused)
     rows: Sequence[Sequence[str]] = ()
+    # a workbook of several sheets: (title, rows) each, in order
+    sheets: Sequence[tuple[str, Sequence[Sequence[str]]]] = ()
 
 
 # A first ``process`` run that stores « Zorbal Quentrix » (the stored name)
@@ -317,7 +325,7 @@ def _cli(
         args = ["process", str(sources[0]), "--db", str(db), "-o", str(output)]
     for source, text in zip(sources, texts):
         if suffix == ".xlsx":
-            _write_xlsx(source, step.rows)
+            _write_xlsx(source, step.sheets or [("Sheet", step.rows)])
         else:
             source.write_text(text, encoding="utf-8")
     pressed = Keys([ENTER, *step.keys])
@@ -350,12 +358,18 @@ def _cli(
     return Run(shown, [_read_written(path) for path in outputs])
 
 
-def _write_xlsx(path: Path, rows: Sequence[Sequence[str]]) -> None:
+def _write_xlsx(
+    path: Path, sheets: Sequence[tuple[str, Sequence[Sequence[str]]]]
+) -> None:
+    """A workbook of the sheets given, each with its title and rows."""
     workbook = openpyxl.Workbook()
-    sheet = workbook.active
-    _pre(sheet is not None, "a workbook with a sheet")
-    for row in rows:
-        sheet.append(list(row))
+    first = workbook.active
+    _pre(first is not None, "a workbook with a sheet")
+    workbook.remove(first)
+    for title, rows in sheets:
+        sheet = workbook.create_sheet(title)
+        for row in rows:
+            sheet.append(list(row))
     workbook.save(path)
 
 
@@ -790,15 +804,21 @@ class TestProcessRun:
                 _expected([6], (6, 2, 4), [6]),
                 id="R-xlsx-cells",
             ),
+            pytest.param(
+                Step("", [ZQ], [SPACE], sheets=XLSX_SHEETS),
+                ".xlsx",
+                _expected([2], (2, 1, 1), [2]),
+                id="R-xlsx-sheets",
+            ),
         ],
     )
     def test_spreadsheet_cells(
         self, tmp_path: Path, db: Path, step: Step, suffix: str, expected: Counts
     ) -> None:
-        """QA TEST-204-01: a spreadsheet whose names stand at the same
-        position in two or three cells: each cell's place counts, so «
-        Entities detected », the audit row, ``stats`` and ``export`` equal New
-        plus Reused."""
+        """QA TEST-204-01 and Codex review 1 (P3): a spreadsheet whose names
+        stand at the same position in two or three cells, or in two
+        worksheets: each cell's place counts, so « Entities detected », the
+        audit row, ``stats`` and ``export`` equal New plus Reused."""
         run = _process(tmp_path, db, step, suffix=suffix)
         counts = _counts(run, db, tmp_path)
         numbers = [int(line.rsplit(" ", 1)[1]) for line in counts.lines]
