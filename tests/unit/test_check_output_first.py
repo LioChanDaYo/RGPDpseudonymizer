@@ -1,0 +1,1689 @@
+"""The output is checked before the review (Story 21.1).
+
+A document whose output file cannot be written stops before its review, with
+the message today's writer gives, and saves nothing; the check leaves nothing
+behind and changes no existing file. ``write_excel``'s message carries no
+document text. Before the fix the review ran, the names were saved, and only
+then did the write fail.
+
+Written by the BMAD dev agent (Claude), before the fix. Six classes:
+- ``TestProcessCauses``: a real ``gdpr-pseudo process`` (Story 20.4's
+  harness) whose ``-o`` cannot be written;
+- ``TestTabularCauses``: the same with a ``.csv`` input and each tabular
+  writer;
+- ``TestBatch``: ``gdpr-pseudo batch`` (``--workers 1`` and ``--workers 2``
+  in this process), ``process_document(skip_validation=True)`` and the
+  parallel worker function;
+- ``TestLeak``: no cell text in ``write_excel``'s message;
+- ``TestCheckHelper``: ``file_handler.check_writable`` itself;
+- ``TestControls``: what does not change.
+
+The expected message of a cause is today's writer's for the same path (the
+oracle, ``_writer_message``), so each system's own words are compared. The
+detector is a stand-in that finds the invented names. Preconditions call
+``pytest.fail("PRE: ...")``, never ``assert``; a cause this system does not
+refuse is a ``pytest.skip`` with its reason. Every assert compares the whole
+value, except the leak's « not in » checks, which are the rule itself.
+Invented names only (Story 10.3a's rule). No child process, no Qt, no spaCy
+model.
+"""
+
+from __future__ import annotations
+
+import csv
+import dataclasses
+import io
+import json
+import os
+import random
+import re
+import secrets
+import stat
+import subprocess
+import sys
+import zipfile
+from collections.abc import Callable, Iterator, Sequence
+from contextlib import ExitStack
+from pathlib import Path
+from typing import Any
+from unittest.mock import PropertyMock, patch
+
+import openpyxl
+import pytest
+import readchar
+from rich.console import Console, ConsoleDimensions
+from rich.prompt import Confirm, Prompt
+from rich.text import Text
+from typer.testing import CliRunner
+
+from gdpr_pseudonymizer.cli.commands import batch as batch_module
+from gdpr_pseudonymizer.cli.main import app
+from gdpr_pseudonymizer.core import document_processor as processor_module
+from gdpr_pseudonymizer.core.document_processor import DocumentProcessor
+from gdpr_pseudonymizer.data.database import open_database
+from gdpr_pseudonymizer.data.models import Operation
+from gdpr_pseudonymizer.data.repositories.audit_repository import AuditRepository
+from gdpr_pseudonymizer.data.repositories.mapping_repository import (
+    SQLiteMappingRepository,
+)
+from gdpr_pseudonymizer.exceptions import FileProcessingError
+from gdpr_pseudonymizer.nlp.entity_detector import DetectedEntity
+from gdpr_pseudonymizer.utils import file_handler, tabular_writer
+from gdpr_pseudonymizer.utils.file_handler import get_file_extension, write_file
+from gdpr_pseudonymizer.utils.tabular_reader import CellData, TabularDocument
+from gdpr_pseudonymizer.validation.workflow import ADD_MISSED_NAME_QUESTION
+
+FIRST = pytest.mark.xfail(
+    strict=True,
+    raises=AssertionError,
+    reason="Story 21.1 tests first: the output is checked only at the write",
+)
+WINDOWS_DRIVE = pytest.mark.skipif(
+    sys.platform != "win32", reason="a drive letter exists only on Windows"
+)
+WINDOWS_CHAR = pytest.mark.skipif(
+    sys.platform != "win32",
+    reason="? is a valid file-name character on Linux and macOS",
+)
+WINDOWS_LOCK = pytest.mark.skipif(
+    sys.platform != "win32",
+    reason="a file held open refuses writing only on Windows",
+)
+WINDOWS_STREAM = pytest.mark.skipif(
+    sys.platform != "win32", reason="a named stream exists only on Windows (NTFS)"
+)
+
+PASSPHRASE = "Quentrix_Vornac_211!"
+ENV = {"GDPR_PSEUDO_PASSPHRASE": PASSPHRASE}
+PERSON = "PERSON"
+SPACY = "spacy"
+MODEL_NAME = "spacy"
+# The stand-in detector has no spaCy model: _get_model_version gives this
+MODEL_VERSION = "fr_core_news_lg-unknown"
+THEME = "neutral"
+SEED = 211
+
+ZQ = "Zorbal Quentrix"
+VM = "Vorlan Mestrix"
+BO = "Brindel Okaro"
+TV = "Tessaly Vornac"
+NAMES = (ZQ, VM, BO, TV)
+
+TWO = "Le contrat a été signé par Zorbal Quentrix et Vorlan Mestrix."
+B_TEXT = "Le rapport de Tessaly Vornac est arrivé hier."
+CSV1 = "Nom,Note\nZorbal Quentrix,a signé le contrat\nVorlan Mestrix,a refusé\n"
+CSV2 = CSV1 + "Brindel Okaro,nouveau\n"
+LEAK_CELL = "vu par Quillane\x01 hier"
+LEAK = f"Nom,Note\nZorbal Quentrix,{LEAK_CELL}\nVorlan Mestrix,a refusé\n"
+# The words of the leak's cell, none of which may reach a message
+LEAK_WORDS = ("Quillane", "vu par", "hier")
+# What an earlier output holds
+EARLIER = "contrat\n"
+
+ENTER = "\r"
+SPACE = " "
+QUIT = "q"
+MAX_KEYS = 60
+REVIEW = "Press Enter to begin validation review"
+_WIDE = ConsoleDimensions(400, 100)
+_ANSI = re.compile(r"\x1b\[[0-9;?]*[A-Za-z]")
+RESULT_LINES = ("• Entities detected:", "• New entities:", "• Reused entities:")
+_BATCH_LINE = re.compile(r"(Total|New|Reused) entities \d+")
+_STATS_LINE = re.compile(r"Entities (\d+)")
+_JSON_EVENTS = ("processing_error", "processing_failed")
+# The audit fields not compared (they differ on every run)
+_NOT_COMPARED = ("id", "timestamp", "processing_time_seconds")
+# The database's own files, left out of a folder's listing
+_DB_FILES = re.compile(r"mappings\.db(-wal|-shm|-journal)?$")
+
+
+# ---------------------------------------------------------------------------
+# Harness (Story 20.4's, test_count_each_place_written.py:153-300, 438-500)
+# ---------------------------------------------------------------------------
+
+
+def _pre(condition: bool, what: str) -> None:
+    """A precondition: a red failure on every leg, never an AssertionError."""
+    if not condition:
+        pytest.fail(f"PRE: {what}")
+
+
+@pytest.fixture(autouse=True)
+def _settings(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
+    """No user or project settings file is read or written."""
+    monkeypatch.setenv("HOME", str(tmp_path))
+    monkeypatch.setenv("USERPROFILE", str(tmp_path))
+    monkeypatch.chdir(tmp_path)
+    monkeypatch.setattr(
+        "gdpr_pseudonymizer.gui.config._config_path",
+        lambda: tmp_path / ".gdpr-pseudo.yaml",
+    )
+
+
+class Undo:
+    """What a case changed outside its files (a read-only flag, a refusing
+    folder, a file held open), undone at the latest when the case ends,
+    before ``tmp_path`` is cleaned."""
+
+    def __init__(self) -> None:
+        self._steps: list[Callable[[], None]] = []
+
+    def add(self, step: Callable[[], None]) -> Callable[[], None]:
+        """Register ``step``; returns a call that runs it once, now."""
+        done = [False]
+
+        def once() -> None:
+            if not done[0]:
+                done[0] = True
+                step()
+
+        self._steps.append(once)
+        return once
+
+    def all(self) -> None:
+        while self._steps:
+            self._steps.pop()()
+
+
+@pytest.fixture
+def undo() -> Iterator[Undo]:
+    steps = Undo()
+    try:
+        yield steps
+    finally:
+        steps.all()
+
+
+def _new_db(folder: Path) -> Path:
+    """A new database in ``folder``, made by the real ``init`` command."""
+    folder.mkdir(parents=True, exist_ok=True)
+    path = folder / "mappings.db"
+    result = CliRunner().invoke(
+        app, ["init", "--db", str(path)], env=ENV, catch_exceptions=False
+    )
+    _pre(result.exit_code == 0 and path.is_file(), "init made the database")
+    return path
+
+
+@pytest.fixture
+def db(tmp_path: Path) -> Path:
+    return _new_db(tmp_path / "base")
+
+
+@pytest.fixture
+def work(tmp_path: Path) -> Path:
+    """The folder of the documents and outputs (its listing is compared)."""
+    folder = tmp_path / "work"
+    folder.mkdir()
+    return folder
+
+
+class FakeDetector:
+    """Finds every occurrence of each invented name, as a PERSON, in the order
+    of the text."""
+
+    def detect_entities(self, text: str) -> list[DetectedEntity]:
+        found: list[DetectedEntity] = []
+        for name in NAMES:
+            start = text.find(name)
+            while start != -1:
+                found.append(
+                    DetectedEntity(
+                        text=name,
+                        entity_type=PERSON,
+                        start_pos=start,
+                        end_pos=start + len(name),
+                        confidence=0.9,
+                        source=SPACY,
+                    )
+                )
+                start = text.find(name, start + 1)
+        return sorted(found, key=lambda entity: entity.start_pos)
+
+
+def _detector(
+    stack: ExitStack, fake: FakeDetector | None = None, seed: int = SEED
+) -> None:
+    """The stand-in detector (on the class, so every processor of the run
+    gets it) and the seeded draws."""
+    detector = fake if fake is not None else FakeDetector()
+    stack.enter_context(
+        patch.object(DocumentProcessor, "_get_detector", new=lambda self: detector)
+    )
+    stack.enter_context(
+        patch.object(
+            DocumentProcessor,
+            "_detect_and_filter_entities",
+            new=lambda self, text, entity_type_filter=None: (
+                self._get_detector().detect_entities(text)
+            ),
+        )
+    )
+    stack.enter_context(patch.object(secrets, "choice", new=random.Random(seed).choice))
+
+
+class Keys:
+    """``readchar.readkey``: the keys given, then Space; every key counted.
+    ``on_first`` is called at the first key and its value kept (what the
+    folder holds while the review waits)."""
+
+    def __init__(
+        self, keys: Sequence[str] = (), on_first: Callable[[], Any] | None = None
+    ) -> None:
+        self.keys = list(keys)
+        self.read = 0
+        self.on_first = on_first
+        self.first: Any = None
+
+    def __call__(self) -> str:
+        if self.read == 0 and self.on_first is not None:
+            self.first = self.on_first()
+        self.read += 1
+        if self.read > MAX_KEYS:
+            raise RuntimeError("more keys read than a review needs")
+        return self.keys.pop(0) if self.keys else SPACE
+
+
+class Answers:
+    """``Confirm.ask``: no to Story 10.18's question, yes otherwise."""
+
+    def __call__(self, prompt: Any, *args: Any, **kwargs: Any) -> bool:
+        return str(prompt) != ADD_MISSED_NAME_QUESTION
+
+
+def _no_typing(prompt: Any, *args: Any, **kwargs: Any) -> str:
+    raise RuntimeError(f"no typed text expected: {prompt!r}")
+
+
+class _InProcessPool:
+    """``multiprocessing.Pool`` run in this process, so that the stand-in
+    detector reaches the workers (``test_stored_pseudonym_own_word.py``,
+    PO v1.4; PO 21.1, 2026-12-13)."""
+
+    def __init__(self, processes: int | None = None) -> None:
+        self.processes = processes
+
+    def __enter__(self) -> _InProcessPool:
+        return self
+
+    def __exit__(self, *exc: Any) -> None:
+        return None
+
+    def imap_unordered(self, func: Any, items: Any) -> Iterator[Any]:
+        return map(func, items)
+
+
+@dataclasses.dataclass
+class Run:
+    shown: str
+    exit_code: int
+    keys: int
+    json_errors: list[str]
+    # what Keys.on_first returned (None if no key was read)
+    first: Any = None
+
+
+def _json_errors(caplog: pytest.LogCaptureFixture) -> list[str]:
+    """The ``error`` of each ``processing_error`` and ``processing_failed``
+    JSON line of the run, in order. They are read from the log records the
+    lines are made of: under pytest the logging stream is not the
+    command's screen."""
+    errors: list[str] = []
+    for record in caplog.records:
+        try:
+            data = json.loads(record.getMessage())
+        except ValueError:
+            continue
+        if isinstance(data, dict) and data.get("event") in _JSON_EVENTS:
+            errors.append(data.get("error"))
+    return errors
+
+
+def _cli(
+    argv: Sequence[str],
+    caplog: pytest.LogCaptureFixture,
+    *,
+    keys: Sequence[str] = (),
+    on_first: Callable[[], Any] | None = None,
+    workers_2: bool = False,
+    extra: Sequence[Any] = (),
+) -> Run:
+    """One real command: Space at every key after those given, yes to every
+    question but Story 10.18's, a 400-column console, seeded draws."""
+    pressed = Keys(keys, on_first)
+    caplog.clear()
+    with ExitStack() as stack:
+        _detector(stack)
+        stack.enter_context(patch.object(readchar, "readkey", new=pressed))
+        stack.enter_context(patch.object(Prompt, "ask", new=_no_typing))
+        stack.enter_context(patch.object(Confirm, "ask", new=Answers()))
+        if workers_2:
+            stack.enter_context(patch.object(batch_module, "cpu_count", new=lambda: 4))
+            stack.enter_context(patch.object(batch_module, "Pool", new=_InProcessPool))
+        for item in extra:
+            stack.enter_context(item)
+        size = stack.enter_context(
+            patch.object(Console, "size", new_callable=PropertyMock)
+        )
+        size.return_value = _WIDE
+        result = CliRunner().invoke(app, list(argv), env=ENV, catch_exceptions=False)
+    return Run(
+        _ANSI.sub("", result.output),
+        result.exit_code,
+        pressed.read,
+        _json_errors(caplog),
+        pressed.first,
+    )
+
+
+def _process(db: Path, source: Path, output: Path | None = None) -> list[str]:
+    argv = ["process", str(source), "--db", str(db)]
+    return argv if output is None else [*argv, "-o", str(output)]
+
+
+def _batch(db: Path, folder: Path, out_folder: Path, workers: int) -> list[str]:
+    return [
+        "batch",
+        str(folder),
+        "--db",
+        str(db),
+        "-o",
+        str(out_folder),
+        "--workers",
+        str(workers),
+    ]
+
+
+def _lines(shown: str) -> list[str]:
+    """Each line without its border, its « ℹ️ » and runs of spaces."""
+    lines = []
+    for line in shown.splitlines():
+        text = line.strip().strip("│").strip()
+        text = re.sub(r"^ℹ️\s+", "", text)
+        lines.append(re.sub(r"\s{2,}", " ", text))
+    return lines
+
+
+def _error_line(run: Run) -> str:
+    """The whole « Error: » line, runs of spaces made one."""
+    found = [line for line in _lines(run.shown) if line.startswith("Error:")]
+    _pre(len(found) == 1, f"one « Error: » line: {run.shown!r}")
+    return found[0]
+
+
+def _error_shown(message: str) -> str:
+    """The « Error: » line `process` prints for ``message``
+    (`cli/commands/process.py`: `[bold]Error:[/bold] {message}`): Rich reads
+    a lowercase « [excel] » as markup and drops it, today as after the fix."""
+    return Text.from_markup(f"[bold]Error:[/bold] {message}").plain
+
+
+def _result_lines(run: Run, *, batch: bool = False) -> tuple[str, ...]:
+    """``process``: « • Entities detected: N », « • New entities: N », « •
+    Reused entities: N »; ``batch``: its summary's three totals."""
+    lines = _lines(run.shown)
+    if batch:
+        found = tuple(line for line in lines if _BATCH_LINE.fullmatch(line))
+    else:
+        found = tuple(line for line in lines if line.startswith(RESULT_LINES))
+    _pre(len(found) == 3, f"three result lines: {found!r}")
+    return found
+
+
+def _lines_of(detected: int, new: int, reused: int) -> tuple[str, ...]:
+    return tuple(
+        f"{label} {value}"
+        for label, value in zip(RESULT_LINES, (detected, new, reused))
+    )
+
+
+def _batch_lines_of(total: int, new: int, reused: int) -> tuple[str, ...]:
+    return (
+        f"Total entities {total}",
+        f"New entities {new}",
+        f"Reused entities {reused}",
+    )
+
+
+def _batch_errors(run: Run) -> list[str]:
+    """The lines under ``batch``'s « Errors: », without their « • »."""
+    lines = _lines(run.shown)
+    _pre(lines.count("Errors:") == 1, f"one « Errors: »: {run.shown!r}")
+    errors = []
+    for line in lines[lines.index("Errors:") + 1 :]:
+        if not line.startswith("• "):
+            break
+        errors.append(line[2:])
+    return errors
+
+
+def _processing(run: Run) -> list[str]:
+    """The « Validation complete. Processing N entities. » lines."""
+    return [
+        line for line in _lines(run.shown) if line.startswith("Validation complete")
+    ]
+
+
+def _processing_line(count: int) -> str:
+    noun = "entity" if count == 1 else "entities"
+    return f"Validation complete. Processing {count} {noun}."
+
+
+def _operations(db: Path) -> list[Operation]:
+    """The PROCESS rows of the audit log, oldest first."""
+    with open_database(str(db), PASSPHRASE) as session:
+        operations = AuditRepository(session.session).find_operations(
+            operation_type="PROCESS"
+        )
+    return sorted(operations, key=lambda operation: operation.timestamp)
+
+
+def _fields(operation: Operation) -> dict[str, Any]:
+    """Every field of an audit row but its id, time and duration."""
+    names = [
+        "operation_type",
+        "files_processed",
+        "user_modifications",
+        "model_name",
+        "model_version",
+        "theme_selected",
+        "entity_count",
+        "success",
+        "error_message",
+    ]
+    return {name: getattr(operation, name) for name in names}
+
+
+def _failure_row(source: Path, message: str, model: str = MODEL_VERSION) -> dict:
+    """The row of a failed write (``_handle_processing_error``)."""
+    return {
+        "operation_type": "PROCESS",
+        "files_processed": [str(source)],
+        "user_modifications": None,
+        "model_name": MODEL_NAME,
+        "model_version": model,
+        "theme_selected": THEME,
+        "entity_count": 0,
+        "success": False,
+        "error_message": message,
+    }
+
+
+def _success_row(source: Path, count: int) -> dict:
+    return {
+        "operation_type": "PROCESS",
+        "files_processed": [str(source)],
+        "user_modifications": None,
+        "model_name": MODEL_NAME,
+        "model_version": MODEL_VERSION,
+        "theme_selected": THEME,
+        "entity_count": count,
+        "success": True,
+        "error_message": None,
+    }
+
+
+def _stats(db: Path) -> int:
+    """The « Entities » value of ``gdpr-pseudo stats`` (Last Operation)."""
+    result = CliRunner().invoke(
+        app, ["stats", "--db", str(db)], env=ENV, catch_exceptions=False
+    )
+    shown = _ANSI.sub("", result.output)
+    found = [m for line in _lines(shown) if (m := _STATS_LINE.fullmatch(line))]
+    _pre(result.exit_code == 0 and len(found) == 1, f"one « Entities »: {shown!r}")
+    return int(found[0].group(1))
+
+
+def _stats_status(db: Path) -> str:
+    """The « Status » value of ``gdpr-pseudo stats`` (Last Operation)."""
+    with patch.object(Console, "size", new_callable=PropertyMock) as size:
+        size.return_value = _WIDE
+        result = CliRunner().invoke(
+            app, ["stats", "--db", str(db)], env=ENV, catch_exceptions=False
+        )
+    shown = _ANSI.sub("", result.output)
+    found = [line for line in _lines(shown) if line.startswith("Status ")]
+    _pre(result.exit_code == 0 and len(found) == 1, f"one « Status »: {shown!r}")
+    return found[0][len("Status ") :]
+
+
+def _export_rows(db: Path) -> tuple[list[dict], list[dict]]:
+    """The rows of ``gdpr-pseudo export`` to JSON and to CSV (newest first)."""
+    rows: dict[str, list[dict]] = {}
+    for kind in ("json", "csv"):
+        target = db.parent / f"audit.{kind}"
+        if target.exists():
+            target.unlink()
+        result = CliRunner().invoke(
+            app, ["export", str(target), "--db", str(db)], env=ENV
+        )
+        _pre(result.exit_code == 0 and target.is_file(), f"export to {kind}")
+        text = target.read_text(encoding="utf-8")
+        if kind == "json":
+            rows[kind] = list(json.loads(text)["operations"])
+        else:
+            rows[kind] = list(csv.DictReader(io.StringIO(text)))
+    return rows["json"], rows["csv"]
+
+
+def _export(db: Path) -> tuple[list[Any], list[str]]:
+    """``entity_count`` of each export row, JSON and CSV (newest first)."""
+    as_json, as_csv = _export_rows(db)
+    return (
+        [row["entity_count"] for row in as_json],
+        [row["entity_count"] for row in as_csv],
+    )
+
+
+def _mappings(db: Path) -> list[tuple[str, str, str]]:
+    """The sorted (full name, type, pseudonym) of every mapping row."""
+    with open_database(str(db), PASSPHRASE) as session:
+        rows = SQLiteMappingRepository(session).find_all()
+        return sorted(
+            (row.full_name, row.entity_type, row.pseudonym_full) for row in rows
+        )
+
+
+def _rows_of(db: Path) -> list[tuple[str, str]]:
+    return [(name, kind) for name, kind, _ in _mappings(db)]
+
+
+def _pseudonym(db: Path, name: str) -> str:
+    found = [pseudonym for full, _, pseudonym in _mappings(db) if full == name]
+    _pre(len(found) == 1, f"one row for {name!r}")
+    return found[0]
+
+
+def _listing(folder: Path) -> list[str]:
+    """The sorted relative paths under ``folder`` (a folder ends with « / »),
+    the database's files left out."""
+    items = []
+    for path in sorted(folder.rglob("*")):
+        relative = path.relative_to(folder).as_posix()
+        if _DB_FILES.search(path.name):
+            continue
+        items.append(relative + ("/" if path.is_dir() else ""))
+    return items
+
+
+def _signature(path: Path) -> tuple[int, bytes]:
+    """An existing file's modification time (ns) and bytes."""
+    return (path.stat().st_mtime_ns, path.read_bytes())
+
+
+# ---------------------------------------------------------------------------
+# The causes (each undone by ``undo``) and the oracle
+# ---------------------------------------------------------------------------
+
+
+def _not_root(what: str) -> None:
+    if os.name != "nt" and os.geteuid() == 0:  # type: ignore[attr-defined]
+        pytest.skip(f"root writes {what}")
+
+
+def _read_only(path: Path, undo: Undo) -> Callable[[], None]:
+    """An earlier output marked read-only; returns its undo."""
+    _not_root("a read-only file")
+    path.write_text(EARLIER, encoding="utf-8")
+    os.chmod(path, stat.S_IREAD)
+    back = undo.add(lambda: os.chmod(path, stat.S_IREAD | stat.S_IWRITE))
+    _pre(not os.access(path, os.W_OK), f"{path.name} is read-only")
+    return back
+
+
+def _refusing_folder(folder: Path, undo: Undo) -> Callable[[], None]:
+    """A folder that refuses writing: on Windows a deny ACL (as ``icacls
+    /deny <user>:(W)``), elsewhere ``chmod 555``; returns its undo."""
+    folder.mkdir()
+    if sys.platform == "win32":
+        user = os.environ.get("USERNAME", "")
+        _pre(bool(user), "USERNAME is set")
+        subprocess.run(
+            ["icacls", str(folder), "/deny", f"{user}:(W)"],
+            check=True,
+            capture_output=True,
+        )
+        return undo.add(
+            lambda: subprocess.run(
+                ["icacls", str(folder), "/remove:d", user],
+                check=True,
+                capture_output=True,
+            )
+        )
+    _not_root("into a folder of mode 555")
+    os.chmod(folder, 0o555)
+    return undo.add(lambda: os.chmod(folder, 0o755))
+
+
+def _held_open(path: Path, undo: Undo) -> Callable[[], None]:
+    """``path`` opened as Excel holds it (others may read it, nobody may
+    write it); returns the call that closes it (Windows only)."""
+    import ctypes
+
+    kernel32 = ctypes.WinDLL("kernel32", use_last_error=True)  # type: ignore[attr-defined]
+    kernel32.CreateFileW.restype = ctypes.c_void_p
+    kernel32.CreateFileW.argtypes = [
+        ctypes.c_wchar_p,
+        ctypes.c_uint32,
+        ctypes.c_uint32,
+        ctypes.c_void_p,
+        ctypes.c_uint32,
+        ctypes.c_uint32,
+        ctypes.c_void_p,
+    ]
+    kernel32.CloseHandle.argtypes = [ctypes.c_void_p]
+    # GENERIC_READ, FILE_SHARE_READ, OPEN_EXISTING
+    handle = kernel32.CreateFileW(str(path), 0x80000000, 1, None, 3, 0, None)
+    _pre(handle not in (None, ctypes.c_void_p(-1).value), f"{path.name} held open")
+    return undo.add(lambda: kernel32.CloseHandle(handle))
+
+
+def _free_drive() -> str:
+    """The first drive letter, from Z down to D, whose root does not exist."""
+    for letter in "ZYXWVUTSRQPONMLKJIHGFED":
+        if not os.path.exists(f"{letter}:\\"):
+            return letter
+    pytest.skip("every drive letter from D to Z exists")
+
+
+def _one_cell(value: str = "x", sheet: str = "Sheet1") -> TabularDocument:
+    return TabularDocument(
+        cells=[CellData(sheet, 1, 1, "A", value, f"{sheet}!A1")],
+        sheet_names=[sheet],
+        row_count=1,
+        column_count=1,
+        source_format="csv",
+    )
+
+
+def _remove_new(folder: Path, before: Sequence[str]) -> None:
+    """Remove what was made under ``folder`` since ``before``, deepest first."""
+    for relative in sorted(set(_listing(folder)) - set(before), reverse=True):
+        path = folder / relative.rstrip("/")
+        if path.is_dir():
+            path.rmdir()
+        else:
+            path.unlink()
+
+
+def _writer_message(output: Path, work: Path, *, tabular: bool = False) -> str:
+    """Today's message for ``output``: the writer the processor would use,
+    called on the same path, its error cleaned as the audit row cleans it.
+    What it made is removed. A system where it writes is a skip."""
+    before = _listing(work)
+    message = None
+    try:
+        if not tabular:
+            write_file(str(output), "x")
+        elif get_file_extension(str(output)) == ".xlsx":
+            tabular_writer.write_excel(_one_cell(), str(output))
+        elif get_file_extension(str(output)) == ".csv":
+            tabular_writer.write_csv(_one_cell(), str(output))
+        else:
+            tabular_writer.write_tabular_as_text(_one_cell(), str(output))
+    except Exception as error:  # noqa: BLE001 - the writer's own error is the oracle
+        message = DocumentProcessor._sanitize_error_message(error)
+    finally:
+        _remove_new(work, before)
+    if message is None:
+        pytest.skip(f"this system writes {output.name}: the cause does not refuse")
+    return message
+
+
+def _cleaned(message: str) -> str:
+    """A message as the audit row keeps it."""
+    return DocumentProcessor._sanitize_error_message(FileProcessingError(message))
+
+
+# ---------------------------------------------------------------------------
+# A refused output, run 1 and run 2 (Test Plan, « What every marked cause
+# case asserts »)
+# ---------------------------------------------------------------------------
+
+
+@dataclasses.dataclass
+class Cause:
+    source: Path
+    argv1: list[str]
+    output: Path
+    # undoes the cause before run 2
+    fixed_by: Callable[[], None]
+    argv2: list[str]
+    tabular: bool = False
+    # a patch for run 1 and the oracle (openpyxl not installed)
+    during: Callable[[], Any] | None = None
+    run2_keys: int = 3
+    run2_lines: tuple[str, ...] = _lines_of(2, 2, 0)
+
+
+def _refused(
+    work: Path, db: Path, caplog: pytest.LogCaptureFixture, cause: Cause
+) -> None:
+    rows_before = _mappings(db)
+    rows_audited = len(_operations(db))
+    existing = _signature(cause.output) if cause.output.is_file() else None
+    listing_before = _listing(work)
+    with ExitStack() as stack:
+        if cause.during is not None:
+            stack.enter_context(cause.during())
+        run1 = _cli(cause.argv1, caplog)
+        listing_after = _listing(work)
+        existing_after = _signature(cause.output) if existing is not None else None
+        oracle = _writer_message(cause.output, work, tabular=cause.tabular)
+    rows_after = _mappings(db)
+    new_rows = [_fields(op) for op in _operations(db)[rows_audited:]]
+
+    # 1. No review
+    assert (run1.keys, REVIEW in run1.shown) == (0, False)
+    # 2. Nothing saved
+    assert rows_after == rows_before
+    # 3. Today's message, on the screen and in the JSON lines
+    assert run1.exit_code == 1
+    assert _error_line(run1) == _error_shown(oracle)
+    assert run1.json_errors == [oracle, oracle]
+    # 4. One failure row, as a failed write gives it
+    assert new_rows == [_failure_row(cause.source, oracle)]
+    # 5. No existing file changed, nothing made or left
+    assert existing_after == existing
+    assert listing_after == listing_before
+
+    # 6. Run 2, the cause undone: the names are reviewed as new
+    cause.fixed_by()
+    run2 = _cli(cause.argv2, caplog)
+    _pre(run2.exit_code == 0, f"run 2 succeeded: {run2.shown!r}")
+    assert (run2.keys, _result_lines(run2)) == (cause.run2_keys, cause.run2_lines)
+
+
+def _text_source(work: Path, text: str = TWO, name: str = "doc.txt") -> Path:
+    source = work / name
+    source.write_text(text, encoding="utf-8")
+    return source
+
+
+def _csv_source(work: Path, text: str = CSV1, name: str = "tab.csv") -> Path:
+    source = work / name
+    source.write_text(text, encoding="utf-8")
+    return source
+
+
+# ---------------------------------------------------------------------------
+# TestProcessCauses (9 marked)
+# ---------------------------------------------------------------------------
+
+
+class TestProcessCauses:
+    """``gdpr-pseudo process`` whose ``-o`` cannot be written."""
+
+    @FIRST
+    def test_p_is_dir(
+        self, work: Path, db: Path, caplog: pytest.LogCaptureFixture
+    ) -> None:
+        source = _text_source(work)
+        folder = work / "resultats"
+        folder.mkdir()
+        fixed = work / "doc_out.txt"
+        _refused(
+            work,
+            db,
+            caplog,
+            Cause(
+                source,
+                _process(db, source, folder),
+                folder,
+                lambda: None,
+                _process(db, source, fixed),
+            ),
+        )
+
+    @FIRST
+    def test_p_read_only(
+        self, work: Path, db: Path, caplog: pytest.LogCaptureFixture, undo: Undo
+    ) -> None:
+        source = _text_source(work)
+        output = work / "doc_out.txt"
+        writable = _read_only(output, undo)
+        _refused(
+            work,
+            db,
+            caplog,
+            Cause(
+                source,
+                _process(db, source, output),
+                output,
+                writable,
+                _process(db, source, output),
+            ),
+        )
+
+    @FIRST
+    def test_p_acl(
+        self, work: Path, db: Path, caplog: pytest.LogCaptureFixture, undo: Undo
+    ) -> None:
+        source = _text_source(work)
+        output = work / "partage" / "doc_out.txt"
+        allowed = _refusing_folder(work / "partage", undo)
+        _refused(
+            work,
+            db,
+            caplog,
+            Cause(
+                source,
+                _process(db, source, output),
+                output,
+                allowed,
+                _process(db, source, output),
+            ),
+        )
+
+    @FIRST
+    def test_p_acl_new_folder(
+        self, work: Path, db: Path, caplog: pytest.LogCaptureFixture, undo: Undo
+    ) -> None:
+        source = _text_source(work)
+        output = work / "partage" / "nouveau" / "doc_out.txt"
+        allowed = _refusing_folder(work / "partage", undo)
+        _refused(
+            work,
+            db,
+            caplog,
+            Cause(
+                source,
+                _process(db, source, output),
+                output,
+                allowed,
+                _process(db, source, output),
+            ),
+        )
+
+    @FIRST
+    def test_p_parent_file(
+        self, work: Path, db: Path, caplog: pytest.LogCaptureFixture
+    ) -> None:
+        source = _text_source(work)
+        _refused(
+            work,
+            db,
+            caplog,
+            Cause(
+                source,
+                _process(db, source, source / "doc_out.txt"),
+                source / "doc_out.txt",
+                lambda: None,
+                _process(db, source, work / "doc_out.txt"),
+            ),
+        )
+
+    @WINDOWS_DRIVE
+    @FIRST
+    def test_p_no_drive(
+        self, work: Path, db: Path, caplog: pytest.LogCaptureFixture
+    ) -> None:
+        source = _text_source(work)
+        output = Path(f"{_free_drive()}:\\resultats\\doc_out.txt")
+        _refused(
+            work,
+            db,
+            caplog,
+            Cause(
+                source,
+                _process(db, source, output),
+                output,
+                lambda: None,
+                _process(db, source, work / "doc_out.txt"),
+            ),
+        )
+
+    @WINDOWS_CHAR
+    @FIRST
+    def test_p_bad_char(
+        self, work: Path, db: Path, caplog: pytest.LogCaptureFixture
+    ) -> None:
+        source = _text_source(work)
+        output = work / "doc_out?.txt"
+        _refused(
+            work,
+            db,
+            caplog,
+            Cause(
+                source,
+                _process(db, source, output),
+                output,
+                lambda: None,
+                _process(db, source, work / "doc_out.txt"),
+            ),
+        )
+
+    @WINDOWS_CHAR
+    @FIRST
+    def test_p_bad_char_new_folder(
+        self, work: Path, db: Path, caplog: pytest.LogCaptureFixture
+    ) -> None:
+        # Today the failed write leaves the empty folder « nouveau »; the
+        # listing assertion (5) holds no « nouveau » after the fix
+        source = _text_source(work)
+        output = work / "nouveau" / "doc_out?.txt"
+        _refused(
+            work,
+            db,
+            caplog,
+            Cause(
+                source,
+                _process(db, source, output),
+                output,
+                lambda: None,
+                _process(db, source, work / "doc_out.txt"),
+            ),
+        )
+
+    @WINDOWS_LOCK
+    @FIRST
+    def test_p_locked(
+        self, work: Path, db: Path, caplog: pytest.LogCaptureFixture, undo: Undo
+    ) -> None:
+        source = _text_source(work)
+        output = work / "doc_out.txt"
+        output.write_text(EARLIER, encoding="utf-8")
+        closed = _held_open(output, undo)
+        _refused(
+            work,
+            db,
+            caplog,
+            Cause(
+                source,
+                _process(db, source, output),
+                output,
+                closed,
+                _process(db, source, output),
+            ),
+        )
+
+
+# ---------------------------------------------------------------------------
+# TestTabularCauses (7 marked)
+# ---------------------------------------------------------------------------
+
+
+class TestTabularCauses:
+    """``gdpr-pseudo process`` on a ``.csv`` whose ``-o`` cannot be written,
+    for each tabular writer."""
+
+    def _folder(
+        self, work: Path, db: Path, caplog: pytest.LogCaptureFixture, name: str
+    ) -> None:
+        source = _csv_source(work)
+        folder = work / name
+        folder.mkdir()
+        fixed = work / ("tab_out" + Path(name).suffix)
+        _refused(
+            work,
+            db,
+            caplog,
+            Cause(
+                source,
+                _process(db, source, folder),
+                folder,
+                lambda: None,
+                _process(db, source, fixed),
+                tabular=True,
+            ),
+        )
+
+    @FIRST
+    def test_t_csv_folder(
+        self, work: Path, db: Path, caplog: pytest.LogCaptureFixture
+    ) -> None:
+        self._folder(work, db, caplog, "dossier.csv")
+
+    @FIRST
+    def test_t_xlsx_folder(
+        self, work: Path, db: Path, caplog: pytest.LogCaptureFixture
+    ) -> None:
+        self._folder(work, db, caplog, "dossier.xlsx")
+
+    @FIRST
+    def test_t_txt_folder(
+        self, work: Path, db: Path, caplog: pytest.LogCaptureFixture
+    ) -> None:
+        self._folder(work, db, caplog, "dossier.txt")
+
+    @FIRST
+    def test_t_csv_parent_file(
+        self, work: Path, db: Path, caplog: pytest.LogCaptureFixture
+    ) -> None:
+        # The tabular writers make their folders before their try: the
+        # folder error goes out bare (« FileExistsError: … »)
+        source = _csv_source(work)
+        output = source / "out.csv"
+        _refused(
+            work,
+            db,
+            caplog,
+            Cause(
+                source,
+                _process(db, source, output),
+                output,
+                lambda: None,
+                _process(db, source, work / "tab_out.csv"),
+                tabular=True,
+            ),
+        )
+
+    @FIRST
+    def test_t_no_openpyxl(
+        self, work: Path, db: Path, caplog: pytest.LogCaptureFixture
+    ) -> None:
+        source = _csv_source(work)
+        output = work / "tab_out.xlsx"
+        _refused(
+            work,
+            db,
+            caplog,
+            Cause(
+                source,
+                _process(db, source, output),
+                output,
+                lambda: None,
+                _process(db, source, output),
+                tabular=True,
+                during=lambda: patch.object(tabular_writer, "HAS_OPENPYXL", False),
+            ),
+        )
+
+    def _locked(
+        self,
+        work: Path,
+        db: Path,
+        caplog: pytest.LogCaptureFixture,
+        undo: Undo,
+        output: Path | None,
+    ) -> None:
+        """CSV1 run once; its output held open; CSV2 (a new name) run again;
+        after closing, run again: the new name reviewed."""
+        source = _csv_source(work)
+        written = output if output is not None else work / "tab_pseudonymized.csv"
+        first = _cli(_process(db, source, output), caplog)
+        _pre(first.exit_code == 0 and written.is_file(), "the first run wrote")
+        _pre(_rows_of(db) == [(VM, PERSON), (ZQ, PERSON)], "two rows saved")
+        source.write_text(CSV2, encoding="utf-8")
+        closed = _held_open(written, undo)
+        _refused(
+            work,
+            db,
+            caplog,
+            Cause(
+                source,
+                _process(db, source, output),
+                written,
+                closed,
+                _process(db, source, output),
+                tabular=True,
+                run2_keys=2,
+                run2_lines=_lines_of(3, 1, 2),
+            ),
+        )
+
+    @WINDOWS_LOCK
+    @FIRST
+    def test_t_csv_locked(
+        self, work: Path, db: Path, caplog: pytest.LogCaptureFixture, undo: Undo
+    ) -> None:
+        self._locked(work, db, caplog, undo, None)
+
+    @WINDOWS_LOCK
+    @FIRST
+    def test_t_xlsx_locked(
+        self, work: Path, db: Path, caplog: pytest.LogCaptureFixture, undo: Undo
+    ) -> None:
+        self._locked(work, db, caplog, undo, work / "tab_out.xlsx")
+
+
+# ---------------------------------------------------------------------------
+# TestBatch (5 marked)
+# ---------------------------------------------------------------------------
+
+
+def _batch_folders(work: Path) -> tuple[Path, Path, Path, Path]:
+    """docs/a.txt (TWO), docs/b.txt (B_TEXT) and the output folder sortie."""
+    folder = work / "docs"
+    folder.mkdir()
+    a, b = folder / "a.txt", folder / "b.txt"
+    a.write_text(TWO, encoding="utf-8")
+    b.write_text(B_TEXT, encoding="utf-8")
+    out_folder = work / "sortie"
+    out_folder.mkdir()
+    return folder, a, b, out_folder
+
+
+class TestBatch:
+    """``gdpr-pseudo batch`` and the paths without review."""
+
+    def _batch(
+        self,
+        work: Path,
+        db: Path,
+        caplog: pytest.LogCaptureFixture,
+        undo: Undo,
+        *,
+        workers: int,
+        locked: bool,
+    ) -> None:
+        folder, a, b, out_folder = _batch_folders(work)
+        a_out = out_folder / "a_pseudonymized.txt"
+        if locked:
+            a_out.write_text(EARLIER, encoding="utf-8")
+            fixed = _held_open(a_out, undo)
+        else:
+            fixed = _read_only(a_out, undo)
+        run1 = _cli(
+            _batch(db, folder, out_folder, workers), caplog, workers_2=workers == 2
+        )
+        if workers == 2:
+            _pre("Using 2 worker processes" in run1.shown, "the parallel path ran")
+        _pre(run1.exit_code == 1, f"run 1 exit code {run1.exit_code}")
+        oracle = _writer_message(a_out, work)
+        rows = _rows_of(db)
+        audit = [_fields(op) for op in _operations(db)]
+        b_written = (out_folder / "b_pseudonymized.txt").is_file()
+
+        # Keys: b's only (Enter, Space); none in parallel mode
+        assert run1.keys == (2 if workers == 1 else 0)
+        assert rows == [(TV, PERSON)]
+        assert _batch_errors(run1) == [f"a.txt: {oracle}"]
+        assert audit == [_failure_row(a, oracle), _success_row(b, 1)]
+        assert b_written
+
+        fixed()
+        run2 = _cli(
+            _batch(db, folder, out_folder, workers), caplog, workers_2=workers == 2
+        )
+        _pre(run2.exit_code == 0, f"run 2 succeeded: {run2.shown!r}")
+        assert _result_lines(run2, batch=True) == _batch_lines_of(3, 2, 1)
+
+    @FIRST
+    def test_b_workers_1(
+        self, work: Path, db: Path, caplog: pytest.LogCaptureFixture, undo: Undo
+    ) -> None:
+        self._batch(work, db, caplog, undo, workers=1, locked=False)
+
+    @WINDOWS_LOCK
+    @FIRST
+    def test_b_workers_1_locked(
+        self, work: Path, db: Path, caplog: pytest.LogCaptureFixture, undo: Undo
+    ) -> None:
+        self._batch(work, db, caplog, undo, workers=1, locked=True)
+
+    @FIRST
+    def test_b_workers_2(
+        self, work: Path, db: Path, caplog: pytest.LogCaptureFixture, undo: Undo
+    ) -> None:
+        self._batch(work, db, caplog, undo, workers=2, locked=False)
+
+    @FIRST
+    def test_n_without_review(self, work: Path, db: Path, undo: Undo) -> None:
+        source = _text_source(work)
+        output = work / "doc_out.txt"
+        _read_only(output, undo)
+        with ExitStack() as stack:
+            _detector(stack)
+            result = DocumentProcessor(
+                db_path=str(db), passphrase=PASSPHRASE
+            ).process_document(str(source), str(output), skip_validation=True)
+        oracle = _writer_message(output, work)
+
+        assert _rows_of(db) == []
+        assert (result.success, result.error_message) == (False, oracle)
+
+    @FIRST
+    def test_n_parallel_worker(self, work: Path, db: Path, undo: Undo) -> None:
+        source = _text_source(work)
+        output = work / "doc_out.txt"
+        _read_only(output, undo)
+        with ExitStack() as stack:
+            _detector(stack)
+            found = batch_module._process_single_document_worker(
+                (str(source), str(output), str(db), PASSPHRASE, THEME, SPACY, None)
+            )
+        oracle = _writer_message(output, work)
+        found.pop("processing_time", None)
+
+        assert _rows_of(db) == []
+        assert found == {
+            "success": False,
+            "file": str(source),
+            "entities_detected": 0,
+            "entities_new": 0,
+            "entities_reused": 0,
+            "error": oracle,
+            "own_word_rows": 0,
+        }
+
+
+# ---------------------------------------------------------------------------
+# TestLeak (3 marked)
+# ---------------------------------------------------------------------------
+
+
+class TestLeak:
+    """``write_excel``'s message carries no cell text."""
+
+    @FIRST
+    def test_l_csv_to_xlsx(
+        self, work: Path, db: Path, caplog: pytest.LogCaptureFixture
+    ) -> None:
+        source = _csv_source(work, LEAK, "leak.csv")
+        output = work / "tab_out.xlsx"
+        run = _cli(_process(db, source, output), caplog)
+        _pre(run.exit_code == 1, f"exit code {run.exit_code}")
+        operations = _operations(db)
+        _pre(len(operations) == 1, "one audit row")
+        audit = operations[0].error_message or ""
+        status = _stats_status(db)
+        as_json, as_csv = _export_rows(db)
+        places = {
+            "Error:": _error_line(run),
+            "JSON": " ".join(run.json_errors),
+            "audit": audit,
+            "stats": status,
+            "export JSON": " ".join(str(row["error_message"]) for row in as_json),
+            "export CSV": " ".join(row["error_message"] for row in as_csv),
+        }
+
+        for where, text in places.items():
+            for word in LEAK_WORDS:
+                assert word not in text, f"{word!r} in {where}"
+        expected = _cleaned(f"Cannot write Excel file {output}: IllegalCharacterError")
+        assert audit == expected
+        assert _error_line(run) == _error_shown(expected)
+        assert run.json_errors == [expected, expected]
+        # Known limitations 3: the run is still reviewed and its names saved
+        assert _rows_of(db) == [(VM, PERSON), (ZQ, PERSON)]
+
+    @FIRST
+    def test_l_writer_cell(self, work: Path) -> None:
+        output = work / "tab_out.xlsx"
+        with pytest.raises(FileProcessingError) as raised:
+            tabular_writer.write_excel(_one_cell(LEAK_CELL), str(output))
+
+        assert str(raised.value) == (
+            f"Cannot write Excel file {output}: IllegalCharacterError"
+        )
+
+    @FIRST
+    def test_l_writer_any(self, work: Path) -> None:
+        output = work / "tab_out.xlsx"
+        refused = ValueError("vu par Quillane hier")
+        with patch.object(openpyxl.Workbook, "save", side_effect=refused):
+            with pytest.raises(FileProcessingError) as raised:
+                tabular_writer.write_excel(_one_cell(), str(output))
+
+        assert str(raised.value) == f"Cannot write Excel file {output}: ValueError"
+
+
+# ---------------------------------------------------------------------------
+# TestCheckHelper (4 marked)
+# ---------------------------------------------------------------------------
+
+
+def _check(path: Path) -> None:
+    """``file_handler.check_writable(path)``; its presence is asserted first
+    (the AssertionError before the fix)."""
+    assert hasattr(file_handler, "check_writable"), "no file_handler.check_writable"
+    getattr(file_handler, "check_writable")(str(path))
+
+
+class TestCheckHelper:
+    """The check itself: it changes no existing file and leaves nothing."""
+
+    @FIRST
+    def test_h_existing(self, work: Path) -> None:
+        output = work / "doc_out.txt"
+        output.write_text(EARLIER, encoding="utf-8")
+        before, listing = _signature(output), _listing(work)
+
+        _check(output)
+
+        assert _signature(output) == before
+        assert _listing(work) == listing
+
+    @FIRST
+    def test_h_new(self, work: Path) -> None:
+        listing = _listing(work)
+
+        _check(work / "doc_out.txt")
+
+        assert _listing(work) == listing
+
+    @FIRST
+    def test_h_new_folders(self, work: Path) -> None:
+        listing = _listing(work)
+
+        _check(work / "nouveau" / "sous" / "doc_out.txt")
+
+        assert _listing(work) == listing
+
+    @WINDOWS_LOCK
+    @FIRST
+    def test_h_locked(self, work: Path, undo: Undo) -> None:
+        output = work / "doc_out.txt"
+        output.write_text(EARLIER, encoding="utf-8")
+        before = _signature(output)
+        _held_open(output, undo)
+
+        with pytest.raises(FileProcessingError) as raised:
+            _check(output)
+
+        assert str(raised.value) == f"Permission denied: {output}"
+        assert _signature(output) == before
+
+
+# ---------------------------------------------------------------------------
+# TestControls (16; pass before and after the fix)
+# ---------------------------------------------------------------------------
+
+
+def _written_two(db: Path) -> str:
+    return (
+        f"Le contrat a été signé par {_pseudonym(db, ZQ)} " f"et {_pseudonym(db, VM)}."
+    )
+
+
+def _written_rows(db: Path) -> list[list[str]]:
+    return [
+        ["Nom", "Note"],
+        [_pseudonym(db, ZQ), "a signé le contrat"],
+        [_pseudonym(db, VM), "a refusé"],
+    ]
+
+
+class TestControls:
+    """What the fix does not change."""
+
+    def _ok_process(
+        self,
+        work: Path,
+        db: Path,
+        caplog: pytest.LogCaptureFixture,
+        output: Path,
+        on_first: Callable[[], Any] | None = None,
+    ) -> Run:
+        """A successful ``process`` of TWO: every channel as today."""
+        source = _text_source(work)
+        run = _cli(_process(db, source, output), caplog, on_first=on_first)
+        _pre(run.exit_code == 0, f"exit code {run.exit_code}: {run.shown!r}")
+
+        assert run.keys == 3
+        assert _result_lines(run) == _lines_of(2, 2, 0)
+        assert _processing(run) == [_processing_line(2)]
+        assert _rows_of(db) == [(VM, PERSON), (ZQ, PERSON)]
+        assert output.read_text(encoding="utf-8") == _written_two(db)
+        assert [_fields(op) for op in _operations(db)] == [_success_row(source, 2)]
+        assert _stats(db) == 2
+        assert _export(db) == ([2], ["2"])
+        return run
+
+    def test_c_process(
+        self, work: Path, db: Path, caplog: pytest.LogCaptureFixture
+    ) -> None:
+        self._ok_process(work, db, caplog, work / "doc_out.txt")
+
+    def test_c_existing_output(
+        self, work: Path, db: Path, caplog: pytest.LogCaptureFixture
+    ) -> None:
+        output = work / "doc_out.txt"
+        output.write_text(EARLIER, encoding="utf-8")
+        before = _signature(output)
+
+        run = self._ok_process(
+            work, db, caplog, output, on_first=lambda: _signature(output)
+        )
+
+        # While the review waits, the earlier output is as it was
+        assert run.first == before
+
+    def test_c_new_folders(
+        self, work: Path, db: Path, caplog: pytest.LogCaptureFixture
+    ) -> None:
+        output = work / "nouveau" / "sous" / "doc_out.txt"
+
+        run = self._ok_process(
+            work, db, caplog, output, on_first=lambda: (work / "nouveau").exists()
+        )
+
+        # While the review waits, no folder is there
+        assert run.first is False
+
+    def test_c_quit(
+        self, work: Path, db: Path, caplog: pytest.LogCaptureFixture
+    ) -> None:
+        source = _text_source(work)
+        output = work / "nouveau" / "sous" / "doc_out.txt"
+        listing = _listing(work)
+
+        run = _cli(_process(db, source, output), caplog, keys=[ENTER, QUIT])
+
+        assert run.exit_code == 0
+        assert "Processing cancelled by user" in _lines(run.shown)
+        assert _mappings(db) == []
+        assert _operations(db) == []
+        assert _listing(work) == listing
+
+    def _ok_tabular(
+        self, work: Path, db: Path, caplog: pytest.LogCaptureFixture, output: Path
+    ) -> None:
+        source = _csv_source(work)
+        run = _cli(_process(db, source, output), caplog)
+        _pre(run.exit_code == 0, f"exit code {run.exit_code}: {run.shown!r}")
+
+        assert run.keys == 3
+        assert _result_lines(run) == _lines_of(2, 2, 0)
+        assert _processing(run) == [_processing_line(2)]
+        assert _rows_of(db) == [(VM, PERSON), (ZQ, PERSON)]
+        assert [_fields(op) for op in _operations(db)] == [_success_row(source, 2)]
+        assert _stats(db) == 2
+        assert _export(db) == ([2], ["2"])
+
+    def test_c_csv(
+        self, work: Path, db: Path, caplog: pytest.LogCaptureFixture
+    ) -> None:
+        output = work / "tab_out.csv"
+        self._ok_tabular(work, db, caplog, output)
+        with open(output, encoding="utf-8", newline="") as handle:
+            assert list(csv.reader(handle)) == _written_rows(db)
+
+    def test_c_xlsx(
+        self, work: Path, db: Path, caplog: pytest.LogCaptureFixture
+    ) -> None:
+        output = work / "tab_out.xlsx"
+        self._ok_tabular(work, db, caplog, output)
+        workbook = openpyxl.load_workbook(output)
+        try:
+            cells = [
+                [str(cell) for cell in row]
+                for sheet in workbook.worksheets
+                for row in sheet.iter_rows(values_only=True)
+            ]
+        finally:
+            workbook.close()
+        assert cells == _written_rows(db)
+
+    def test_c_csv_txt(
+        self, work: Path, db: Path, caplog: pytest.LogCaptureFixture
+    ) -> None:
+        output = work / "tab_out.txt"
+        self._ok_tabular(work, db, caplog, output)
+        assert output.read_text(encoding="utf-8") == "\n".join(
+            "\t".join(row) for row in _written_rows(db)
+        )
+
+    def _ok_batch(
+        self, work: Path, db: Path, caplog: pytest.LogCaptureFixture, workers: int
+    ) -> None:
+        folder, a, b, out_folder = _batch_folders(work)
+        run = _cli(
+            _batch(db, folder, out_folder, workers), caplog, workers_2=workers == 2
+        )
+        _pre(run.exit_code == 0, f"exit code {run.exit_code}: {run.shown!r}")
+        if workers == 2:
+            _pre("Using 2 worker processes" in run.shown, "the parallel path ran")
+
+        assert run.keys == (3 + 2 if workers == 1 else 0)
+        assert _result_lines(run, batch=True) == _batch_lines_of(3, 3, 0)
+        assert _processing(run) == (
+            [_processing_line(2), _processing_line(1)] if workers == 1 else []
+        )
+        assert _rows_of(db) == [(TV, PERSON), (VM, PERSON), (ZQ, PERSON)]
+        assert (out_folder / "a_pseudonymized.txt").read_text(
+            encoding="utf-8"
+        ) == _written_two(db)
+        assert (out_folder / "b_pseudonymized.txt").read_text(encoding="utf-8") == (
+            f"Le rapport de {_pseudonym(db, TV)} est arrivé hier."
+        )
+        audit = sorted(
+            (_fields(op) for op in _operations(db)),
+            key=lambda row: row["files_processed"],
+        )
+        assert audit == [_success_row(a, 2), _success_row(b, 1)]
+        # a then b (the in-process pool keeps the order): b's row is the last
+        assert _stats(db) == 1
+        assert _export(db) == ([1, 2], ["1", "2"])
+
+    def test_c_batch(
+        self, work: Path, db: Path, caplog: pytest.LogCaptureFixture
+    ) -> None:
+        self._ok_batch(work, db, caplog, 1)
+
+    def test_c_batch_workers_2(
+        self, work: Path, db: Path, caplog: pytest.LogCaptureFixture
+    ) -> None:
+        self._ok_batch(work, db, caplog, 2)
+
+    def test_c_without_review(self, work: Path, db: Path) -> None:
+        source = _text_source(work)
+        output = work / "doc_out.txt"
+        with ExitStack() as stack:
+            _detector(stack)
+            result = DocumentProcessor(
+                db_path=str(db), passphrase=PASSPHRASE
+            ).process_document(str(source), str(output), skip_validation=True)
+
+        assert result.success is True
+        assert (
+            result.entities_detected,
+            result.entities_new,
+            result.entities_reused,
+        ) == (2, 2, 0)
+        assert output.read_text(encoding="utf-8") == _written_two(db)
+
+    def test_c_fail_after(
+        self, work: Path, db: Path, caplog: pytest.LogCaptureFixture
+    ) -> None:
+        # The writer refuses after the check (Known limitations 2): as today
+        source = _text_source(work)
+        refused = patch.object(
+            processor_module, "write_file", side_effect=OSError("test refusal")
+        )
+        run = _cli(_process(db, source, work / "doc_out.txt"), caplog, extra=[refused])
+
+        assert run.exit_code == 1
+        assert _rows_of(db) == [(VM, PERSON), (ZQ, PERSON)]
+        assert [_fields(op) for op in _operations(db)] == [
+            _failure_row(source, "OSError: test refusal")
+        ]
+
+    def test_c_row_model(self, work: Path, db: Path) -> None:
+        # The model loads at the first detection: a check after it keeps the
+        # failure row's model version (Context 4)
+        source = _text_source(work)
+        folder = work / "resultats"
+        folder.mkdir()
+        detector = _LoadingDetector()
+        with ExitStack() as stack:
+            _detector(stack, detector)
+            result = DocumentProcessor(
+                db_path=str(db), passphrase=PASSPHRASE
+            ).process_document(str(source), str(folder), skip_validation=True)
+        _pre(result.success is False, "the write to a folder failed")
+        operations = _operations(db)
+        _pre(len(operations) == 1, "one audit row")
+
+        assert operations[0].model_version == "fr_core_news_lg-3.8.0"
+
+    @WINDOWS_STREAM
+    def test_c_colon(
+        self, work: Path, db: Path, caplog: pytest.LogCaptureFixture
+    ) -> None:
+        # Known limitations 4: a named stream of a 0-byte « doc_out »
+        source = _text_source(work)
+        run = _cli(_process(db, source, work / "doc_out:v2.txt"), caplog)
+
+        assert run.exit_code == 0
+        assert "✓ Processing Successful" in _lines(run.shown)
+        assert (work / "doc_out").is_file()
+        assert (work / "doc_out").stat().st_size == 0
+
+    def test_c_writer_oserror(self, work: Path) -> None:
+        output = work / "tab_out.xlsx"
+        refused = PermissionError(13, "Permission denied", str(output))
+        with patch.object(openpyxl.Workbook, "save", side_effect=refused):
+            with pytest.raises(FileProcessingError) as raised:
+                tabular_writer.write_excel(_one_cell(), str(output))
+
+        # An OSError keeps today's text, the file name as Python gives it
+        assert str(raised.value) == f"Cannot write Excel file {output}: {refused}"
+
+    def test_c_writer_sheet(self, work: Path) -> None:
+        output = work / "tab_out.xlsx"
+        with pytest.raises(FileProcessingError) as raised:
+            tabular_writer.write_excel(_one_cell(sheet="Quillane?"), str(output))
+
+        assert "Quillane" not in str(raised.value)
+
+    def test_c_xlsx_input(
+        self, work: Path, db: Path, caplog: pytest.LogCaptureFixture
+    ) -> None:
+        # An .xlsx input whose XML holds U+0001 itself fails at the read,
+        # with a message that holds no cell text (Context 7)
+        seed = work / "seed.xlsx"
+        workbook = openpyxl.Workbook()
+        sheet = workbook.active
+        _pre(sheet is not None, "a workbook with a sheet")
+        sheet.append(["Nom", "Note"])
+        sheet.append([ZQ, "vu par Quillane CTLX hier"])
+        workbook.save(seed)
+        source = work / "tab.xlsx"
+        with zipfile.ZipFile(seed) as old, zipfile.ZipFile(source, "w") as new:
+            for item in old.infolist():
+                new.writestr(item, old.read(item.filename).replace(b"CTLX", b"\x01"))
+        seed.unlink()
+
+        run = _cli(_process(db, source), caplog)
+        operations = _operations(db)
+        _pre(len(operations) == 1, "one audit row")
+
+        assert run.exit_code == 1
+        assert "Quillane" not in _error_line(run)
+        assert "Quillane" not in (operations[0].error_message or "")
+
+
+class _ModelInfo:
+    """``spacy_detector.get_model_info``: « not_loaded » until the first
+    detection (``nlp/spacy_detector.py:215-226``)."""
+
+    def __init__(self) -> None:
+        self.loaded = False
+
+    def get_model_info(self) -> dict[str, str]:
+        if not self.loaded:
+            return {"name": "not_loaded", "version": "unknown", "language": "fr"}
+        return {"name": "core_news_lg", "version": "3.8.0", "language": "fr"}
+
+
+class _LoadingDetector(FakeDetector):
+    """The stand-in detector whose model loads at its first detection."""
+
+    def __init__(self) -> None:
+        self.spacy_detector = _ModelInfo()
+
+    def detect_entities(self, text: str) -> list[DetectedEntity]:
+        self.spacy_detector.loaded = True
+        return super().detect_entities(text)
