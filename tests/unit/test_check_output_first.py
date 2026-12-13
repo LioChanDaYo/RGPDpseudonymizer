@@ -2469,3 +2469,38 @@ class TestCodexReview1:
         assert refused is None
         assert _stat_signature(output) == before
         assert _listing(work) == listing
+
+
+class TestCodexReview2:
+    """A link to an existing file the writer may not write is refused before
+    the review, as the file itself is (Codex review 2, P3: a check that
+    returns for any link would pass every other link case)."""
+
+    @POSIX_LINK
+    def test_p_link_to_read_only(
+        self,
+        work: Path,
+        db: Path,
+        caplog: pytest.LogCaptureFixture,
+        undo: Undo,
+    ) -> None:
+        # ln -s result.txt out.txt, result.txt read-only; process -o out.txt
+        source = _text_source(work)
+        target = work / "result.txt"
+        _read_only(target, undo)
+        link = work / "out.txt"
+        os.symlink("result.txt", link)
+        before, listing = _signature(target), _listing(work)
+
+        run = _cli(_process(db, source, link), caplog)
+        listing_after = _listing(work)
+        oracle = _writer_message(link, work)
+
+        assert (run.keys, REVIEW in run.shown) == (0, False)
+        assert _mappings(db) == []
+        assert run.exit_code == 1
+        assert _error_line(run) == f"Error: {oracle}"
+        assert [_fields(op) for op in _operations(db)] == [_failure_row(source, oracle)]
+        assert _signature(target) == before
+        assert listing_after == listing
+        assert (link.is_symlink(), os.readlink(link)) == (True, "result.txt")
