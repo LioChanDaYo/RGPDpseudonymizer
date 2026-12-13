@@ -89,11 +89,6 @@ from gdpr_pseudonymizer.utils.file_handler import get_file_extension, write_file
 from gdpr_pseudonymizer.utils.tabular_reader import CellData, TabularDocument
 from gdpr_pseudonymizer.validation.workflow import ADD_MISSED_NAME_QUESTION
 
-FIRST_CODEX = pytest.mark.xfail(
-    strict=True,
-    raises=AssertionError,
-    reason="Story 21.1 tests first: a dangling symbolic link is refused",
-)
 POSIX_LINK = pytest.mark.skipif(
     sys.platform == "win32",
     reason="creating a symbolic link needs admin rights or Developer Mode on Windows",
@@ -2416,7 +2411,6 @@ class TestCodexReview1:
     existing output that may be written but not read."""
 
     @POSIX_LINK
-    @FIRST_CODEX
     def test_h_dangling_link(self, work: Path) -> None:
         link = work / "out.txt"
         os.symlink("result.txt", link)
@@ -2433,7 +2427,6 @@ class TestCodexReview1:
         assert (link.is_symlink(), os.readlink(link)) == (True, "result.txt")
 
     @POSIX_LINK
-    @FIRST_CODEX
     def test_p_dangling_link(
         self, work: Path, db: Path, caplog: pytest.LogCaptureFixture
     ) -> None:

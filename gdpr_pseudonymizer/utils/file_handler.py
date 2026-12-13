@@ -9,6 +9,7 @@ from __future__ import annotations
 import contextlib
 import csv
 import io
+import os
 from pathlib import Path
 from typing import NoReturn
 
@@ -418,16 +419,20 @@ def check_writable(
                 raise
             _raise_write_error(file_path, e, excel)
         try:
-            if path.exists():
-                with open(path, "ab"):
+            # The writer's open(path, "w") follows a symbolic link: the check
+            # opens what the link points to, and removes only what it made
+            # there, never the link (Codex review 1, P2)
+            target = Path(os.path.realpath(path)) if path.is_symlink() else path
+            if target.exists():
+                with open(target, "ab"):
                     pass
             else:
-                with open(path, "xb"):
+                with open(target, "xb"):
                     pass
                 # A file the check made but may not remove stays, empty;
                 # the writer writes over it
                 with contextlib.suppress(OSError):
-                    path.unlink()
+                    target.unlink()
         except OSError as e:
             _raise_write_error(file_path, e, excel)
     finally:
