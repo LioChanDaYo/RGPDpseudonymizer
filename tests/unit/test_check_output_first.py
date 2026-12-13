@@ -53,10 +53,19 @@ import pytest
 import readchar
 from rich.console import Console, ConsoleDimensions
 from rich.prompt import Confirm, Prompt
-from rich.text import Text
 from typer.testing import CliRunner
 
+from gdpr_pseudonymizer.cli import formatters as formatters_module
+from gdpr_pseudonymizer.cli import validators as validators_module
 from gdpr_pseudonymizer.cli.commands import batch as batch_module
+from gdpr_pseudonymizer.cli.commands import init as init_module
+from gdpr_pseudonymizer.cli.commands import process as process_module
+from gdpr_pseudonymizer.cli.commands import stats as stats_module
+from gdpr_pseudonymizer.cli.config import (
+    ConfigValidationError,
+    PassphraseInConfigError,
+    load_config,
+)
 from gdpr_pseudonymizer.cli.main import app
 from gdpr_pseudonymizer.core import document_processor as processor_module
 from gdpr_pseudonymizer.core.document_processor import DocumentProcessor
@@ -77,6 +86,11 @@ FIRST = pytest.mark.xfail(
     strict=True,
     raises=AssertionError,
     reason="Story 21.1 tests first: the output is checked only at the write",
+)
+FIRST_LINES = pytest.mark.xfail(
+    strict=True,
+    raises=AssertionError,
+    reason="Story 21.1 tests first: an error line drops its bracketed text",
 )
 WINDOWS_DRIVE = pytest.mark.skipif(
     sys.platform != "win32", reason="a drive letter exists only on Windows"
@@ -409,13 +423,6 @@ def _error_line(run: Run) -> str:
     found = [line for line in _lines(run.shown) if line.startswith("Error:")]
     _pre(len(found) == 1, f"one « Error: » line: {run.shown!r}")
     return found[0]
-
-
-def _error_shown(message: str) -> str:
-    """The « Error: » line `process` prints for ``message``
-    (`cli/commands/process.py`: `[bold]Error:[/bold] {message}`): Rich reads
-    a lowercase « [excel] » as markup and drops it, today as after the fix."""
-    return Text.from_markup(f"[bold]Error:[/bold] {message}").plain
 
 
 def _result_lines(run: Run, *, batch: bool = False) -> tuple[str, ...]:
@@ -779,7 +786,7 @@ def _refused(
     assert rows_after == rows_before
     # 3. Today's message, on the screen and in the JSON lines
     assert run1.exit_code == 1
-    assert _error_line(run1) == _error_shown(oracle)
+    assert _error_line(run1) == f"Error: {oracle}"
     assert run1.json_errors == [oracle, oracle]
     # 4. One failure row, as a failed write gives it
     assert new_rows == [_failure_row(cause.source, oracle)]
@@ -1293,7 +1300,7 @@ class TestLeak:
                 assert word not in text, f"{word!r} in {where}"
         expected = _cleaned(f"Cannot write Excel file {output}: IllegalCharacterError")
         assert audit == expected
-        assert _error_line(run) == _error_shown(expected)
+        assert _error_line(run) == f"Error: {expected}"
         assert run.json_errors == [expected, expected]
         # Known limitations 3: the run is still reviewed and its names saved
         assert _rows_of(db) == [(VM, PERSON), (ZQ, PERSON)]
@@ -1687,3 +1694,289 @@ class _LoadingDetector(FakeDetector):
     def detect_entities(self, text: str) -> list[DetectedEntity]:
         self.spacy_detector.loaded = True
         return super().detect_entities(text)
+
+
+# ---------------------------------------------------------------------------
+# TestErrorLines (13 marked) and TestErrorLineControls (1): every error line
+# printed through Rich markup shows its message whole (orchestrator,
+# 2026-12-13). Rich reads a bracket that opens with a lowercase letter as a
+# style tag and drops it (« [excel] », « [nouveau] »), and eats a backslash
+# before « [ »; « [1] » and « [Errno 13] » are shown whole today.
+# ---------------------------------------------------------------------------
+
+# A data word in brackets, as a tag would be read
+TAG = "[nouveau]"
+# The text a patched call raises, for the sites no real route reaches
+RAISED = f"test {TAG}"
+
+
+def _shown_line(run: Run, start: str) -> str:
+    """The one line of the screen that starts with ``start``."""
+    found = [line for line in _lines(run.shown) if line.startswith(start)]
+    _pre(len(found) == 1, f"one line starts with {start!r}: {run.shown!r}")
+    return found[0]
+
+
+def _no_openpyxl_run(
+    work: Path, db: Path, caplog: pytest.LogCaptureFixture
+) -> tuple[Run, str]:
+    """``process`` of a ``.csv`` to ``.xlsx`` with openpyxl not installed;
+    the run and today's message (the writer's, cleaned)."""
+    source = _csv_source(work)
+    output = work / "tab_out.xlsx"
+    with patch.object(tabular_writer, "HAS_OPENPYXL", False):
+        run = _cli(_process(db, source, output), caplog)
+        oracle = _writer_message(output, work, tabular=True)
+    _pre(run.exit_code == 1, f"exit code {run.exit_code}")
+    _pre("[excel]" in oracle, f"the message holds the extra's name: {oracle!r}")
+    return run, oracle
+
+
+def _config_error(path: Path) -> str:
+    """Today's text of the config error ``load_config`` raises for ``path``."""
+    try:
+        load_config(config_path=path)
+    except (ConfigValidationError, PassphraseInConfigError) as error:
+        return str(error)
+    pytest.fail(f"PRE: {path.name} is refused")
+
+
+class TestErrorLines:
+    """Each error line shows the whole text: the install hint's « [excel] »,
+    a path or a value holding brackets."""
+
+    @FIRST_LINES
+    def test_e_process_excel(
+        self, work: Path, db: Path, caplog: pytest.LogCaptureFixture
+    ) -> None:
+        # process.py « Error: {result.error_message} »
+        run, oracle = _no_openpyxl_run(work, db, caplog)
+
+        assert _error_line(run) == f"Error: {oracle}"
+
+    @FIRST_LINES
+    def test_e_process_path(
+        self, work: Path, db: Path, caplog: pytest.LogCaptureFixture
+    ) -> None:
+        # A folder named « [nouveau] » as -o: a path the user typed
+        source = _text_source(work)
+        folder = work / TAG
+        folder.mkdir()
+        run = _cli(_process(db, source, folder), caplog)
+        _pre(run.exit_code == 1, f"exit code {run.exit_code}")
+        oracle = _writer_message(folder, work)
+
+        assert _error_line(run) == f"Error: {oracle}"
+
+    @FIRST_LINES
+    def test_e_stats_excel(
+        self, work: Path, db: Path, caplog: pytest.LogCaptureFixture
+    ) -> None:
+        # stats.py « Failed: {error_message} »
+        _, oracle = _no_openpyxl_run(work, db, caplog)
+
+        assert _stats_status(db) == f"Failed: {oracle}"
+
+    @FIRST_LINES
+    def test_e_batch_path(
+        self, work: Path, db: Path, caplog: pytest.LogCaptureFixture, undo: Undo
+    ) -> None:
+        # batch.py « • {error} », the output folder named « [nouveau] »
+        folder = work / "docs"
+        folder.mkdir()
+        (folder / "a.txt").write_text(TWO, encoding="utf-8")
+        out_folder = work / TAG
+        out_folder.mkdir()
+        a_out = out_folder / "a_pseudonymized.txt"
+        _read_only(a_out, undo)
+        run = _cli(_batch(db, folder, out_folder, 1), caplog)
+        _pre(run.exit_code == 1, f"exit code {run.exit_code}")
+        oracle = _writer_message(a_out, work)
+
+        assert _batch_errors(run) == [f"a.txt: {oracle}"]
+
+    @FIRST_LINES
+    def test_e_format_message(self, db: Path, caplog: pytest.LogCaptureFixture) -> None:
+        # formatters.py format_error_message (every command's error box)
+        run = _cli(
+            ["export", str(db.parent / "audit.json"), "--db", str(db), "--from", TAG],
+            caplog,
+        )
+        _pre(run.exit_code == 1, f"exit code {run.exit_code}")
+
+        assert _shown_line(run, "Cannot parse") == f"Cannot parse --from date: {TAG}"
+
+    @FIRST_LINES
+    def test_e_config_missing(
+        self, tmp_path: Path, db: Path, caplog: pytest.LogCaptureFixture
+    ) -> None:
+        # main.py « Error: Config file not found: {config} »
+        missing = tmp_path / f"{TAG}.yaml"
+        run = _cli(["--config", str(missing), "stats", "--db", str(db)], caplog)
+        _pre(run.exit_code == 1, f"exit code {run.exit_code}")
+
+        assert _shown_line(run, "Error:") == f"Error: Config file not found: {missing}"
+
+    @FIRST_LINES
+    def test_e_config_security(
+        self, tmp_path: Path, db: Path, caplog: pytest.LogCaptureFixture
+    ) -> None:
+        # main.py « Security Error: {e} », the config file in « [nouveau] »
+        folder = tmp_path / TAG
+        folder.mkdir()
+        config = folder / "config.yaml"
+        config.write_text("database:\n  passphrase: test\n", encoding="utf-8")
+        expected = _config_error(config)
+        run = _cli(["--config", str(config), "stats", "--db", str(db)], caplog)
+        _pre(run.exit_code == 1, f"exit code {run.exit_code}")
+
+        assert _shown_line(run, "Security Error:") == f"Security Error: {expected}"
+
+    @FIRST_LINES
+    def test_e_config_error(
+        self, tmp_path: Path, db: Path, caplog: pytest.LogCaptureFixture
+    ) -> None:
+        # main.py « Config Error: {e} », a theme the user typed
+        config = tmp_path / "config.yaml"
+        config.write_text(f'pseudonymization:\n  theme: "{TAG}"\n', encoding="utf-8")
+        expected = _config_error(config)
+        run = _cli(["--config", str(config), "stats", "--db", str(db)], caplog)
+        _pre(run.exit_code == 1, f"exit code {run.exit_code}")
+
+        assert _shown_line(run, "Config Error:") == f"Config Error: {expected}"
+
+    @FIRST_LINES
+    def test_e_process_init_error(
+        self, work: Path, db: Path, caplog: pytest.LogCaptureFixture
+    ) -> None:
+        # process.py « Error: {e} » when the processor cannot start (no real
+        # route carries brackets: its call is made to raise them)
+        source = _text_source(work)
+        refused = patch.object(
+            DocumentProcessor, "__init__", side_effect=ValueError(RAISED)
+        )
+        run = _cli(_process(db, source, work / "doc_out.txt"), caplog, extra=[refused])
+        _pre(run.exit_code == 1, f"exit code {run.exit_code}")
+
+        assert _shown_line(run, "Error:") == f"Error: {RAISED}"
+
+    @FIRST_LINES
+    def test_e_batch_init_error(
+        self, work: Path, db: Path, caplog: pytest.LogCaptureFixture
+    ) -> None:
+        # batch.py « Error: {e} » when the processor cannot start
+        folder, _, _, out_folder = _batch_folders(work)
+        refused = patch.object(
+            DocumentProcessor, "__init__", side_effect=ValueError(RAISED)
+        )
+        run = _cli(_batch(db, folder, out_folder, 1), caplog, extra=[refused])
+        _pre(run.exit_code == 1, f"exit code {run.exit_code}")
+
+        assert _shown_line(run, "Error:") == f"Error: {RAISED}"
+
+    @FIRST_LINES
+    def test_e_init_error(
+        self, tmp_path: Path, caplog: pytest.LogCaptureFixture
+    ) -> None:
+        # init.py « Database initialization failed: {e} »
+        refused = patch.object(
+            init_module, "init_database", side_effect=ValueError(RAISED)
+        )
+        run = _cli(["init", "--db", str(tmp_path / "new.db")], caplog, extra=[refused])
+        _pre(run.exit_code == 1, f"exit code {run.exit_code}")
+
+        assert _shown_line(run, "Database initialization failed:") == (
+            f"Database initialization failed: {RAISED}"
+        )
+
+    @FIRST_LINES
+    def test_e_ensure_database_error(
+        self, work: Path, caplog: pytest.LogCaptureFixture
+    ) -> None:
+        # validators.py ensure_database « Database initialization failed: {e} »
+        # (process on a database that does not exist yet)
+        source = _text_source(work)
+        refused = patch.object(
+            validators_module, "init_database", side_effect=ValueError(RAISED)
+        )
+        run = _cli(
+            _process(work.parent / "new.db", source, work / "doc_out.txt"),
+            caplog,
+            extra=[refused],
+        )
+        _pre(run.exit_code == 1, f"exit code {run.exit_code}")
+
+        assert _shown_line(run, "Database initialization failed:") == (
+            f"Database initialization failed: {RAISED}"
+        )
+
+    @FIRST_LINES
+    def test_e_config_write_error(
+        self, tmp_path: Path, caplog: pytest.LogCaptureFixture
+    ) -> None:
+        # config_show.py « Error: Failed to write config file: {e} »
+        refused = patch.object(Path, "write_text", side_effect=OSError(RAISED))
+        run = _cli(["config", "--init"], caplog, extra=[refused])
+        _pre(run.exit_code == 1, f"exit code {run.exit_code}")
+        _pre(not (tmp_path / ".gdpr-pseudo.yaml").exists(), "nothing written")
+
+        assert _shown_line(run, "Error:") == (
+            f"Error: Failed to write config file: {RAISED}"
+        )
+
+
+def _ansi_console() -> tuple[Console, io.StringIO]:
+    stream = io.StringIO()
+    console = Console(
+        file=stream, force_terminal=True, color_system="standard", width=400
+    )
+    return console, stream
+
+
+class TestErrorLineControls:
+    """The error lines keep their styling: only the message is shown as
+    text, the labels stay bold or red (today as after the fix)."""
+
+    def test_c_error_styling(
+        self, work: Path, db: Path, caplog: pytest.LogCaptureFixture
+    ) -> None:
+        source = _text_source(work)
+        folder = work / "resultats"
+        folder.mkdir()
+        shown: dict[str, io.StringIO] = {}
+        consoles = []
+        for name, module in (
+            ("process", process_module),
+            ("stats", stats_module),
+            ("formatters", formatters_module),
+        ):
+            console, shown[name] = _ansi_console()
+            consoles.append(patch.object(module, "console", new=console))
+        with ExitStack() as stack:
+            for item in consoles:
+                stack.enter_context(item)
+            failed = _cli(_process(db, source, folder), caplog)
+            CliRunner().invoke(app, ["stats", "--db", str(db)], env=ENV)
+            CliRunner().invoke(
+                app,
+                ["export", str(db.parent / "audit.json"), "--db", str(db)]
+                + ["--from", "x"],
+                env=ENV,
+            )
+        _pre(failed.exit_code == 1, f"exit code {failed.exit_code}")
+
+        # « [bold]Error:[/bold] », « [red]Failed: …[/red] », « [bold red]X
+        # Error: …[/bold red] » and « [red]{message}[/red] »
+        assert (
+            "\x1b[1mError:\x1b[0m FileProcessingError: " in shown["process"].getvalue()
+        )
+        assert "\x1b[31mFailed: FileProcessingError: " in shown["stats"].getvalue()
+        assert "\x1b[1;31mX Error: Invalid Date Format\x1b[0m" in (
+            shown["formatters"].getvalue()
+        )
+        assert "\x1b[31mCannot parse --from date: x\x1b[0m" in (
+            shown["formatters"].getvalue()
+        )
+        for text in shown.values():
+            assert "[bold]" not in text.getvalue()
+            assert "[red]" not in text.getvalue()
