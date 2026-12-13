@@ -53,11 +53,14 @@ import pytest
 import readchar
 from rich.console import Console, ConsoleDimensions
 from rich.prompt import Confirm, Prompt
+from rich.text import Text
 from typer.testing import CliRunner
 
 from gdpr_pseudonymizer.cli import formatters as formatters_module
+from gdpr_pseudonymizer.cli import main as main_module
 from gdpr_pseudonymizer.cli import validators as validators_module
 from gdpr_pseudonymizer.cli.commands import batch as batch_module
+from gdpr_pseudonymizer.cli.commands import config_show as config_show_module
 from gdpr_pseudonymizer.cli.commands import init as init_module
 from gdpr_pseudonymizer.cli.commands import process as process_module
 from gdpr_pseudonymizer.cli.commands import stats as stats_module
@@ -66,9 +69,13 @@ from gdpr_pseudonymizer.cli.config import (
     PassphraseInConfigError,
     load_config,
 )
+from gdpr_pseudonymizer.cli.formatters import ErrorCode
 from gdpr_pseudonymizer.cli.main import app
 from gdpr_pseudonymizer.core import document_processor as processor_module
-from gdpr_pseudonymizer.core.document_processor import DocumentProcessor
+from gdpr_pseudonymizer.core.document_processor import (
+    DocumentProcessor,
+    ProcessingResult,
+)
 from gdpr_pseudonymizer.data.database import open_database
 from gdpr_pseudonymizer.data.models import Operation
 from gdpr_pseudonymizer.data.repositories.audit_repository import AuditRepository
@@ -82,6 +89,11 @@ from gdpr_pseudonymizer.utils.file_handler import get_file_extension, write_file
 from gdpr_pseudonymizer.utils.tabular_reader import CellData, TabularDocument
 from gdpr_pseudonymizer.validation.workflow import ADD_MISSED_NAME_QUESTION
 
+FIRST_QA = pytest.mark.xfail(
+    strict=True,
+    raises=AssertionError,
+    reason="Story 21.1 tests first: an error line changes or drops its text",
+)
 WINDOWS_DRIVE = pytest.mark.skipif(
     sys.platform != "win32", reason="a drive letter exists only on Windows"
 )
@@ -1929,3 +1941,446 @@ class TestErrorLineControls:
         for text in shown.values():
             assert "[bold]" not in text.getvalue()
             assert "[red]" not in text.getvalue()
+
+
+# ---------------------------------------------------------------------------
+# QA's gate of 2026-12-13 (orchestrator's decisions): format_styled_error's
+# detail lines (ELINE-211-01), a text that ends with a backslash
+# (ELINE-211-02), the lines byte for byte as before when they hold no markup,
+# and the four wrong fixes QA's mutants QM1 to QM4 planted (TEST-211-01).
+# ---------------------------------------------------------------------------
+
+# A text that ends with a backslash: rich.markup.escape adds one to it
+TRAIL = "test D:\\"
+# A text with no markup, holding what the console's highlighter colours: a
+# number, a quoted text, an « [Errno N] » and a path
+PLAIN = "test 13 '[REDACTED]' [Errno 13] C:\\dossier\\doc_out.txt"
+
+
+@dataclasses.dataclass(frozen=True)
+class Site:
+    """An error line: the module whose console prints it, the start of the
+    line as shown, the line as the code before Story 21.1 printed it (its
+    template), and the run that makes it print ``text``."""
+
+    module: Any
+    label: str
+    template: Callable[[str], str]
+    run: Callable[[Path, Path, pytest.LogCaptureFixture, str], str]
+    # a table cell (stats): its bytes are the cell's, not a printed line's
+    cell: bool = False
+
+
+def _failed(text: str) -> ProcessingResult:
+    """A failed result carrying ``text`` as its message."""
+    return ProcessingResult(
+        success=False,
+        input_file="a.txt",
+        output_file="a_out.txt",
+        entities_detected=0,
+        entities_new=0,
+        entities_reused=0,
+        processing_time_seconds=0.0,
+        error_message=text,
+    )
+
+
+def _run_process_init(tmp: Path, db: Path, caplog: Any, text: str) -> str:
+    source = _text_source(tmp)
+    raised = patch.object(DocumentProcessor, "__init__", side_effect=ValueError(text))
+    _cli(_process(db, source, tmp / "doc_out.txt"), caplog, extra=[raised])
+    return text
+
+
+def _run_process_result(tmp: Path, db: Path, caplog: Any, text: str) -> str:
+    source = _text_source(tmp)
+    failed = patch.object(
+        DocumentProcessor, "process_document", return_value=_failed(text)
+    )
+    _cli(_process(db, source, tmp / "doc_out.txt"), caplog, extra=[failed])
+    return text
+
+
+def _run_batch_init(tmp: Path, db: Path, caplog: Any, text: str) -> str:
+    folder, _, _, out_folder = _batch_folders(tmp)
+    raised = patch.object(DocumentProcessor, "__init__", side_effect=ValueError(text))
+    _cli(_batch(db, folder, out_folder, 1), caplog, extra=[raised])
+    return text
+
+
+def _run_batch_errors(tmp: Path, db: Path, caplog: Any, text: str) -> str:
+    folder = tmp / "docs"
+    folder.mkdir()
+    (folder / "a.txt").write_text(TWO, encoding="utf-8")
+    failed = patch.object(
+        DocumentProcessor, "process_document", return_value=_failed(text)
+    )
+    _cli(_batch(db, folder, tmp / "sortie", 1), caplog, extra=[failed])
+    return f"a.txt: {text}"
+
+
+def _run_stats(tmp: Path, db: Path, caplog: Any, text: str) -> str:
+    with open_database(str(db), PASSPHRASE) as session:
+        AuditRepository(session.session).log_operation(
+            Operation(
+                operation_type="PROCESS",
+                files_processed=["a.txt"],
+                model_name=MODEL_NAME,
+                model_version=MODEL_VERSION,
+                theme_selected=THEME,
+                entity_count=0,
+                processing_time_seconds=0.0,
+                success=False,
+                error_message=text,
+            )
+        )
+    CliRunner().invoke(app, ["stats", "--db", str(db)], env=ENV)
+    return f"Failed: {text}"
+
+
+def _run_format_message(tmp: Path, db: Path, caplog: Any, text: str) -> str:
+    _cli(
+        ["export", str(db.parent / "audit.json"), "--db", str(db), "--from", text],
+        caplog,
+    )
+    return f"Cannot parse --from date: {text}"
+
+
+def _run_styled(tmp: Path, db: Path, caplog: Any, text: str) -> str:
+    # Called directly: its detail text comes from its callers (a path, an
+    # exception), none of which can end with a backslash on Windows
+    formatters_module.format_styled_error(ErrorCode.DATABASE_NOT_FOUND, text)
+    return text
+
+
+def _run_styled_unknown(tmp: Path, db: Path, caplog: Any, text: str) -> str:
+    # The branch of a code missing from the catalog: no real route reaches it
+    with patch.dict(formatters_module.ERROR_CATALOG, clear=True):
+        formatters_module.format_styled_error(ErrorCode.DATABASE_NOT_FOUND, text)
+    return text
+
+
+def _run_config_missing(tmp: Path, db: Path, caplog: Any, text: str) -> str:
+    # The path the user typed: for TRAIL, a path that ends with a backslash
+    # (a drive root with no drive on Windows, a file name ending with « \ »
+    # elsewhere); otherwise a missing file named after PLAIN's words
+    if text != TRAIL:
+        missing = str(tmp / "test 13 doc_out.yaml")
+    elif sys.platform == "win32":
+        missing = f"{_free_drive()}:\\"
+    else:
+        missing = str(tmp / "test D:\\")
+    _cli(["--config", missing, "stats", "--db", str(db)], caplog)
+    return missing
+
+
+def _run_config(error: type[Exception]) -> Callable[..., str]:
+    def run(tmp: Path, db: Path, caplog: Any, text: str) -> str:
+        config = tmp / "config.yaml"
+        config.write_text("pseudonymization:\n  theme: neutral\n", encoding="utf-8")
+        raised = patch.object(main_module, "load_config", side_effect=error(text))
+        _cli(
+            ["--config", str(config), "stats", "--db", str(db)], caplog, extra=[raised]
+        )
+        return text
+
+    return run
+
+
+def _run_init(tmp: Path, db: Path, caplog: Any, text: str) -> str:
+    raised = patch.object(init_module, "init_database", side_effect=ValueError(text))
+    _cli(["init", "--db", str(tmp / "new.db")], caplog, extra=[raised])
+    return text
+
+
+def _run_ensure_database(tmp: Path, db: Path, caplog: Any, text: str) -> str:
+    source = _text_source(tmp)
+    raised = patch.object(
+        validators_module, "init_database", side_effect=ValueError(text)
+    )
+    _cli(
+        _process(tmp.parent / "new.db", source, tmp / "doc_out.txt"),
+        caplog,
+        extra=[raised],
+    )
+    return text
+
+
+def _run_config_write(tmp: Path, db: Path, caplog: Any, text: str) -> str:
+    raised = patch.object(Path, "write_text", side_effect=OSError(text))
+    _cli(["config", "--init"], caplog, extra=[raised])
+    return text
+
+
+SITES: dict[str, Site] = {
+    # cli/commands/process.py:188
+    "process-init": Site(
+        process_module,
+        "Error:",
+        lambda t: f"\n[bold red]Error:[/bold red] {t}",
+        _run_process_init,
+    ),
+    # cli/commands/process.py:248
+    "process-result": Site(
+        process_module,
+        "Error:",
+        lambda t: f"[bold]Error:[/bold] {t}\n",
+        _run_process_result,
+    ),
+    # cli/commands/batch.py:536
+    "batch-init": Site(
+        batch_module,
+        "Error:",
+        lambda t: f"\n[bold red]Error:[/bold red] {t}",
+        _run_batch_init,
+    ),
+    # cli/commands/batch.py:820
+    "batch-errors": Site(
+        batch_module, "• a.txt:", lambda t: f"  • {t}", _run_batch_errors
+    ),
+    # cli/commands/stats.py:183 (a table cell)
+    "stats": Site(
+        stats_module,
+        "Status",
+        lambda t: f"Status [red]{t}[/red]",
+        _run_stats,
+        cell=True,
+    ),
+    # cli/formatters.py:199 (format_error_message)
+    "format-message": Site(
+        formatters_module,
+        "Cannot parse",
+        lambda t: f"[red]{t}[/red]",
+        _run_format_message,
+    ),
+    # cli/formatters.py:263 (format_styled_error)
+    "styled": Site(formatters_module, "test", lambda t: f"[red]{t}[/red]", _run_styled),
+    # cli/formatters.py:255 (format_styled_error, a code not in the catalog)
+    "styled-unknown": Site(
+        formatters_module, "test", lambda t: f"[red]{t}[/red]", _run_styled_unknown
+    ),
+    # cli/main.py:139
+    "config-missing": Site(
+        main_module,
+        "Error:",
+        lambda t: f"[bold red]Error:[/bold red] Config file not found: {t}",
+        _run_config_missing,
+    ),
+    # cli/main.py:147
+    "config-security": Site(
+        main_module,
+        "Security Error:",
+        lambda t: f"[bold red]Security Error:[/bold red] {t}",
+        _run_config(PassphraseInConfigError),
+    ),
+    # cli/main.py:150
+    "config-error": Site(
+        main_module,
+        "Config Error:",
+        lambda t: f"[bold red]Config Error:[/bold red] {t}",
+        _run_config(ConfigValidationError),
+    ),
+    # cli/commands/init.py:116
+    "init": Site(
+        init_module,
+        "Database initialization failed:",
+        lambda t: f"\n[bold red]Database initialization failed:[/bold red] {t}",
+        _run_init,
+    ),
+    # cli/validators.py:344 (ensure_database prints through process's console)
+    "ensure-database": Site(
+        process_module,
+        "Database initialization failed:",
+        lambda t: f"[bold red]Database initialization failed:[/bold red] {t}",
+        _run_ensure_database,
+    ),
+    # cli/commands/config_show.py:196
+    "config-write": Site(
+        config_show_module,
+        "Error:",
+        lambda t: f"[bold red]Error:[/bold red] Failed to write config file: {t}",
+        _run_config_write,
+    ),
+}
+
+# The sites where the text ends the markup string: rich.markup.escape there
+# shows a trailing backslash twice; and the two format_styled_error lines,
+# where an unescaped trailing backslash escapes the closing tag
+TRAIL_MARKED = (
+    "process-init",
+    "process-result",
+    "batch-init",
+    "batch-errors",
+    "styled",
+    "styled-unknown",
+    "config-missing",
+    "config-security",
+    "config-error",
+    "init",
+    "ensure-database",
+    "config-write",
+)
+
+
+def _site_output(
+    site: Site, tmp_path: Path, db: Path, caplog: Any, text: str
+) -> tuple[str, str]:
+    """What the site's console printed (with its ANSI codes) and the text
+    the site was given (the path, for config-missing)."""
+    work = tmp_path / "site"
+    work.mkdir()
+    console, stream = _ansi_console()
+    with patch.object(site.module, "console", new=console):
+        shown = site.run(work, db, caplog, text)
+    return stream.getvalue(), shown
+
+
+def _plain_line(output: str, label: str) -> str:
+    """The one line of a console's output that starts with ``label``."""
+    found = [line for line in _lines(_ANSI.sub("", output)) if line.startswith(label)]
+    _pre(len(found) == 1, f"one line starts with {label!r}: {output!r}")
+    return found[0]
+
+
+def _template_bytes(template: str) -> str:
+    """The template printed by a console like the site's (the code before)."""
+    console, stream = _ansi_console()
+    console.print(template)
+    return stream.getvalue()
+
+
+def _expected_line(site: Site, shown: str) -> str:
+    """The line the site shows for ``shown`` when only its label is markup:
+    the template's markup rendered, the text put in as it is."""
+    marker = "\x00"
+    plain = Text.from_markup(site.template(marker)).plain.replace(marker, shown)
+    found = [line for line in _lines(plain) if line]
+    _pre(len(found) == 1, f"one line in the template: {plain!r}")
+    return found[0]
+
+
+class TestTrailingBackslash:
+    """A text that ends with a backslash is shown with one backslash, as
+    before Story 21.1 (ELINE-211-02); stats and format_error_message, where
+    a closing tag follows the text, show it right already."""
+
+    @pytest.mark.parametrize(
+        "name",
+        [
+            pytest.param(name, marks=FIRST_QA) if name in TRAIL_MARKED else name
+            for name in SITES
+        ],
+    )
+    def test_trailing_backslash(
+        self, name: str, tmp_path: Path, db: Path, caplog: pytest.LogCaptureFixture
+    ) -> None:
+        site = SITES[name]
+        output, shown = _site_output(site, tmp_path, db, caplog, TRAIL)
+        line = _plain_line(output, site.label)
+
+        assert line == _expected_line(site, shown)
+
+
+class TestErrorLineBytes:
+    """Each error line holding no markup prints the same bytes as before
+    Story 21.1, colours of the console's highlighter included (a number, a
+    quoted text, « [Errno N] », a path): only the reading of markup in the
+    text changes. Passes before and after the fix."""
+
+    @pytest.mark.parametrize("name", list(SITES))
+    def test_same_bytes(
+        self, name: str, tmp_path: Path, db: Path, caplog: pytest.LogCaptureFixture
+    ) -> None:
+        site = SITES[name]
+        output, shown = _site_output(site, tmp_path, db, caplog, PLAIN)
+        _pre(shown in _ANSI.sub("", output), f"the text was printed: {output!r}")
+
+        if site.cell:
+            # The table prints its cells without highlighting
+            assert f"\x1b[31m{shown}\x1b[0m" in output
+        else:
+            assert _template_bytes(site.template(shown)) in output
+
+
+class TestStyledErrorLines:
+    """format_styled_error's detail line shows its text whole
+    (ELINE-211-01): real commands, and the branch of an unknown code."""
+
+    @FIRST_QA
+    def test_e_styled_destroy(
+        self, tmp_path: Path, caplog: pytest.LogCaptureFixture
+    ) -> None:
+        # destroy-table on a database in a folder named « [nouveau] »
+        missing = tmp_path / TAG / "map.db"
+        run = _cli(["destroy-table", "--db", str(missing), "--force"], caplog)
+        _pre(run.exit_code == 1, f"exit code {run.exit_code}")
+
+        assert _shown_line(run, "Database file not found:") == (
+            f"Database file not found: {missing.absolute()}"
+        )
+
+    @FIRST_QA
+    def test_e_styled_config_set(
+        self, tmp_path: Path, caplog: pytest.LogCaptureFixture
+    ) -> None:
+        # config set with a value the user typed
+        _, validator = config_show_module.CONFIG_KEY_VALIDATORS["batch.workers"]
+        try:
+            validator(TAG)
+        except (ValueError, TypeError) as error:
+            expected = f"Invalid value for batch.workers: {error}"
+        else:
+            pytest.fail(f"PRE: {TAG!r} is refused as batch.workers")
+        run = _cli(["config", "set", "batch.workers", TAG], caplog)
+        _pre(run.exit_code == 1, f"exit code {run.exit_code}")
+        _pre(not (tmp_path / ".gdpr-pseudo.yaml").exists(), "nothing written")
+
+        assert _shown_line(run, "Invalid value") == expected
+
+    @FIRST_QA
+    def test_e_styled_unknown(
+        self, tmp_path: Path, db: Path, caplog: pytest.LogCaptureFixture
+    ) -> None:
+        # The branch of a code missing from the catalog (no real route)
+        output, shown = _site_output(
+            SITES["styled-unknown"], tmp_path, db, caplog, RAISED
+        )
+
+        assert _plain_line(output, "test") == shown
+
+
+class TestQaControls:
+    """The wrong fixes QA's mutants QM1 and QM2 planted fail here (the
+    desktop's QM3 and QM4 are in the desktop file)."""
+
+    def test_c_csv_no_openpyxl(
+        self, work: Path, db: Path, caplog: pytest.LogCaptureFixture
+    ) -> None:
+        # QM1: a plain install (no openpyxl) still writes a .csv to .csv
+        source = _csv_source(work)
+        output = work / "tab_out.csv"
+        with patch.object(tabular_writer, "HAS_OPENPYXL", False):
+            run = _cli(_process(db, source, output), caplog)
+
+        assert run.exit_code == 0
+        assert _result_lines(run) == _lines_of(2, 2, 0)
+        with open(output, encoding="utf-8", newline="") as handle:
+            assert list(csv.reader(handle)) == _written_rows(db)
+
+    def test_c_row_model_tabular(self, work: Path, db: Path) -> None:
+        # QM2: the tabular check after detection, so the failure row names
+        # the model (as C-row-model for a text document)
+        source = _csv_source(work)
+        folder = work / "dossier.csv"
+        folder.mkdir()
+        detector = _LoadingDetector()
+        with ExitStack() as stack:
+            _detector(stack, detector)
+            result = DocumentProcessor(
+                db_path=str(db), passphrase=PASSPHRASE
+            ).process_document(str(source), str(folder), skip_validation=True)
+        _pre(result.success is False, "the write to a folder failed")
+        operations = _operations(db)
+        _pre(len(operations) == 1, "one audit row")
+
+        assert operations[0].model_version == "fr_core_news_lg-3.8.0"

@@ -123,21 +123,31 @@ class Desktop:
     """a.txt (TWO) and b.txt (B_TEXT), the output folder « sortie », the
     database made first."""
 
-    def __init__(self, tmp_path: Path) -> None:
+    def __init__(self, tmp_path: Path, a_suffix: str = ".txt") -> None:
         folder = tmp_path / "docs"
         folder.mkdir()
-        self.a, self.b = folder / "a.txt", folder / "b.txt"
-        self.a.write_text(TWO, encoding="utf-8")
+        self.a, self.b = folder / f"a{a_suffix}", folder / "b.txt"
+        if a_suffix == ".xlsx":
+            # A workbook whose one cell holds TWO (QA's QM4)
+            import openpyxl
+
+            workbook = openpyxl.Workbook()
+            sheet = workbook.active
+            _pre(sheet is not None, "a workbook with a sheet")
+            sheet.append([TWO])
+            workbook.save(self.a)
+        else:
+            self.a.write_text(TWO, encoding="utf-8")
         self.b.write_text(B_TEXT, encoding="utf-8")
         self.out = tmp_path / "sortie"
         self.out.mkdir()
-        self.a_out = self.out / "a_pseudonymized.txt"
+        self.a_out = self.out / f"a_pseudonymized{a_suffix}"
         self.b_out = self.out / "b_pseudonymized.txt"
         self.db = tmp_path / "mappings.db"
         init_database(str(self.db), PASSPHRASE)
 
     def run(
-        self, qapp: Any, *, review: bool
+        self, qapp: Any, *, review: bool, detector: FakeDetector | None = None
     ) -> tuple[BatchResult, list[tuple[int, list[str]]]]:
         """The real worker in a thread; each review answered with the names
         found. Returns the batch result and the reviews asked for."""
@@ -166,7 +176,7 @@ class Desktop:
             worker.signals.validation_required.connect(  # type: ignore[attr-defined]
                 on_review
             )
-        detector = FakeDetector()
+        detector = detector if detector is not None else FakeDetector()
         with ExitStack() as stack:
             stack.enter_context(
                 patch.object(
@@ -373,3 +383,55 @@ class TestDesktopControls:
 
     def test_d_ok_no_review(self, qapp: Any, tmp_path: Path) -> None:
         self._ok(qapp, tmp_path, review=False)
+
+
+class _ModelInfo:
+    """``spacy_detector.get_model_info``: « not_loaded » until the first
+    detection (``nlp/spacy_detector.py:215-226``)."""
+
+    def __init__(self) -> None:
+        self.loaded = False
+
+    def get_model_info(self) -> dict[str, str]:
+        if not self.loaded:
+            return {"name": "not_loaded", "version": "unknown", "language": "fr"}
+        return {"name": "core_news_lg", "version": "3.8.0", "language": "fr"}
+
+
+class _LoadingDetector(FakeDetector):
+    """The stand-in detector whose model loads at its first detection."""
+
+    def __init__(self) -> None:
+        self.spacy_detector = _ModelInfo()
+
+    def detect_entities(self, text: str) -> list[DetectedEntity]:
+        self.spacy_detector.loaded = True
+        return super().detect_entities(text)
+
+
+class TestDesktopQaControls:
+    """The wrong fixes QA's mutants QM3 and QM4 planted fail here."""
+
+    def test_d_row_model(self, qapp: Any, tmp_path: Path, undo: Undo) -> None:
+        # QM3: the desktop check after detection, so a's failure row names
+        # the model (as C-row-model on the command line)
+        desk = Desktop(tmp_path)
+        _read_only(desk.a_out, undo)
+        result, _ = desk.run(qapp, review=True, detector=_LoadingDetector())
+        _pre(result.per_document_results[0].success is False, "a refused")
+        failed = [op for op in _operations(desk.db) if not op.success]
+        _pre(len(failed) == 1, "one failure row")
+
+        assert failed[0].model_version == "fr_core_news_lg-3.8.0"
+
+    def test_d_xlsx_refused(self, qapp: Any, tmp_path: Path, undo: Undo) -> None:
+        # QM4: with review the desktop writes an .xlsx document through
+        # write_file, so its refusal reads « Permission denied »
+        desk = Desktop(tmp_path, a_suffix=".xlsx")
+        _read_only(desk.a_out, undo)
+        result, sent = desk.run(qapp, review=True)
+        oracle = _writer_message(desk.a_out)
+        a_result = result.per_document_results[0]
+
+        assert sent == [(1, [TV])]
+        assert (a_result.success, a_result.error_message) == (False, oracle)
