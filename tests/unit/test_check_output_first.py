@@ -89,6 +89,15 @@ from gdpr_pseudonymizer.utils.file_handler import get_file_extension, write_file
 from gdpr_pseudonymizer.utils.tabular_reader import CellData, TabularDocument
 from gdpr_pseudonymizer.validation.workflow import ADD_MISSED_NAME_QUESTION
 
+FIRST_CODEX = pytest.mark.xfail(
+    strict=True,
+    raises=AssertionError,
+    reason="Story 21.1 tests first: a dangling symbolic link is refused",
+)
+POSIX_LINK = pytest.mark.skipif(
+    sys.platform == "win32",
+    reason="creating a symbolic link needs admin rights or Developer Mode on Windows",
+)
 WINDOWS_DRIVE = pytest.mark.skipif(
     sys.platform != "win32", reason="a drive letter exists only on Windows"
 )
@@ -2355,3 +2364,115 @@ class TestQaControls:
         _pre(len(operations) == 1, "one audit row")
 
         assert operations[0].model_version == "fr_core_news_lg-3.8.0"
+
+
+# ---------------------------------------------------------------------------
+# Codex review 1 of 446cd38 (orchestrator, 2026-12-13): an output that is a
+# symbolic link (P2), an output that may be written but not read (P3)
+# ---------------------------------------------------------------------------
+
+
+def _stat_signature(path: Path) -> tuple[int, int]:
+    """An existing file's size and modification time (ns), read without
+    opening it."""
+    status = path.stat()
+    return (status.st_size, status.st_mtime_ns)
+
+
+def _write_only(path: Path, undo: Undo) -> None:
+    """An earlier output that may be written but not read: on Windows a deny
+    ACL on reading its data (``icacls /deny <user>:(RD)``), elsewhere
+    ``chmod 200``."""
+    path.write_text(EARLIER, encoding="utf-8")
+    if sys.platform == "win32":
+        user = os.environ.get("USERNAME", "")
+        _pre(bool(user), "USERNAME is set")
+        subprocess.run(
+            ["icacls", str(path), "/deny", f"{user}:(RD)"],
+            check=True,
+            capture_output=True,
+        )
+        undo.add(
+            lambda: subprocess.run(
+                ["icacls", str(path), "/remove:d", user],
+                check=True,
+                capture_output=True,
+            )
+        )
+    else:
+        _not_root("a file of mode 200")
+        os.chmod(path, 0o200)
+        undo.add(lambda: os.chmod(path, 0o600))
+    try:
+        path.read_bytes()
+    except PermissionError:
+        return
+    pytest.fail(f"PRE: {path.name} cannot be read")
+
+
+class TestCodexReview1:
+    """The check accepts what the writer accepts: a symbolic link to an
+    output still to be made (the writer's open(…, "w") follows it), and an
+    existing output that may be written but not read."""
+
+    @POSIX_LINK
+    @FIRST_CODEX
+    def test_h_dangling_link(self, work: Path) -> None:
+        link = work / "out.txt"
+        os.symlink("result.txt", link)
+        listing = _listing(work)
+
+        refused = None
+        try:
+            _check(link)
+        except FileProcessingError as error:
+            refused = str(error)
+
+        assert refused is None
+        assert _listing(work) == listing
+        assert (link.is_symlink(), os.readlink(link)) == (True, "result.txt")
+
+    @POSIX_LINK
+    @FIRST_CODEX
+    def test_p_dangling_link(
+        self, work: Path, db: Path, caplog: pytest.LogCaptureFixture
+    ) -> None:
+        # ln -s result.txt out.txt; gdpr-pseudo process doc.txt -o out.txt
+        source = _text_source(work)
+        link = work / "out.txt"
+        os.symlink("result.txt", link)
+
+        run = _cli(_process(db, source, link), caplog)
+
+        assert run.exit_code == 0
+        assert (link.is_symlink(), os.readlink(link)) == (True, "result.txt")
+        assert (work / "result.txt").read_text(encoding="utf-8") == _written_two(db)
+
+    @POSIX_LINK
+    def test_h_link_to_existing(self, work: Path) -> None:
+        target = work / "result.txt"
+        target.write_text(EARLIER, encoding="utf-8")
+        link = work / "out.txt"
+        os.symlink("result.txt", link)
+        before, listing = _signature(target), _listing(work)
+
+        _check(link)
+
+        assert _signature(target) == before
+        assert _listing(work) == listing
+        assert (link.is_symlink(), os.readlink(link)) == (True, "result.txt")
+
+    def test_h_write_only(self, work: Path, undo: Undo) -> None:
+        output = work / "doc_out.txt"
+        _write_only(output, undo)
+        before, listing = _stat_signature(output), _listing(work)
+
+        refused = None
+        try:
+            _check(output)
+        except FileProcessingError as error:
+            refused = str(error)
+
+        assert refused is None
+        assert _stat_signature(output) == before
+        assert _listing(work) == listing
