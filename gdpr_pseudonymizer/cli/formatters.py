@@ -19,6 +19,7 @@ from rich.console import Console
 from rich.markup import escape
 from rich.panel import Panel
 from rich.table import Table
+from rich.text import Text
 
 if TYPE_CHECKING:
     from gdpr_pseudonymizer.core.document_processor import ChangedPseudonym
@@ -185,6 +186,24 @@ def format_success_message(
     )
 
 
+def markup_then_text(
+    out: Console, markup: str, text: object, *, style: str = ""
+) -> Text:
+    """A line whose label is Rich markup and whose ``text`` ends the line.
+
+    Story 21.1 (AC10, QA ELINE-211-02): the text (an error text, a path) is
+    not read as markup, so a bracket opening with a lowercase letter
+    (« [excel] ») is not taken for a style tag, and a backslash at its end is
+    shown once (``rich.markup.escape`` adds one there, needed only when a
+    closing tag follows). The text gets the console's highlighting and
+    emoji, as ``print`` gives a string: a line holding no markup prints the
+    same bytes as before.
+    """
+    line = out.render_str(markup)
+    line.append_text(out.render_str(str(text), markup=False, style=style))
+    return line
+
+
 def format_error_message(
     error_type: str, error_message: str, suggestion: Optional[str] = None
 ) -> None:
@@ -252,7 +271,7 @@ def format_styled_error(
             f"\n[bold red][ERROR] Unknown error: {error_code.value}[/bold red]"
         )
         if details:
-            console.print(f"[red]{details}[/red]")
+            console.print(f"[red]{escape(details)}[/red]")
         console.print()
         return
 
@@ -260,7 +279,7 @@ def format_styled_error(
     console.print(f"[bold red][ERROR] {error_info.description}[/bold red]")
 
     if details:
-        console.print(f"[red]{details}[/red]")
+        console.print(f"[red]{escape(details)}[/red]")
 
     console.print(f"[yellow]Action: {error_info.action}[/yellow]")
 

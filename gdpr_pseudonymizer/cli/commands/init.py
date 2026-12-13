@@ -11,10 +11,9 @@ from typing import Optional
 
 import typer
 from rich.console import Console
-from rich.markup import escape
 from rich.progress import Progress, SpinnerColumn, TextColumn
 
-from gdpr_pseudonymizer.cli.formatters import format_error_message
+from gdpr_pseudonymizer.cli.formatters import format_error_message, markup_then_text
 from gdpr_pseudonymizer.cli.passphrase import resolve_passphrase
 from gdpr_pseudonymizer.data.database import init_database
 from gdpr_pseudonymizer.utils.logger import configure_logging, get_logger
@@ -114,7 +113,11 @@ def init_command(
             except ValueError as e:
                 progress.update(task, description="✗ Initialization failed")
                 console.print(
-                    f"\n[bold red]Database initialization failed:[/bold red] {escape(str(e))}"
+                    markup_then_text(
+                        console,
+                        "\n[bold red]Database initialization failed:[/bold red] ",
+                        e,
+                    )
                 )
                 sys.exit(1)
 

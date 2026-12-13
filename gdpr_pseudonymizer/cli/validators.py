@@ -10,7 +10,6 @@ from pathlib import Path
 from typing import Optional
 
 from rich.console import Console
-from rich.markup import escape
 from rich.progress import Progress, SpinnerColumn, TextColumn
 
 from gdpr_pseudonymizer.cli.config import VALID_MODELS, is_valid_model
@@ -19,6 +18,7 @@ from gdpr_pseudonymizer.cli.formatters import (
     format_error_message,
     format_styled_error,
     format_warning_message,
+    markup_then_text,
 )
 from gdpr_pseudonymizer.data.database import init_database
 
@@ -343,7 +343,9 @@ def ensure_database(db_path: str, passphrase: str, console: Console) -> None:
             progress.update(task, description="✓ Database initialized")
         except ValueError as e:
             console.print(
-                f"[bold red]Database initialization failed:[/bold red] {escape(str(e))}"
+                markup_then_text(
+                    console, "[bold red]Database initialization failed:[/bold red] ", e
+                )
             )
             sys.exit(1)
     console.print("[green]✓ New database created successfully[/green]\n")

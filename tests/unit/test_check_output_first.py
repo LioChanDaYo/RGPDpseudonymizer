@@ -89,11 +89,6 @@ from gdpr_pseudonymizer.utils.file_handler import get_file_extension, write_file
 from gdpr_pseudonymizer.utils.tabular_reader import CellData, TabularDocument
 from gdpr_pseudonymizer.validation.workflow import ADD_MISSED_NAME_QUESTION
 
-FIRST_QA = pytest.mark.xfail(
-    strict=True,
-    raises=AssertionError,
-    reason="Story 21.1 tests first: an error line changes or drops its text",
-)
 WINDOWS_DRIVE = pytest.mark.skipif(
     sys.platform != "win32", reason="a drive letter exists only on Windows"
 )
@@ -2203,24 +2198,6 @@ SITES: dict[str, Site] = {
     ),
 }
 
-# The sites where the text ends the markup string: rich.markup.escape there
-# shows a trailing backslash twice; and the two format_styled_error lines,
-# where an unescaped trailing backslash escapes the closing tag
-TRAIL_MARKED = (
-    "process-init",
-    "process-result",
-    "batch-init",
-    "batch-errors",
-    "styled",
-    "styled-unknown",
-    "config-missing",
-    "config-security",
-    "config-error",
-    "init",
-    "ensure-database",
-    "config-write",
-)
-
 
 def _site_output(
     site: Site, tmp_path: Path, db: Path, caplog: Any, text: str
@@ -2266,10 +2243,7 @@ class TestTrailingBackslash:
 
     @pytest.mark.parametrize(
         "name",
-        [
-            pytest.param(name, marks=FIRST_QA) if name in TRAIL_MARKED else name
-            for name in SITES
-        ],
+        list(SITES),
     )
     def test_trailing_backslash(
         self, name: str, tmp_path: Path, db: Path, caplog: pytest.LogCaptureFixture
@@ -2306,7 +2280,6 @@ class TestStyledErrorLines:
     """format_styled_error's detail line shows its text whole
     (ELINE-211-01): real commands, and the branch of an unknown code."""
 
-    @FIRST_QA
     def test_e_styled_destroy(
         self, tmp_path: Path, caplog: pytest.LogCaptureFixture
     ) -> None:
@@ -2319,7 +2292,6 @@ class TestStyledErrorLines:
             f"Database file not found: {missing.absolute()}"
         )
 
-    @FIRST_QA
     def test_e_styled_config_set(
         self, tmp_path: Path, caplog: pytest.LogCaptureFixture
     ) -> None:
@@ -2337,7 +2309,6 @@ class TestStyledErrorLines:
 
         assert _shown_line(run, "Invalid value") == expected
 
-    @FIRST_QA
     def test_e_styled_unknown(
         self, tmp_path: Path, db: Path, caplog: pytest.LogCaptureFixture
     ) -> None:
