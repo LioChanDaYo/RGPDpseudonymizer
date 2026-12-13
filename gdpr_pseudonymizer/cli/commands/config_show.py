@@ -14,6 +14,7 @@ from typing import Any
 import typer
 import yaml
 from rich.console import Console
+from rich.markup import escape
 from rich.table import Table
 
 from gdpr_pseudonymizer.cli.config import (
@@ -193,7 +194,9 @@ def _generate_config_template(force: bool = False) -> None:
             "Run [bold]gdpr-pseudo config[/bold] to view effective configuration."
         )
     except OSError as e:
-        console.print(f"[bold red]Error:[/bold red] Failed to write config file: {e}")
+        console.print(
+            f"[bold red]Error:[/bold red] Failed to write config file: {escape(str(e))}"
+        )
         raise typer.Exit(1)
 
 

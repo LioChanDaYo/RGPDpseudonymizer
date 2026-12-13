@@ -6,9 +6,11 @@ for cross-platform compatibility. Supports .txt, .md, .pdf, .docx, .xlsx, and .c
 
 from __future__ import annotations
 
+import contextlib
 import csv
 import io
 from pathlib import Path
+from typing import NoReturn
 
 from gdpr_pseudonymizer.exceptions import FileProcessingError
 from gdpr_pseudonymizer.utils.logger import get_logger
@@ -374,6 +376,76 @@ def write_file(file_path: str, content: str) -> None:
         raise FileProcessingError(f"Permission denied: {file_path}") from e
     except OSError as e:
         raise FileProcessingError(f"Cannot write file {file_path}: {e}") from e
+
+
+def check_writable(
+    file_path: str, *, excel: bool = False, folder_error_bare: bool = False
+) -> None:
+    """Check, before the review, that the writer can write file_path.
+
+    Story 21.1: makes the writer's own calls, in its order, then undoes what
+    they made, so it fails where the writer would fail, with the writer's
+    message, and leaves nothing behind:
+    - the missing folders: ``path.parent.mkdir(parents=True, exist_ok=True)``,
+      removed again, deepest first, whatever happens next;
+    - the file: an existing path is opened for appending and closed (nothing
+      is written: its bytes and modification time stay); a new one is
+      created (mode ``"x"``) and removed.
+
+    The errors are wrapped as the writer wraps them: ``write_file`` (the
+    default) wraps a folder error too; the tabular writers make their folders
+    before their ``try``, so that error goes out bare (``folder_error_bare``);
+    ``write_excel`` gives every file error as « Cannot write Excel file »
+    (``excel``).
+
+    Raises:
+        FileProcessingError: if the writer could not write file_path
+        OSError: a folder error, bare, when ``folder_error_bare``
+    """
+    path = Path(file_path)
+    made: list[Path] = []
+    try:
+        try:
+            folder = path.parent
+            while not folder.exists():
+                made.append(folder)
+                if folder.parent == folder:
+                    break
+                folder = folder.parent
+            path.parent.mkdir(parents=True, exist_ok=True)
+        except OSError as e:
+            if folder_error_bare:
+                raise
+            _raise_write_error(file_path, e, excel)
+        try:
+            if path.exists():
+                with open(path, "ab"):
+                    pass
+            else:
+                with open(path, "xb"):
+                    pass
+                # A file the check made but may not remove stays, empty;
+                # the writer writes over it
+                with contextlib.suppress(OSError):
+                    path.unlink()
+        except OSError as e:
+            _raise_write_error(file_path, e, excel)
+    finally:
+        for folder in made:
+            with contextlib.suppress(OSError):
+                folder.rmdir()
+
+
+def _raise_write_error(file_path: str, error: OSError, excel: bool) -> NoReturn:
+    """Raise the FileProcessingError the writer raises for this error
+    (Story 21.1: ``write_file``'s two messages, or ``write_excel``'s)."""
+    if excel:
+        raise FileProcessingError(
+            f"Cannot write Excel file {file_path}: {error}"
+        ) from error
+    if isinstance(error, PermissionError):
+        raise FileProcessingError(f"Permission denied: {file_path}") from error
+    raise FileProcessingError(f"Cannot write file {file_path}: {error}") from error
 
 
 def validate_file_path(file_path: str, allowed_extensions: list[str]) -> bool:

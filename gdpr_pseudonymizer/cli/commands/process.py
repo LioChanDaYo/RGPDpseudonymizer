@@ -17,6 +17,7 @@ from typing import Optional
 
 import typer
 from rich.console import Console
+from rich.markup import escape
 from rich.progress import Progress, SpinnerColumn, TextColumn
 
 from gdpr_pseudonymizer.cli.config import load_config
@@ -185,7 +186,7 @@ def process_command(
                 )
                 progress.update(task, description="✓ Processor initialized")
             except ValueError as e:
-                console.print(f"\n[bold red]Error:[/bold red] {e}")
+                console.print(f"\n[bold red]Error:[/bold red] {escape(str(e))}")
                 if "passphrase" in str(e).lower():
                     console.print(
                         "[yellow]Hint:[/yellow] Check passphrase or delete database to reinitialize"
@@ -245,7 +246,7 @@ def process_command(
         else:
             # Processing failed
             console.print("\n[bold red]✗ Processing Failed[/bold red]\n")
-            console.print(f"[bold]Error:[/bold] {result.error_message}\n")
+            console.print(f"[bold]Error:[/bold] {escape(str(result.error_message))}\n")
 
             logger.error("processing_failed", error=result.error_message)
             sys.exit(1)

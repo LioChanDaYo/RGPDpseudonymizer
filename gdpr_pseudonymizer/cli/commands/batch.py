@@ -19,6 +19,7 @@ from typing import Any, Optional
 import typer
 from rich.console import Console, Group
 from rich.live import Live
+from rich.markup import escape
 from rich.progress import (
     BarColumn,
     Progress,
@@ -533,7 +534,7 @@ def batch_command(
                         init_task, description="✓ Processor initialized"
                     )
                 except ValueError as e:
-                    console.print(f"\n[bold red]Error:[/bold red] {e}")
+                    console.print(f"\n[bold red]Error:[/bold red] {escape(str(e))}")
                     if "passphrase" in str(e).lower():
                         console.print(
                             "[yellow]Hint:[/yellow] Check passphrase or "
@@ -817,7 +818,7 @@ def _display_batch_summary(result: BatchResult) -> None:
     if result.errors:
         console.print("\n[bold red]Errors:[/bold red]")
         for error in result.errors[:10]:  # Show first 10 errors
-            console.print(f"  • {error}")
+            console.print(f"  • {escape(error)}")
         if len(result.errors) > 10:
             more = len(result.errors) - 10
             noun = "error" if more == 1 else "errors"

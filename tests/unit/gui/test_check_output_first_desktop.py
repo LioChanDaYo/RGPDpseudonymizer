@@ -43,11 +43,6 @@ from gdpr_pseudonymizer.gui.workers.batch_worker import BatchResult, BatchWorker
 from gdpr_pseudonymizer.nlp.entity_detector import DetectedEntity
 from gdpr_pseudonymizer.utils.file_handler import write_file
 
-FIRST = pytest.mark.xfail(
-    strict=True,
-    raises=AssertionError,
-    reason="Story 21.1 tests first: the output is checked only at the write",
-)
 WINDOWS_LOCK = pytest.mark.skipif(
     sys.platform != "win32",
     reason="a file held open refuses writing only on Windows",
@@ -341,16 +336,13 @@ class TestDesktopBatch:
         assert b_result.success is True
         assert desk.b_out.read_text(encoding="utf-8") == _b_written(desk)
 
-    @FIRST
     def test_d_review(self, qapp: Any, tmp_path: Path, undo: Undo) -> None:
         self._refused(qapp, tmp_path, undo, review=True, locked=False)
 
     @WINDOWS_LOCK
-    @FIRST
     def test_d_review_locked(self, qapp: Any, tmp_path: Path, undo: Undo) -> None:
         self._refused(qapp, tmp_path, undo, review=True, locked=True)
 
-    @FIRST
     def test_d_no_review(self, qapp: Any, tmp_path: Path, undo: Undo) -> None:
         self._refused(qapp, tmp_path, undo, review=False, locked=False)
 

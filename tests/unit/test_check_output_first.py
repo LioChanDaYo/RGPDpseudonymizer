@@ -82,16 +82,6 @@ from gdpr_pseudonymizer.utils.file_handler import get_file_extension, write_file
 from gdpr_pseudonymizer.utils.tabular_reader import CellData, TabularDocument
 from gdpr_pseudonymizer.validation.workflow import ADD_MISSED_NAME_QUESTION
 
-FIRST = pytest.mark.xfail(
-    strict=True,
-    raises=AssertionError,
-    reason="Story 21.1 tests first: the output is checked only at the write",
-)
-FIRST_LINES = pytest.mark.xfail(
-    strict=True,
-    raises=AssertionError,
-    reason="Story 21.1 tests first: an error line drops its bracketed text",
-)
 WINDOWS_DRIVE = pytest.mark.skipif(
     sys.platform != "win32", reason="a drive letter exists only on Windows"
 )
@@ -821,7 +811,6 @@ def _csv_source(work: Path, text: str = CSV1, name: str = "tab.csv") -> Path:
 class TestProcessCauses:
     """``gdpr-pseudo process`` whose ``-o`` cannot be written."""
 
-    @FIRST
     def test_p_is_dir(
         self, work: Path, db: Path, caplog: pytest.LogCaptureFixture
     ) -> None:
@@ -842,7 +831,6 @@ class TestProcessCauses:
             ),
         )
 
-    @FIRST
     def test_p_read_only(
         self, work: Path, db: Path, caplog: pytest.LogCaptureFixture, undo: Undo
     ) -> None:
@@ -862,7 +850,6 @@ class TestProcessCauses:
             ),
         )
 
-    @FIRST
     def test_p_acl(
         self, work: Path, db: Path, caplog: pytest.LogCaptureFixture, undo: Undo
     ) -> None:
@@ -882,7 +869,6 @@ class TestProcessCauses:
             ),
         )
 
-    @FIRST
     def test_p_acl_new_folder(
         self, work: Path, db: Path, caplog: pytest.LogCaptureFixture, undo: Undo
     ) -> None:
@@ -902,7 +888,6 @@ class TestProcessCauses:
             ),
         )
 
-    @FIRST
     def test_p_parent_file(
         self, work: Path, db: Path, caplog: pytest.LogCaptureFixture
     ) -> None:
@@ -921,7 +906,6 @@ class TestProcessCauses:
         )
 
     @WINDOWS_DRIVE
-    @FIRST
     def test_p_no_drive(
         self, work: Path, db: Path, caplog: pytest.LogCaptureFixture
     ) -> None:
@@ -941,7 +925,6 @@ class TestProcessCauses:
         )
 
     @WINDOWS_CHAR
-    @FIRST
     def test_p_bad_char(
         self, work: Path, db: Path, caplog: pytest.LogCaptureFixture
     ) -> None:
@@ -961,7 +944,6 @@ class TestProcessCauses:
         )
 
     @WINDOWS_CHAR
-    @FIRST
     def test_p_bad_char_new_folder(
         self, work: Path, db: Path, caplog: pytest.LogCaptureFixture
     ) -> None:
@@ -983,7 +965,6 @@ class TestProcessCauses:
         )
 
     @WINDOWS_LOCK
-    @FIRST
     def test_p_locked(
         self, work: Path, db: Path, caplog: pytest.LogCaptureFixture, undo: Undo
     ) -> None:
@@ -1035,25 +1016,21 @@ class TestTabularCauses:
             ),
         )
 
-    @FIRST
     def test_t_csv_folder(
         self, work: Path, db: Path, caplog: pytest.LogCaptureFixture
     ) -> None:
         self._folder(work, db, caplog, "dossier.csv")
 
-    @FIRST
     def test_t_xlsx_folder(
         self, work: Path, db: Path, caplog: pytest.LogCaptureFixture
     ) -> None:
         self._folder(work, db, caplog, "dossier.xlsx")
 
-    @FIRST
     def test_t_txt_folder(
         self, work: Path, db: Path, caplog: pytest.LogCaptureFixture
     ) -> None:
         self._folder(work, db, caplog, "dossier.txt")
 
-    @FIRST
     def test_t_csv_parent_file(
         self, work: Path, db: Path, caplog: pytest.LogCaptureFixture
     ) -> None:
@@ -1075,7 +1052,6 @@ class TestTabularCauses:
             ),
         )
 
-    @FIRST
     def test_t_no_openpyxl(
         self, work: Path, db: Path, caplog: pytest.LogCaptureFixture
     ) -> None:
@@ -1130,14 +1106,12 @@ class TestTabularCauses:
         )
 
     @WINDOWS_LOCK
-    @FIRST
     def test_t_csv_locked(
         self, work: Path, db: Path, caplog: pytest.LogCaptureFixture, undo: Undo
     ) -> None:
         self._locked(work, db, caplog, undo, None)
 
     @WINDOWS_LOCK
-    @FIRST
     def test_t_xlsx_locked(
         self, work: Path, db: Path, caplog: pytest.LogCaptureFixture, undo: Undo
     ) -> None:
@@ -1206,26 +1180,22 @@ class TestBatch:
         _pre(run2.exit_code == 0, f"run 2 succeeded: {run2.shown!r}")
         assert _result_lines(run2, batch=True) == _batch_lines_of(3, 2, 1)
 
-    @FIRST
     def test_b_workers_1(
         self, work: Path, db: Path, caplog: pytest.LogCaptureFixture, undo: Undo
     ) -> None:
         self._batch(work, db, caplog, undo, workers=1, locked=False)
 
     @WINDOWS_LOCK
-    @FIRST
     def test_b_workers_1_locked(
         self, work: Path, db: Path, caplog: pytest.LogCaptureFixture, undo: Undo
     ) -> None:
         self._batch(work, db, caplog, undo, workers=1, locked=True)
 
-    @FIRST
     def test_b_workers_2(
         self, work: Path, db: Path, caplog: pytest.LogCaptureFixture, undo: Undo
     ) -> None:
         self._batch(work, db, caplog, undo, workers=2, locked=False)
 
-    @FIRST
     def test_n_without_review(self, work: Path, db: Path, undo: Undo) -> None:
         source = _text_source(work)
         output = work / "doc_out.txt"
@@ -1240,7 +1210,6 @@ class TestBatch:
         assert _rows_of(db) == []
         assert (result.success, result.error_message) == (False, oracle)
 
-    @FIRST
     def test_n_parallel_worker(self, work: Path, db: Path, undo: Undo) -> None:
         source = _text_source(work)
         output = work / "doc_out.txt"
@@ -1273,7 +1242,6 @@ class TestBatch:
 class TestLeak:
     """``write_excel``'s message carries no cell text."""
 
-    @FIRST
     def test_l_csv_to_xlsx(
         self, work: Path, db: Path, caplog: pytest.LogCaptureFixture
     ) -> None:
@@ -1305,7 +1273,6 @@ class TestLeak:
         # Known limitations 3: the run is still reviewed and its names saved
         assert _rows_of(db) == [(VM, PERSON), (ZQ, PERSON)]
 
-    @FIRST
     def test_l_writer_cell(self, work: Path) -> None:
         output = work / "tab_out.xlsx"
         with pytest.raises(FileProcessingError) as raised:
@@ -1315,7 +1282,6 @@ class TestLeak:
             f"Cannot write Excel file {output}: IllegalCharacterError"
         )
 
-    @FIRST
     def test_l_writer_any(self, work: Path) -> None:
         output = work / "tab_out.xlsx"
         refused = ValueError("vu par Quillane hier")
@@ -1341,7 +1307,6 @@ def _check(path: Path) -> None:
 class TestCheckHelper:
     """The check itself: it changes no existing file and leaves nothing."""
 
-    @FIRST
     def test_h_existing(self, work: Path) -> None:
         output = work / "doc_out.txt"
         output.write_text(EARLIER, encoding="utf-8")
@@ -1352,7 +1317,6 @@ class TestCheckHelper:
         assert _signature(output) == before
         assert _listing(work) == listing
 
-    @FIRST
     def test_h_new(self, work: Path) -> None:
         listing = _listing(work)
 
@@ -1360,7 +1324,6 @@ class TestCheckHelper:
 
         assert _listing(work) == listing
 
-    @FIRST
     def test_h_new_folders(self, work: Path) -> None:
         listing = _listing(work)
 
@@ -1369,7 +1332,6 @@ class TestCheckHelper:
         assert _listing(work) == listing
 
     @WINDOWS_LOCK
-    @FIRST
     def test_h_locked(self, work: Path, undo: Undo) -> None:
         output = work / "doc_out.txt"
         output.write_text(EARLIER, encoding="utf-8")
@@ -1745,7 +1707,6 @@ class TestErrorLines:
     """Each error line shows the whole text: the install hint's « [excel] »,
     a path or a value holding brackets."""
 
-    @FIRST_LINES
     def test_e_process_excel(
         self, work: Path, db: Path, caplog: pytest.LogCaptureFixture
     ) -> None:
@@ -1754,7 +1715,6 @@ class TestErrorLines:
 
         assert _error_line(run) == f"Error: {oracle}"
 
-    @FIRST_LINES
     def test_e_process_path(
         self, work: Path, db: Path, caplog: pytest.LogCaptureFixture
     ) -> None:
@@ -1768,7 +1728,6 @@ class TestErrorLines:
 
         assert _error_line(run) == f"Error: {oracle}"
 
-    @FIRST_LINES
     def test_e_stats_excel(
         self, work: Path, db: Path, caplog: pytest.LogCaptureFixture
     ) -> None:
@@ -1777,7 +1736,6 @@ class TestErrorLines:
 
         assert _stats_status(db) == f"Failed: {oracle}"
 
-    @FIRST_LINES
     def test_e_batch_path(
         self, work: Path, db: Path, caplog: pytest.LogCaptureFixture, undo: Undo
     ) -> None:
@@ -1795,7 +1753,6 @@ class TestErrorLines:
 
         assert _batch_errors(run) == [f"a.txt: {oracle}"]
 
-    @FIRST_LINES
     def test_e_format_message(self, db: Path, caplog: pytest.LogCaptureFixture) -> None:
         # formatters.py format_error_message (every command's error box)
         run = _cli(
@@ -1806,7 +1763,6 @@ class TestErrorLines:
 
         assert _shown_line(run, "Cannot parse") == f"Cannot parse --from date: {TAG}"
 
-    @FIRST_LINES
     def test_e_config_missing(
         self, tmp_path: Path, db: Path, caplog: pytest.LogCaptureFixture
     ) -> None:
@@ -1817,7 +1773,6 @@ class TestErrorLines:
 
         assert _shown_line(run, "Error:") == f"Error: Config file not found: {missing}"
 
-    @FIRST_LINES
     def test_e_config_security(
         self, tmp_path: Path, db: Path, caplog: pytest.LogCaptureFixture
     ) -> None:
@@ -1832,7 +1787,6 @@ class TestErrorLines:
 
         assert _shown_line(run, "Security Error:") == f"Security Error: {expected}"
 
-    @FIRST_LINES
     def test_e_config_error(
         self, tmp_path: Path, db: Path, caplog: pytest.LogCaptureFixture
     ) -> None:
@@ -1845,7 +1799,6 @@ class TestErrorLines:
 
         assert _shown_line(run, "Config Error:") == f"Config Error: {expected}"
 
-    @FIRST_LINES
     def test_e_process_init_error(
         self, work: Path, db: Path, caplog: pytest.LogCaptureFixture
     ) -> None:
@@ -1860,7 +1813,6 @@ class TestErrorLines:
 
         assert _shown_line(run, "Error:") == f"Error: {RAISED}"
 
-    @FIRST_LINES
     def test_e_batch_init_error(
         self, work: Path, db: Path, caplog: pytest.LogCaptureFixture
     ) -> None:
@@ -1874,7 +1826,6 @@ class TestErrorLines:
 
         assert _shown_line(run, "Error:") == f"Error: {RAISED}"
 
-    @FIRST_LINES
     def test_e_init_error(
         self, tmp_path: Path, caplog: pytest.LogCaptureFixture
     ) -> None:
@@ -1889,7 +1840,6 @@ class TestErrorLines:
             f"Database initialization failed: {RAISED}"
         )
 
-    @FIRST_LINES
     def test_e_ensure_database_error(
         self, work: Path, caplog: pytest.LogCaptureFixture
     ) -> None:
@@ -1910,7 +1860,6 @@ class TestErrorLines:
             f"Database initialization failed: {RAISED}"
         )
 
-    @FIRST_LINES
     def test_e_config_write_error(
         self, tmp_path: Path, caplog: pytest.LogCaptureFixture
     ) -> None:

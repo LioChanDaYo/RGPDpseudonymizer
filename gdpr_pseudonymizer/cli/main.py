@@ -14,6 +14,7 @@ from typing import Optional
 
 import typer
 from rich.console import Console
+from rich.markup import escape
 
 from gdpr_pseudonymizer.cli.commands.config_show import config_app
 from gdpr_pseudonymizer.cli.config import load_config
@@ -137,17 +138,17 @@ def main(
     if config is not None:
         if not config.exists():
             console.print(
-                f"[bold red]Error:[/bold red] Config file not found: {config}"
+                f"[bold red]Error:[/bold red] Config file not found: {escape(str(config))}"
             )
             raise typer.Exit(1)
 
         try:
             load_config(config_path=config)
         except PassphraseInConfigError as e:
-            console.print(f"[bold red]Security Error:[/bold red] {e}")
+            console.print(f"[bold red]Security Error:[/bold red] {escape(str(e))}")
             raise typer.Exit(1)
         except ConfigValidationError as e:
-            console.print(f"[bold red]Config Error:[/bold red] {e}")
+            console.print(f"[bold red]Config Error:[/bold red] {escape(str(e))}")
             raise typer.Exit(1)
 
     # Configure logging based on verbose/quiet flags

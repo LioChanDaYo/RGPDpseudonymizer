@@ -16,6 +16,7 @@ from pathlib import Path
 from typing import TYPE_CHECKING, Optional
 
 from rich.console import Console
+from rich.markup import escape
 from rich.panel import Panel
 from rich.table import Table
 
@@ -196,7 +197,7 @@ def format_error_message(
     """
     console.print()
     console.print(f"[bold red]X Error: {error_type}[/bold red]")
-    console.print(f"[red]{error_message}[/red]")
+    console.print(f"[red]{escape(error_message)}[/red]")
 
     if suggestion:
         console.print()
