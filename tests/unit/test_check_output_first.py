@@ -89,6 +89,11 @@ from gdpr_pseudonymizer.utils.file_handler import get_file_extension, write_file
 from gdpr_pseudonymizer.utils.tabular_reader import CellData, TabularDocument
 from gdpr_pseudonymizer.validation.workflow import ADD_MISSED_NAME_QUESTION
 
+FIRST_LINK = pytest.mark.xfail(
+    strict=True,
+    raises=AssertionError,
+    reason="Story 21.1 tests first: a link through a missing folder is accepted",
+)
 POSIX_LINK = pytest.mark.skipif(
     sys.platform == "win32",
     reason="creating a symbolic link needs admin rights or Developer Mode on Windows",
@@ -2504,3 +2509,70 @@ class TestCodexReview2:
         assert _signature(target) == before
         assert listing_after == listing
         assert (link.is_symlink(), os.readlink(link)) == (True, "result.txt")
+
+
+class TestLinkThroughFolders:
+    """A link whose target runs through a folder and back (« sub/../result.txt »)
+    is checked as the writer opens it, through the link: refused when the
+    folder is missing, as the writer's open fails there; accepted when it
+    exists (Lionel, 2026-12-14, Codex review 2's P2)."""
+
+    @POSIX_LINK
+    @FIRST_LINK
+    def test_p_link_through_missing(
+        self, work: Path, db: Path, caplog: pytest.LogCaptureFixture
+    ) -> None:
+        # ln -s missing/../result.txt out.txt, no « missing »; process -o out.txt
+        source = _text_source(work)
+        link = work / "out.txt"
+        os.symlink("missing/../result.txt", link)
+        listing = _listing(work)
+
+        run = _cli(_process(db, source, link), caplog)
+        listing_after = _listing(work)
+        oracle = _writer_message(link, work)
+
+        assert (run.keys, REVIEW in run.shown) == (0, False)
+        assert _mappings(db) == []
+        assert run.exit_code == 1
+        assert _error_line(run) == f"Error: {oracle}"
+        assert [_fields(op) for op in _operations(db)] == [_failure_row(source, oracle)]
+        assert listing_after == listing
+        assert (link.is_symlink(), os.readlink(link)) == (
+            True,
+            "missing/../result.txt",
+        )
+
+    @POSIX_LINK
+    def test_h_link_through_folder(self, work: Path) -> None:
+        # « sub » exists: the link resolves, and the check leaves nothing
+        (work / "sub").mkdir()
+        link = work / "out.txt"
+        os.symlink("sub/../result.txt", link)
+        listing = _listing(work)
+
+        refused = None
+        try:
+            _check(link)
+        except FileProcessingError as error:
+            refused = str(error)
+
+        assert refused is None
+        assert _listing(work) == listing
+        assert (link.is_symlink(), os.readlink(link)) == (True, "sub/../result.txt")
+
+    @POSIX_LINK
+    def test_p_link_through_folder(
+        self, work: Path, db: Path, caplog: pytest.LogCaptureFixture
+    ) -> None:
+        # The same link written by process: result.txt holds the written text
+        source = _text_source(work)
+        (work / "sub").mkdir()
+        link = work / "out.txt"
+        os.symlink("sub/../result.txt", link)
+
+        run = _cli(_process(db, source, link), caplog)
+
+        assert run.exit_code == 0
+        assert (link.is_symlink(), os.readlink(link)) == (True, "sub/../result.txt")
+        assert (work / "result.txt").read_text(encoding="utf-8") == _written_two(db)
