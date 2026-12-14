@@ -89,6 +89,21 @@ from gdpr_pseudonymizer.utils.file_handler import get_file_extension, write_file
 from gdpr_pseudonymizer.utils.tabular_reader import CellData, TabularDocument
 from gdpr_pseudonymizer.validation.workflow import ADD_MISSED_NAME_QUESTION
 
+FIRST_FOLDER = pytest.mark.xfail(
+    sys.platform != "win32",
+    strict=True,
+    raises=AssertionError,
+    reason="Story 21.1 tests first: a folder that existed is removed",
+)
+FIRST_OPEN = pytest.mark.xfail(
+    strict=True,
+    raises=AssertionError,
+    reason="Story 21.1 tests first: an existing output is opened for appending",
+)
+LINUX_ONLY = pytest.mark.skipif(
+    not sys.platform.startswith("linux"),
+    reason="the append-only attribute (chattr +a) exists on Linux only",
+)
 POSIX_LINK = pytest.mark.skipif(
     sys.platform == "win32",
     reason="creating a symbolic link needs admin rights or Developer Mode on Windows",
@@ -2570,3 +2585,130 @@ class TestLinkThroughFolders:
         assert run.exit_code == 0
         assert (link.is_symlink(), os.readlink(link)) == (True, "sub/../result.txt")
         assert (work / "result.txt").read_text(encoding="utf-8") == _written_two(db)
+
+
+# ---------------------------------------------------------------------------
+# Codex amendment review 1 of 71103cf (Lionel, 2026-12-14: "yes, fix them"):
+# a folder that existed is never removed; an append-only output is refused
+# as the writer refuses it; a chain of two links is kept
+# ---------------------------------------------------------------------------
+
+# A path through a folder that does not exist and back to one that does: on
+# Linux and macOS « missing/.. » resolves only once « missing » is made; on
+# Windows the path is read as « keep\out.txt » from the start
+THROUGH_MISSING = "missing/../keep/out"
+
+
+class TestCodexAmendment1:
+    """What the check removes is only what it made; what it opens is opened
+    as the writer opens it."""
+
+    @FIRST_FOLDER
+    def test_h_folder_through_missing(self, work: Path) -> None:
+        (work / "keep").mkdir()
+        listing = _listing(work)
+
+        refused = None
+        try:
+            _check(work / f"{THROUGH_MISSING}.txt")
+        except FileProcessingError as error:
+            refused = str(error)
+
+        assert refused is None
+        # « keep » existed: it stays; « missing », made by the check, goes
+        assert _listing(work) == listing
+
+    @pytest.mark.parametrize("suffix", [".csv", ".xlsx"])
+    @FIRST_FOLDER
+    def test_h_tabular_folder_through_missing(self, work: Path, suffix: str) -> None:
+        (work / "keep").mkdir()
+        listing = _listing(work)
+
+        refused = None
+        try:
+            getattr(tabular_writer, "check_tabular_output")(
+                str(work / f"{THROUGH_MISSING}{suffix}")
+            )
+        except FileProcessingError as error:
+            refused = str(error)
+
+        assert refused is None
+        assert _listing(work) == listing
+
+    @FIRST_FOLDER
+    def test_p_folder_through_missing(
+        self, work: Path, db: Path, caplog: pytest.LogCaptureFixture
+    ) -> None:
+        # process -o missing/../keep/out.txt, the review quit
+        source = _text_source(work)
+        (work / "keep").mkdir()
+        listing = _listing(work)
+
+        run = _cli(
+            _process(db, source, work / f"{THROUGH_MISSING}.txt"),
+            caplog,
+            keys=[ENTER, QUIT],
+        )
+        _pre(run.exit_code == 0, f"exit code {run.exit_code}: {run.shown!r}")
+
+        assert _listing(work) == listing
+        assert _mappings(db) == []
+
+    @FIRST_OPEN
+    def test_h_open_flags(self, work: Path) -> None:
+        # An existing output is opened for writing only: no O_APPEND, which
+        # an append-only file accepts and the writer's truncating "w" does not
+        output = work / "doc_out.txt"
+        output.write_text(EARLIER, encoding="utf-8")
+        real_open = os.open
+        with patch.object(file_handler.os, "open", wraps=real_open) as spy:
+            _check(output)
+
+        assert [call.args for call in spy.call_args_list] == [(output, os.O_WRONLY)]
+
+    @LINUX_ONLY
+    @FIRST_OPEN
+    def test_p_append_only(
+        self,
+        work: Path,
+        db: Path,
+        caplog: pytest.LogCaptureFixture,
+        undo: Undo,
+    ) -> None:
+        # chattr +a result.txt; process -o result.txt: refused before the
+        # review, as the writer's "w" is refused (EPERM)
+        source = _text_source(work)
+        output = work / "result.txt"
+        output.write_text(EARLIER, encoding="utf-8")
+        made = subprocess.run(["chattr", "+a", str(output)], capture_output=True)
+        if made.returncode != 0:
+            pytest.skip(
+                "chattr +a needs root (CAP_LINUX_IMMUTABLE) and a filesystem "
+                "that keeps the attribute"
+            )
+        undo.add(lambda: subprocess.run(["chattr", "-a", str(output)], check=True))
+        before = _signature(output)
+
+        run = _cli(_process(db, source, output), caplog)
+        oracle = _writer_message(output, work)
+
+        assert (run.keys, REVIEW in run.shown) == (0, False)
+        assert _mappings(db) == []
+        assert _error_line(run) == f"Error: {oracle}"
+        assert _signature(output) == before
+
+    @POSIX_LINK
+    def test_h_link_chain(self, work: Path) -> None:
+        # out.txt -> hop.txt -> result.txt, no result.txt: both links kept,
+        # result.txt made and removed
+        os.symlink("result.txt", work / "hop.txt")
+        os.symlink("hop.txt", work / "out.txt")
+        listing = _listing(work)
+
+        _check(work / "out.txt")
+
+        assert _listing(work) == listing
+        assert (os.readlink(work / "out.txt"), os.readlink(work / "hop.txt")) == (
+            "hop.txt",
+            "result.txt",
+        )
