@@ -89,11 +89,6 @@ from gdpr_pseudonymizer.utils.file_handler import get_file_extension, write_file
 from gdpr_pseudonymizer.utils.tabular_reader import CellData, TabularDocument
 from gdpr_pseudonymizer.validation.workflow import ADD_MISSED_NAME_QUESTION
 
-FIRST_LINK = pytest.mark.xfail(
-    strict=True,
-    raises=AssertionError,
-    reason="Story 21.1 tests first: a link through a missing folder is accepted",
-)
 POSIX_LINK = pytest.mark.skipif(
     sys.platform == "win32",
     reason="creating a symbolic link needs admin rights or Developer Mode on Windows",
@@ -2518,7 +2513,6 @@ class TestLinkThroughFolders:
     exists (Lionel, 2026-12-14, Codex review 2's P2)."""
 
     @POSIX_LINK
-    @FIRST_LINK
     def test_p_link_through_missing(
         self, work: Path, db: Path, caplog: pytest.LogCaptureFixture
     ) -> None:

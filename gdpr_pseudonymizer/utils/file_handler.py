@@ -419,20 +419,26 @@ def check_writable(
                 raise
             _raise_write_error(file_path, e, excel)
         try:
-            # The writer's open(path, "w") follows a symbolic link: the check
-            # opens what the link points to, and removes only what it made
-            # there, never the link (Codex review 1, P2)
-            target = Path(os.path.realpath(path)) if path.is_symlink() else path
-            if target.exists():
-                with open(target, "ab"):
+            if path.exists():
+                with open(path, "ab"):
                     pass
+            elif path.is_symlink():
+                # A link whose target is still to be made (Codex reviews 1
+                # and 2): opened as the writer's open(path, "w") opens it,
+                # through the link ("x" refuses any link), so it fails where
+                # the writer fails; what it made, the target, is removed,
+                # never the link
+                with open(path, "ab"):
+                    pass
+                with contextlib.suppress(OSError):
+                    Path(os.path.realpath(path)).unlink()
             else:
-                with open(target, "xb"):
+                with open(path, "xb"):
                     pass
                 # A file the check made but may not remove stays, empty;
                 # the writer writes over it
                 with contextlib.suppress(OSError):
-                    target.unlink()
+                    path.unlink()
         except OSError as e:
             _raise_write_error(file_path, e, excel)
     finally:
