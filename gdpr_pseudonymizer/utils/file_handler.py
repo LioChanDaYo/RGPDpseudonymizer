@@ -404,24 +404,21 @@ def check_writable(
         OSError: a folder error, bare, when ``folder_error_bare``
     """
     path = Path(file_path)
-    made: list[Path] = []
+    # The folders this check made, each with its identity (device, inode)
+    made: list[tuple[Path, tuple[int, int]]] = []
     try:
         try:
-            folder = path.parent
-            while not folder.exists():
-                made.append(folder)
-                if folder.parent == folder:
-                    break
-                folder = folder.parent
-            path.parent.mkdir(parents=True, exist_ok=True)
+            _make_folders(path.parent, made)
         except OSError as e:
             if folder_error_bare:
                 raise
             _raise_write_error(file_path, e, excel)
         try:
             if path.exists():
-                with open(path, "ab"):
-                    pass
+                # Opened for writing, neither appending nor truncating
+                # (Codex amendment review 1): an append-only file (Linux
+                # chattr +a) refuses it, as it refuses the writer's "w"
+                os.close(os.open(path, os.O_WRONLY))
             elif path.is_symlink():
                 # A link whose target is still to be made (Codex reviews 1
                 # and 2): opened as the writer's open(path, "w") opens it,
@@ -442,9 +439,33 @@ def check_writable(
         except OSError as e:
             _raise_write_error(file_path, e, excel)
     finally:
-        for folder in made:
+        # Deepest first, and only a folder that is still the one the check
+        # made: a text path can name another folder once its parts exist
+        for folder, identity in reversed(made):
             with contextlib.suppress(OSError):
-                folder.rmdir()
+                status = os.stat(folder)
+                if (status.st_dev, status.st_ino) == identity:
+                    folder.rmdir()
+
+
+def _make_folders(folder: Path, made: list[tuple[Path, tuple[int, int]]]) -> None:
+    """``folder.mkdir(parents=True, exist_ok=True)`` step by step, as pathlib
+    makes it, recording each folder made here with its identity (Story 21.1,
+    Codex amendment review 1: the check removes only what it made)."""
+    try:
+        os.mkdir(folder)
+    except FileNotFoundError:
+        if folder.parent == folder:
+            raise
+        _make_folders(folder.parent, made)
+        _make_folders(folder, made)
+        return
+    except OSError:
+        if not folder.is_dir():
+            raise
+        return
+    status = os.stat(folder)
+    made.append((folder, (status.st_dev, status.st_ino)))
 
 
 def _raise_write_error(file_path: str, error: OSError, excel: bool) -> NoReturn:

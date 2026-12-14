@@ -89,17 +89,6 @@ from gdpr_pseudonymizer.utils.file_handler import get_file_extension, write_file
 from gdpr_pseudonymizer.utils.tabular_reader import CellData, TabularDocument
 from gdpr_pseudonymizer.validation.workflow import ADD_MISSED_NAME_QUESTION
 
-FIRST_FOLDER = pytest.mark.xfail(
-    sys.platform != "win32",
-    strict=True,
-    raises=AssertionError,
-    reason="Story 21.1 tests first: a folder that existed is removed",
-)
-FIRST_OPEN = pytest.mark.xfail(
-    strict=True,
-    raises=AssertionError,
-    reason="Story 21.1 tests first: an existing output is opened for appending",
-)
 LINUX_ONLY = pytest.mark.skipif(
     not sys.platform.startswith("linux"),
     reason="the append-only attribute (chattr +a) exists on Linux only",
@@ -2603,7 +2592,6 @@ class TestCodexAmendment1:
     """What the check removes is only what it made; what it opens is opened
     as the writer opens it."""
 
-    @FIRST_FOLDER
     def test_h_folder_through_missing(self, work: Path) -> None:
         (work / "keep").mkdir()
         listing = _listing(work)
@@ -2619,7 +2607,6 @@ class TestCodexAmendment1:
         assert _listing(work) == listing
 
     @pytest.mark.parametrize("suffix", [".csv", ".xlsx"])
-    @FIRST_FOLDER
     def test_h_tabular_folder_through_missing(self, work: Path, suffix: str) -> None:
         (work / "keep").mkdir()
         listing = _listing(work)
@@ -2635,7 +2622,6 @@ class TestCodexAmendment1:
         assert refused is None
         assert _listing(work) == listing
 
-    @FIRST_FOLDER
     def test_p_folder_through_missing(
         self, work: Path, db: Path, caplog: pytest.LogCaptureFixture
     ) -> None:
@@ -2654,7 +2640,6 @@ class TestCodexAmendment1:
         assert _listing(work) == listing
         assert _mappings(db) == []
 
-    @FIRST_OPEN
     def test_h_open_flags(self, work: Path) -> None:
         # An existing output is opened for writing only: no O_APPEND, which
         # an append-only file accepts and the writer's truncating "w" does not
@@ -2667,7 +2652,6 @@ class TestCodexAmendment1:
         assert [call.args for call in spy.call_args_list] == [(output, os.O_WRONLY)]
 
     @LINUX_ONLY
-    @FIRST_OPEN
     def test_p_append_only(
         self,
         work: Path,
