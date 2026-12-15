@@ -10,9 +10,23 @@ import csv
 from pathlib import Path
 
 from gdpr_pseudonymizer.exceptions import FileProcessingError
-from gdpr_pseudonymizer.utils.file_handler import HAS_OPENPYXL
+from gdpr_pseudonymizer.utils.file_handler import (
+    HAS_OPENPYXL,
+    check_writable,
+    get_file_extension,
+)
 from gdpr_pseudonymizer.utils.tabular_reader import TabularDocument
 from gdpr_pseudonymizer.utils.text_form import composed
+
+
+def _require_openpyxl() -> None:
+    """Raise write_excel's message when openpyxl is not installed (Story
+    21.1: the same words for the check before the review)."""
+    if not HAS_OPENPYXL:
+        raise FileProcessingError(
+            "Excel output requires 'openpyxl'. "
+            "Install with: pip install gdpr-pseudonymizer[excel]"
+        )
 
 
 def write_excel(tabular_doc: TabularDocument, output_path: str) -> None:
@@ -28,11 +42,7 @@ def write_excel(tabular_doc: TabularDocument, output_path: str) -> None:
     Raises:
         FileProcessingError: If openpyxl not installed or write fails
     """
-    if not HAS_OPENPYXL:
-        raise FileProcessingError(
-            "Excel output requires 'openpyxl'. "
-            "Install with: pip install gdpr-pseudonymizer[excel]"
-        )
+    _require_openpyxl()
 
     import openpyxl  # type: ignore[import-untyped]
 
@@ -71,8 +81,31 @@ def write_excel(tabular_doc: TabularDocument, output_path: str) -> None:
             wb.close()
     except FileProcessingError:
         raise
-    except Exception as e:
+    except OSError as e:
         raise FileProcessingError(f"Cannot write Excel file {output_path}: {e}") from e
+    except Exception as e:
+        # Story 21.1: openpyxl's own text can quote a cell's value or a sheet
+        # name, so only the error's type name is given
+        raise FileProcessingError(
+            f"Cannot write Excel file {output_path}: {type(e).__name__}"
+        ) from e
+
+
+def check_tabular_output(output_path: str) -> None:
+    """Check, before the review, that the tabular writer can write output_path.
+
+    Story 21.1: ``check_writable`` as the writer that
+    ``DocumentProcessor._apply_tabular_replacements`` picks for this output
+    fails: ``write_excel`` for ``.xlsx`` (openpyxl first, then its folders,
+    then « Cannot write Excel file »), ``write_csv`` or
+    ``write_tabular_as_text`` otherwise. Their folders are made before their
+    ``try``, so a folder error goes out bare, as theirs does.
+    """
+    if get_file_extension(output_path) == ".xlsx":
+        _require_openpyxl()
+        check_writable(output_path, excel=True, folder_error_bare=True)
+    else:
+        check_writable(output_path, folder_error_bare=True)
 
 
 def write_csv(tabular_doc: TabularDocument, output_path: str) -> None:

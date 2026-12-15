@@ -59,6 +59,7 @@ from gdpr_pseudonymizer.pseudonym.assignment_engine import (
 from gdpr_pseudonymizer.pseudonym.gender_detector import GenderDetector
 from gdpr_pseudonymizer.pseudonym.library_manager import LibraryBasedPseudonymManager
 from gdpr_pseudonymizer.utils.file_handler import (
+    check_writable,
     get_file_extension,
     read_file,
     write_file,
@@ -2302,6 +2303,10 @@ class DocumentProcessor:
             detected_entities = self._detect_and_filter_entities(
                 document_text, entity_type_filter
             )
+            # Story 21.1: the output is checked before the review and before
+            # anything is saved; a refusal ends here with the writer's message
+            # (after detection, so the failure row names the model, as today)
+            check_writable(output_path)
             with open_database(self.db_path, self.passphrase) as db_session:
                 ctx = self._init_processing_context(db_session)
                 # Story 11.5: what the review shows is what a draw at the end
@@ -2384,6 +2389,12 @@ class DocumentProcessor:
             tabular_doc, detected_entities = self.detect_entities_tabular(
                 input_path, entity_type_filter
             )
+            # Story 21.1: the output is checked before the review and before
+            # anything is saved, as the tabular writer would fail (after
+            # detection, so the failure row names the model, as today)
+            from gdpr_pseudonymizer.utils.tabular_writer import check_tabular_output
+
+            check_tabular_output(output_path)
 
             # For tabular files, build a flat text representation for validation display
             document_text = "\n".join(cell.value for cell in tabular_doc.cells)

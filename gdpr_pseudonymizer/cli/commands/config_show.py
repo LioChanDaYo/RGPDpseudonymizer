@@ -23,6 +23,7 @@ from gdpr_pseudonymizer.cli.config import (
 from gdpr_pseudonymizer.cli.formatters import (
     ErrorCode,
     format_styled_error,
+    markup_then_text,
 )
 from gdpr_pseudonymizer.cli.i18n import _
 from gdpr_pseudonymizer.cli.validators import (
@@ -193,7 +194,13 @@ def _generate_config_template(force: bool = False) -> None:
             "Run [bold]gdpr-pseudo config[/bold] to view effective configuration."
         )
     except OSError as e:
-        console.print(f"[bold red]Error:[/bold red] Failed to write config file: {e}")
+        console.print(
+            markup_then_text(
+                console,
+                "[bold red]Error:[/bold red] Failed to write config file: ",
+                e,
+            )
+        )
         raise typer.Exit(1)
 
 

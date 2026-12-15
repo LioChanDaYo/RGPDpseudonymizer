@@ -414,7 +414,7 @@ class BatchWorker(QRunnable):
         Returns:
             ProcessingResult on success, None if cancelled during validation.
         """
-        from gdpr_pseudonymizer.utils.file_handler import read_file
+        from gdpr_pseudonymizer.utils.file_handler import check_writable, read_file
 
         # Phase 1: Detect entities. Story 17.1: a read or a detection that
         # fails gets the command line's failure row, then goes on as before
@@ -428,6 +428,16 @@ class BatchWorker(QRunnable):
             )
             raise
         detection_seconds = time.time() - detect_start
+        # Story 21.1: the output is checked before the review. A refusal gets
+        # the failure row and the result a failed write gets, so the tooltip
+        # keeps « FileProcessingError: … » (after detection, so the failure
+        # row names the model, as today)
+        try:
+            check_writable(str(output_file))
+        except Exception as e:
+            return processor._handle_processing_error(
+                e, str(file_path), str(output_file), detect_start
+            )
 
         if self._cancelled:
             return None

@@ -12,6 +12,7 @@ from typing import Optional
 
 import typer
 from rich.console import Console
+from rich.markup import escape
 from rich.table import Table
 
 from gdpr_pseudonymizer.cli.formatters import format_error_message
@@ -180,7 +181,7 @@ def stats_command(
                 (
                     "[green]Success[/green]"
                     if recent_op.success
-                    else f"[red]Failed: {recent_op.error_message}[/red]"
+                    else f"[red]Failed: {escape(str(recent_op.error_message))}[/red]"
                 ),
             )
 

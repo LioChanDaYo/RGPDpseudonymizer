@@ -6,9 +6,12 @@ for cross-platform compatibility. Supports .txt, .md, .pdf, .docx, .xlsx, and .c
 
 from __future__ import annotations
 
+import contextlib
 import csv
 import io
+import os
 from pathlib import Path
+from typing import NoReturn
 
 from gdpr_pseudonymizer.exceptions import FileProcessingError
 from gdpr_pseudonymizer.utils.logger import get_logger
@@ -374,6 +377,114 @@ def write_file(file_path: str, content: str) -> None:
         raise FileProcessingError(f"Permission denied: {file_path}") from e
     except OSError as e:
         raise FileProcessingError(f"Cannot write file {file_path}: {e}") from e
+
+
+def check_writable(
+    file_path: str, *, excel: bool = False, folder_error_bare: bool = False
+) -> None:
+    """Check, before the review, that the writer can write file_path.
+
+    Story 21.1: makes the writer's own calls, in its order, then undoes what
+    they made, so it fails where the writer would fail, with the writer's
+    message, and leaves nothing behind:
+    - the missing folders: ``path.parent.mkdir(parents=True, exist_ok=True)``,
+      removed again, deepest first, whatever happens next;
+    - the file: an existing path is opened for appending and closed (nothing
+      is written: its bytes and modification time stay); a new one is
+      created (mode ``"x"``) and removed.
+
+    The errors are wrapped as the writer wraps them: ``write_file`` (the
+    default) wraps a folder error too; the tabular writers make their folders
+    before their ``try``, so that error goes out bare (``folder_error_bare``);
+    ``write_excel`` gives every file error as « Cannot write Excel file »
+    (``excel``).
+
+    Raises:
+        FileProcessingError: if the writer could not write file_path
+        OSError: a folder error, bare, when ``folder_error_bare``
+    """
+    path = Path(file_path)
+    # The folders this check made, each with its identity (device, inode)
+    made: list[tuple[Path, tuple[int, int]]] = []
+    try:
+        try:
+            _make_folders(path.parent, made)
+        except OSError as e:
+            if folder_error_bare:
+                raise
+            _raise_write_error(file_path, e, excel)
+        try:
+            if path.exists():
+                # Opened as the writer's "w" opens it, creating included
+                # (a protected sticky folder refuses O_CREAT on another
+                # user's file), but neither appending nor truncating (an
+                # append-only file refuses a write without O_APPEND, as it
+                # refuses "w"); the existing file is not changed (Codex
+                # amendment reviews 1 and 2)
+                os.close(os.open(path, os.O_WRONLY | os.O_CREAT))
+            elif path.is_symlink():
+                # A link whose target is still to be made (Codex reviews 1
+                # and 2): opened as the writer's open(path, "w") opens it,
+                # through the link ("x" refuses any link), so it fails where
+                # the writer fails; what it made, the target, is removed,
+                # never the link
+                with open(path, "ab"):
+                    pass
+                with contextlib.suppress(OSError):
+                    Path(os.path.realpath(path)).unlink()
+            else:
+                with open(path, "xb"):
+                    pass
+                # A file the check made but may not remove stays, empty;
+                # the writer writes over it
+                with contextlib.suppress(OSError):
+                    path.unlink()
+        except OSError as e:
+            _raise_write_error(file_path, e, excel)
+    finally:
+        # Deepest first, and only a folder that is still the one the check
+        # made: a text path can name another folder once its parts exist
+        for folder, identity in reversed(made):
+            with contextlib.suppress(OSError):
+                status = os.stat(folder)
+                if (status.st_dev, status.st_ino) == identity:
+                    folder.rmdir()
+
+
+def _make_folders(
+    folder: Path, made: list[tuple[Path, tuple[int, int]]], parents: bool = True
+) -> None:
+    """``folder.mkdir(parents=True, exist_ok=True)`` step by step, as pathlib
+    makes it, recording each folder made here with its identity (Story 21.1,
+    Codex amendment review 1: the check removes only what it made)."""
+    try:
+        os.mkdir(folder)
+    except FileNotFoundError:
+        if not parents or folder.parent == folder:
+            raise
+        _make_folders(folder.parent, made)
+        # The folder again, once, its parent made (as pathlib: a folder that
+        # still cannot be made raises, Codex amendment review 2)
+        _make_folders(folder, made, parents=False)
+        return
+    except OSError:
+        if not folder.is_dir():
+            raise
+        return
+    status = os.stat(folder)
+    made.append((folder, (status.st_dev, status.st_ino)))
+
+
+def _raise_write_error(file_path: str, error: OSError, excel: bool) -> NoReturn:
+    """Raise the FileProcessingError the writer raises for this error
+    (Story 21.1: ``write_file``'s two messages, or ``write_excel``'s)."""
+    if excel:
+        raise FileProcessingError(
+            f"Cannot write Excel file {file_path}: {error}"
+        ) from error
+    if isinstance(error, PermissionError):
+        raise FileProcessingError(f"Permission denied: {file_path}") from error
+    raise FileProcessingError(f"Cannot write file {file_path}: {error}") from error
 
 
 def validate_file_path(file_path: str, allowed_extensions: list[str]) -> bool:

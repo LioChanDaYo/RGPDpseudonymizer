@@ -34,6 +34,7 @@ from gdpr_pseudonymizer.cli.config import load_config
 from gdpr_pseudonymizer.cli.formatters import (
     format_error_message,
     format_pseudonyms_changed,
+    markup_then_text,
     rich_notifier,
 )
 from gdpr_pseudonymizer.cli.passphrase import resolve_passphrase
@@ -533,7 +534,9 @@ def batch_command(
                         init_task, description="✓ Processor initialized"
                     )
                 except ValueError as e:
-                    console.print(f"\n[bold red]Error:[/bold red] {e}")
+                    console.print(
+                        markup_then_text(console, "\n[bold red]Error:[/bold red] ", e)
+                    )
                     if "passphrase" in str(e).lower():
                         console.print(
                             "[yellow]Hint:[/yellow] Check passphrase or "
@@ -817,7 +820,7 @@ def _display_batch_summary(result: BatchResult) -> None:
     if result.errors:
         console.print("\n[bold red]Errors:[/bold red]")
         for error in result.errors[:10]:  # Show first 10 errors
-            console.print(f"  • {error}")
+            console.print(f"  • {error}", markup=False)
         if len(result.errors) > 10:
             more = len(result.errors) - 10
             noun = "error" if more == 1 else "errors"

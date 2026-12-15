@@ -17,6 +17,7 @@ from rich.console import Console
 
 from gdpr_pseudonymizer.cli.commands.config_show import config_app
 from gdpr_pseudonymizer.cli.config import load_config
+from gdpr_pseudonymizer.cli.formatters import markup_then_text
 from gdpr_pseudonymizer.cli.i18n import _, set_language
 from gdpr_pseudonymizer.exceptions import (
     ConfigValidationError,
@@ -137,17 +138,25 @@ def main(
     if config is not None:
         if not config.exists():
             console.print(
-                f"[bold red]Error:[/bold red] Config file not found: {config}"
+                markup_then_text(
+                    console,
+                    "[bold red]Error:[/bold red] Config file not found: ",
+                    config,
+                )
             )
             raise typer.Exit(1)
 
         try:
             load_config(config_path=config)
         except PassphraseInConfigError as e:
-            console.print(f"[bold red]Security Error:[/bold red] {e}")
+            console.print(
+                markup_then_text(console, "[bold red]Security Error:[/bold red] ", e)
+            )
             raise typer.Exit(1)
         except ConfigValidationError as e:
-            console.print(f"[bold red]Config Error:[/bold red] {e}")
+            console.print(
+                markup_then_text(console, "[bold red]Config Error:[/bold red] ", e)
+            )
             raise typer.Exit(1)
 
     # Configure logging based on verbose/quiet flags
