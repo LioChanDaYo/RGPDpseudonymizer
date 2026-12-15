@@ -93,16 +93,6 @@ LINUX_ONLY = pytest.mark.skipif(
     not sys.platform.startswith("linux"),
     reason="the append-only attribute (chattr +a) exists on Linux only",
 )
-FIRST_CREATE = pytest.mark.xfail(
-    strict=True,
-    raises=AssertionError,
-    reason="Story 21.1 tests first: an existing output is opened without O_CREAT",
-)
-FIRST_RECURSE = pytest.mark.xfail(
-    strict=True,
-    raises=AssertionError,
-    reason="Story 21.1 tests first: a folder that cannot be made recurses",
-)
 POSIX_LINK = pytest.mark.skipif(
     sys.platform == "win32",
     reason="creating a symbolic link needs admin rights or Developer Mode on Windows",
@@ -2650,7 +2640,6 @@ class TestCodexAmendment1:
         assert _listing(work) == listing
         assert _mappings(db) == []
 
-    @FIRST_CREATE
     def test_h_open_flags(self, work: Path) -> None:
         # An existing output is opened as the writer's "w" opens it, O_CREAT
         # included (Codex amendment review 2), but without O_APPEND, which an
@@ -2743,7 +2732,6 @@ def _writer_error(path: Path) -> str:
 class TestCodexAmendment2:
     """The check opens and makes folders exactly as the writer does."""
 
-    @FIRST_RECURSE
     def test_h_mkdir_enoent(self, work: Path) -> None:
         # A folder its system refuses to make with ENOENT although its
         # parent exists (as procfs does): made once, then the writer's error
@@ -2764,7 +2752,6 @@ class TestCodexAmendment2:
         assert not child.exists()
 
     @LINUX_ONLY
-    @FIRST_RECURSE
     def test_h_proc(self) -> None:
         # -o /proc/rgpd-output/out.txt: procfs refuses the folder with ENOENT
         output = Path("/proc/rgpd-output/out.txt")
@@ -2781,7 +2768,6 @@ class TestCodexAmendment2:
         assert _check_error(output) == _writer_error(output)
 
     @LINUX_ONLY
-    @FIRST_CREATE
     def test_p_protected_sticky(
         self,
         work: Path,

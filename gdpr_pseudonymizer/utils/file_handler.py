@@ -415,10 +415,13 @@ def check_writable(
             _raise_write_error(file_path, e, excel)
         try:
             if path.exists():
-                # Opened for writing, neither appending nor truncating
-                # (Codex amendment review 1): an append-only file (Linux
-                # chattr +a) refuses it, as it refuses the writer's "w"
-                os.close(os.open(path, os.O_WRONLY))
+                # Opened as the writer's "w" opens it, creating included
+                # (a protected sticky folder refuses O_CREAT on another
+                # user's file), but neither appending nor truncating (an
+                # append-only file refuses a write without O_APPEND, as it
+                # refuses "w"); the existing file is not changed (Codex
+                # amendment reviews 1 and 2)
+                os.close(os.open(path, os.O_WRONLY | os.O_CREAT))
             elif path.is_symlink():
                 # A link whose target is still to be made (Codex reviews 1
                 # and 2): opened as the writer's open(path, "w") opens it,
@@ -448,17 +451,21 @@ def check_writable(
                     folder.rmdir()
 
 
-def _make_folders(folder: Path, made: list[tuple[Path, tuple[int, int]]]) -> None:
+def _make_folders(
+    folder: Path, made: list[tuple[Path, tuple[int, int]]], parents: bool = True
+) -> None:
     """``folder.mkdir(parents=True, exist_ok=True)`` step by step, as pathlib
     makes it, recording each folder made here with its identity (Story 21.1,
     Codex amendment review 1: the check removes only what it made)."""
     try:
         os.mkdir(folder)
     except FileNotFoundError:
-        if folder.parent == folder:
+        if not parents or folder.parent == folder:
             raise
         _make_folders(folder.parent, made)
-        _make_folders(folder, made)
+        # The folder again, once, its parent made (as pathlib: a folder that
+        # still cannot be made raises, Codex amendment review 2)
+        _make_folders(folder, made, parents=False)
         return
     except OSError:
         if not folder.is_dir():
