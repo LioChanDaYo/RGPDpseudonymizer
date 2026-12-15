@@ -93,6 +93,16 @@ LINUX_ONLY = pytest.mark.skipif(
     not sys.platform.startswith("linux"),
     reason="the append-only attribute (chattr +a) exists on Linux only",
 )
+FIRST_CREATE = pytest.mark.xfail(
+    strict=True,
+    raises=AssertionError,
+    reason="Story 21.1 tests first: an existing output is opened without O_CREAT",
+)
+FIRST_RECURSE = pytest.mark.xfail(
+    strict=True,
+    raises=AssertionError,
+    reason="Story 21.1 tests first: a folder that cannot be made recurses",
+)
 POSIX_LINK = pytest.mark.skipif(
     sys.platform == "win32",
     reason="creating a symbolic link needs admin rights or Developer Mode on Windows",
@@ -2640,16 +2650,20 @@ class TestCodexAmendment1:
         assert _listing(work) == listing
         assert _mappings(db) == []
 
+    @FIRST_CREATE
     def test_h_open_flags(self, work: Path) -> None:
-        # An existing output is opened for writing only: no O_APPEND, which
-        # an append-only file accepts and the writer's truncating "w" does not
+        # An existing output is opened as the writer's "w" opens it, O_CREAT
+        # included (Codex amendment review 2), but without O_APPEND, which an
+        # append-only file accepts, nor O_TRUNC, which would empty it
         output = work / "doc_out.txt"
         output.write_text(EARLIER, encoding="utf-8")
         real_open = os.open
         with patch.object(file_handler.os, "open", wraps=real_open) as spy:
             _check(output)
 
-        assert [call.args for call in spy.call_args_list] == [(output, os.O_WRONLY)]
+        assert [call.args for call in spy.call_args_list] == [
+            (output, os.O_WRONLY | os.O_CREAT)
+        ]
 
     @LINUX_ONLY
     def test_p_append_only(
@@ -2696,3 +2710,132 @@ class TestCodexAmendment1:
             "hop.txt",
             "result.txt",
         )
+
+
+# ---------------------------------------------------------------------------
+# Codex amendment review 2 of 4b384f5 (Lionel, 2026-12-15: "yes"): O_CREAT
+# as the writer opens; a folder that still cannot be made raises once, as
+# pathlib; a link into another folder is cleaned there
+# ---------------------------------------------------------------------------
+
+
+def _check_error(path: Path) -> str:
+    """What the check gives for ``path``: its refusal, or the name of an
+    error it lets out (a RecursionError, say), or « accepted »."""
+    try:
+        _check(path)
+    except FileProcessingError as error:
+        return f"FileProcessingError: {error}"
+    except RecursionError:
+        return "RecursionError"
+    return "accepted"
+
+
+def _writer_error(path: Path) -> str:
+    """What today's writer gives for ``path``, in the same form."""
+    try:
+        write_file(str(path), "x")
+    except FileProcessingError as error:
+        return f"FileProcessingError: {error}"
+    return "accepted"
+
+
+class TestCodexAmendment2:
+    """The check opens and makes folders exactly as the writer does."""
+
+    @FIRST_RECURSE
+    def test_h_mkdir_enoent(self, work: Path) -> None:
+        # A folder its system refuses to make with ENOENT although its
+        # parent exists (as procfs does): made once, then the writer's error
+        child = work / "nouveau"
+        real_mkdir = os.mkdir
+
+        def refusing(path: Any, *args: Any, **kwargs: Any) -> None:
+            if Path(path) == child:
+                raise FileNotFoundError(2, "No such file or directory", str(path))
+            real_mkdir(path, *args, **kwargs)
+
+        with patch.object(os, "mkdir", side_effect=refusing):
+            found = _check_error(child / "doc_out.txt")
+            expected = _writer_error(child / "doc_out.txt")
+        _pre(expected.startswith("FileProcessingError: "), f"writer: {expected}")
+
+        assert found == expected
+        assert not child.exists()
+
+    @LINUX_ONLY
+    @FIRST_RECURSE
+    def test_h_proc(self) -> None:
+        # -o /proc/rgpd-output/out.txt: procfs refuses the folder with ENOENT
+        output = Path("/proc/rgpd-output/out.txt")
+        try:
+            os.mkdir(output.parent)
+        except FileNotFoundError:
+            pass
+        except OSError as error:
+            pytest.skip(f"procfs refuses the folder otherwise here: {error!r}")
+        else:
+            os.rmdir(output.parent)
+            pytest.skip("procfs made the folder here")
+
+        assert _check_error(output) == _writer_error(output)
+
+    @LINUX_ONLY
+    @FIRST_CREATE
+    def test_p_protected_sticky(
+        self,
+        work: Path,
+        db: Path,
+        caplog: pytest.LogCaptureFixture,
+        undo: Undo,
+    ) -> None:
+        # fs.protected_regular: another user's file in a sticky folder
+        # refuses O_CREAT, as the writer's "w" uses it
+        setting = Path("/proc/sys/fs/protected_regular")
+        level = setting.read_text().strip() if setting.exists() else ""
+        if os.geteuid() != 0 or level not in ("1", "2"):  # type: ignore[attr-defined]
+            pytest.skip(
+                "needs root to make another user's file and "
+                "fs.protected_regular set to 1 or 2"
+            )
+        sticky = work / "partage"
+        sticky.mkdir()
+        os.chmod(sticky, 0o1777)
+        output = sticky / "result.txt"
+        output.write_text(EARLIER, encoding="utf-8")
+        os.chmod(output, 0o666)
+        os.chown(output, 65534, 65534)  # type: ignore[attr-defined]
+        undo.add(lambda: os.chown(output, 0, 0))  # type: ignore[attr-defined]
+        source = _text_source(work)
+        before = _signature(output)
+
+        run = _cli(_process(db, source, output), caplog)
+        oracle = _writer_message(output, work)
+
+        assert (run.keys, REVIEW in run.shown) == (0, False)
+        assert _mappings(db) == []
+        assert _error_line(run) == f"Error: {oracle}"
+        assert _signature(output) == before
+
+    @POSIX_LINK
+    @pytest.mark.parametrize("absolute", [False, True], ids=["relative", "absolute"])
+    def test_h_link_other_folder(self, tmp_path: Path, absolute: bool) -> None:
+        # work/out.txt -> ../targets/result.txt, absent; work/result.txt a
+        # sentinel: the target made in targets/ and removed there
+        work = tmp_path / "work"
+        work.mkdir()
+        targets = tmp_path / "targets"
+        targets.mkdir()
+        sentinel = work / "result.txt"
+        sentinel.write_text(EARLIER, encoding="utf-8")
+        link = work / "out.txt"
+        pointed = str(targets / "result.txt") if absolute else "../targets/result.txt"
+        os.symlink(pointed, link)
+        before = _signature(sentinel)
+        listings = (_listing(work), _listing(targets))
+
+        _check(link)
+
+        assert _signature(sentinel) == before
+        assert (_listing(work), _listing(targets)) == listings
+        assert (link.is_symlink(), os.readlink(link)) == (True, pointed)
