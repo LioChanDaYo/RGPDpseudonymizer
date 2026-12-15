@@ -1,11 +1,11 @@
 schema: 1
 story: '21.1'
 story_title: 'The Output Is Checked Before the Review'
-scope: 'Re-check of the head 446cd38 (tests first 773f39a, fix 446cd38, on top of the QA commit 160f157) against the first review of 01fd82c and the base b427de7, on the four points the orchestrator asked: the error lines of ELINE-211-01 and -02 shown exactly with their style; every other error line byte-identical to the base; QA''s mutants QM1 to QM4 killed; nothing else moved. QA folder rgpd-analysis/r211/qa: probe qa211.py (its colour mode now forces an ANSI terminal console, so the codes land in the captured output), new copy head2 = git archive 446cd38, mut2_QM1..4 = head2 with QA''s four mutants (the product files they touch are unchanged since 01fd82c). Same rules and harness as the first review (every .bat runs r171/dev/env.bat first; Qt offscreen; TEMP and HOME under r211/qa).'
+scope: 'Last re-check, of the head a55eea5 (Codex reviews 1 and 2 and amendment reviews 1 and 2: 072b10d to a55eea5, only gdpr_pseudonymizer/utils/file_handler.py changes under gdpr_pseudonymizer/ since 35ff031), against the base b427de7 and QA''s runs of 01fd82c and 446cd38. By Lionel''s decision of 2026-12-15 QA checks these fixes with real runs; no third Codex review. QA folder rgpd-analysis/r211/qa: probe qa211.py (new cases: an output that may be written but not read, missing\..\keep paths, a deny-delete folder with the review quit, hidden and system outputs; the first-key signature of an existing output), copy head3 = git archive a55eea5, mut3_QM* = head3 with one QA mutant each; logs/head3_*.log, logs/attr_head3.txt, logs/pt_mut3_*.log, ci/job_*.log. Same rules and harness as before (every .bat runs r171/dev/env.bat first; Qt offscreen; TEMP and HOME under r211/qa).'
 gate: PASS
-status_reason: 'The four points hold on 446cd38. The format_styled_error lines and the trailing-backslash lines show their text exactly, on real commands (destroy-table, config set, --config Z:\ stats), with the labels'' style and colour kept. Every error line whose text holds no markup is byte-identical to the base with colour on, highlighting of numbers, quotes and paths included. QA''s QM1 to QM4 each fail one new control at an AssertionError. The 79 refused-cause and successful-path cases rerun on 446cd38 equal the first review''s runs. OBS-211-01 is now Known limitation 9. No new finding.'
+status_reason: 'The changed check behaves as before on every path QA ran: the 79 refused-cause and successful-path cases on a55eea5 equal the 446cd38 runs (apart from which of two parallel workers finishes first); every existing output keeps its size, hash and mtime, at the first review key and after a refusal; the 57 side-by-side cases agree with write_file except hidden and system files (Known limitation 7, unchanged); missing\..\keep paths, nested new folders and a folders-only ACL leave nothing behind and remove nothing that existed; the deny-delete case leaves its empty file after a quit review (Known limitation 8, unchanged). On CI run 49538171853 every link test passes on the three POSIX legs; the append-only and protected-sticky tests are skipped on every leg (they need root). QA''s new mutants: three killed; two survive on Windows only, one of them equivalent. No finding.'
 reviewer: 'Quinn (Test Architect)'
-updated: '2026-12-13T18:25:00Z'
+updated: '2026-12-15T13:10:00Z'
 
 top_issues: []
 
@@ -13,47 +13,50 @@ waiver: { active: false }
 
 quality_score: 100
 
-expires: '2026-12-27T18:25:00Z'
+expires: '2026-12-29T13:10:00Z'
 
 evidence:
-  tests_reviewed: 98
+  tests_reviewed: 118
   risks_identified: 0
   trace:
     ac_covered: [1, 2, 3, 5, 7, 8, 9, 10]
     ac_gaps: []
     ac_pending: [4, 6]
-  recheck:
-    ELINE-211-01: 'Resolved. Real commands, plain screen (logs base_elines.log, head_elines.log, head2_elines.log): destroy-table --db <work>\[nouveau]\map.db --force: base and 01fd82c « Database file not found: <work>[nouveau]\map.db », 446cd38 « …<work>\[nouveau]\map.db »; config set batch.workers [x]: base and 01fd82c « … base 10: '''' », 446cd38 « … base 10: ''[x]'' ». With colour (baseColor_elines.log, head2Color_elines.log): the line stays red, the brackets get the highlighter''s bold, as every bracket elsewhere.'
-    ELINE-211-02: 'Resolved. The real route --config Z:\ stats (no drive Z: here): base « Error: Config file not found: Z:\ », 01fd82c « … Z:\\ », 446cd38 « … Z:\ ». The patched result of E8 (« Permission denied: D:\ »): base and 446cd38 the same, 01fd82c doubled. With colour, both lines byte-identical to the base, the bold red « Error: » included.'
-    error_lines_identical: 'With colour on (ANSI, standard colours), every error line QA ran whose text holds no markup is byte-identical to the base, codes included: process wrong passphrase (process.py:189), batch wrong passphrase « • a.txt: ValueError: Incorrect passphrase… » (batch.py:821), config --init --force with the file a folder (config_show.py), --config holding a passphrase (Security Error), --config with theme zzz (Config Error), destroy-table missing db plain, config set batch.workers abc, the E8 and Z:\ lines; and the « Error: » line of isDir, roFile, noRoot, badChar, parentIsFile, csvParentFile, xlsxLock, xlsxBadChar (the bold [WinError 3], the cyan numbers, the green quoted [REDACTED] kept), the batch errors line of b1ro and b2ro. Lines that differ carry markup on the base (« [nouveau] », « [x] », « [excel] », « x[y] ») or are the leak''s changed line; the stats table''s column width grows with the longer status text. Not run: init.py:116 and validators.py:344 (no real route; the dev''s tests patch them).'
-    mutants: 'On mut2_QM1..4 the two story files run 98 tests: QM1 fails TestQaControls::test_c_csv_no_openpyxl, QM2 test_c_row_model_tabular, QM3 TestDesktopQaControls::test_d_row_model, QM4 test_d_xlsx_refused; each at an AssertionError, 0 « Failed: PRE » (pt_mut2_QM*.log). The unmutated head2 copy: 98 passed (pt_head2copy.log). These runs ended at 19:12, before the working tree changed (below).'
-    nothing_else_moved: '79 cases rerun on head2 against the first review''s head runs (cmp.sh head head2): every refused cause (14 process, 11 tabular, 5 batch, without review, 11 desktop with the .xlsx case), every successful path, noOpenpyxl and okCsvNoOpx: equal, apart from the copy''s own folder name in a path (okUnc, okWsl, okLong''s path length) and the order of two audit rows written by two parallel workers (b2ro, same rows).'
-    ci: 'gh pr checks 153 on 446cd38 when this gate was written: lint, quality, CodeQL, macOS and ubuntu 3.13 pass; ubuntu 3.11 and windows pending.'
+  recheck_a55eea5:
+    refused_and_successful: 'cmp.sh head2 head3 over 79 cases (14 process causes, 11 tabular, batch with one and two workers, without review, shared outputs with one worker, 11 desktop with and without review, 35 successful process paths) and the two no-openpyxl cases: equal, apart from the copy''s folder name in a path (okUnc, okWsl), the new first-key line (okExisting, okArchiveFile, okNotIndexedFile, okDenyDeleteFile: EXISTING_AT_FIRST_KEY unchanged=True) and, in b2ro, b2lock and okBatchW2, which of the two child processes wrote first (the same names, types and counts; seeded draws are per process). Refused causes on a55eea5: 0 keys, no review, 0 rows, the base''s message, the failure row, nothing left; the existing output unchanged (roFile, lock, csvLock, xlsxLock, b1ro, b1lock, b2ro, b2lock, desktop Ro and Lock).'
+    open_flags: 'Existing outputs, now opened with O_WRONLY | O_CREAT: the read-only file refused (Permission denied, unchanged); an output that may be written but not read (icacls deny RD, and RD with RA) accepted by the check and written by base, 446cd38 and a55eea5 alike (okWriteOnly, the same as the base; the file keeps its bytes and mtime at the first key); hidden and system outputs pass the check and fail at the write after the review, 2 rows saved, on base, 446cd38 and a55eea5 alike (hiddenOut, systemOut: Known limitation 7); the output held open as Excel holds it refused before the review (lock, csvLock, xlsxLock, desktop Lock); an existing output that is a folder refused with Permission denied (isDir, existDir, existDirTrailing). Every existing file in the 57-case table kept its size, hash and mtime (existing_changed=False).'
+    folders: 'missing\..\keep\doc_out.txt with keep existing (okDotdotKeepExists) and absent (okDotdotNew), a\..\a\b\doc_out.txt (okDotdotNested) and missing\..\keep\nouveau with the review quit (okDotdotQuit): the same listing as the base; nothing new at the first review key; keep, when it existed, stays; missing is never made. Helper level: dotdotKeepExists, dotdotNew, dotdotNested (three levels), dotdotKeepFull (keep holding a folder): no folder left, none removed. Folders-only (deny WD): a new folder accepted and written, a new file refused, both as the writer (okFoldersOnlyNewDir, foldersOnly). Deny delete (OI)(DE,DC) with the review quit: the empty doc_out.txt stays on 446cd38 and a55eea5, nothing on the base (okDenyDeleteQuit: Known limitation 8, unchanged).'
+    side_by_side: '57 cases in logs/attr_head3.txt (the 45 of the first review plus RD, RD+RA, four missing\..\keep shapes, a hard link to an existing output, an existing folder with and without a trailing separator, a dangling and a live directory junction): the check and write_file agree on all but attr+H, attr+S and attr+H+S (check accepts, writer refuses: Known limitation 7). Where both refuse, the messages are the same text. The check made or removed nothing in any case. Symbolic links cannot be made on this machine (WinError 1314); junctions can and agree.'
+    ci_links: 'Run 49538171853 on a55eea5, all four legs success (macOS 4494 passed 32 skipped; ubuntu 3.11 and 3.13 4495 passed 31 skipped; Windows 4356 passed 17 skipped). PASSED on macOS, ubuntu 3.11 and 3.13: test_h_dangling_link, test_p_dangling_link, test_h_link_to_existing, test_h_write_only, test_p_link_to_read_only, test_p_link_through_missing, test_h_link_through_folder, test_p_link_through_folder, test_h_folder_through_missing, test_h_tabular_folder_through_missing[.csv] and [.xlsx], test_p_folder_through_missing, test_h_open_flags, test_h_link_chain, test_h_link_other_folder[absolute] and [relative], test_h_mkdir_enoent. test_h_proc PASSED on both ubuntu legs, SKIPPED on macOS (no procfs). SKIPPED on every leg: test_p_append_only (chattr +a needs root) and test_p_protected_sticky (needs root and fs.protected_regular). On Windows the link tests are skipped and test_h_write_only, the folder-through-missing tests, test_h_open_flags and test_h_mkdir_enoent PASSED.'
+    mutants: 'On mut3_QM* (the story files, 105 passed and 13 skipped on Windows unmutated, pt_head3copy.log): QM13 (the retry made with parents=True) killed by test_h_mkdir_enoent; QM14 (folders removed shallowest first) killed by test_h_new_folders, test_c_new_folders and test_c_quit; QM16 (any mkdir error taken as an existing folder) killed by test_p_acl_new_folder, test_p_parent_file and test_t_csv_parent_file; each at an AssertionError, 0 PRE. QM18 (a dangling link''s check removes the link instead of the target it made) survives on Windows, where the link tests are skipped; test_h_dangling_link, which passed on the three POSIX legs, asserts the link kept and the listing unchanged, so it fails there (by reading, not run). QM12 (the identity check removed) survives everywhere QA could run and, by reading, is equivalent: _make_folders records only the folders its own os.mkdir made, so a recorded text path names another folder only if a link on the way is changed between the make and the removal. The open flags are pinned by test_h_open_flags (O_WRONLY | O_CREAT exactly), so an O_APPEND or O_TRUNC change fails on every leg.'
 
 nfr_validation:
   security:
     status: PASS
-    notes: 'The leak stays closed on 446cd38 (head2_leak.log, the same as the first review). No error text change beyond markup now shown as text.'
+    notes: 'The leak stays closed (head3_leak.log, the same as before). The check changes no existing output (size, hash, mtime) on any path QA ran.'
   performance:
     status: PASS
-    notes: 'The display change renders two Text parts per error line. performance.yaml status left to the orchestrator.'
+    notes: 'One extra os.stat per folder made; nothing measurable. performance.yaml left to the orchestrator.'
   reliability:
     status: PASS
-    notes: 'Refused causes and successful paths unchanged from the first review. Known limitation 9 records the parallel shared-output race (exotic: 0 of 24 runs with the real detector).'
+    notes: 'No false refusal on 57 side-by-side cases or the 35 successful paths; nothing left behind but Known limitation 8; nothing that existed removed. Known limitations 7 to 9 unchanged.'
   maintainability:
     status: PASS
-    notes: 'One helper, markup_then_text, at every site where the text ends the line; escape() kept where a closing tag follows. QA''s four wrong fixes are now caught.'
+    notes: 'The helper follows pathlib''s mkdir step by step and records what it made by identity; the link branch is POSIX-tested on CI. Two tests need root and never run on CI (append-only, protected sticky); the open flags that serve them are pinned by test_h_open_flags.'
 
 recommendations:
   immediate: []
-  future: []
+  future:
+    - action: 'If wanted, a root-run job (or a manual run as root on Linux) for test_p_append_only and test_p_protected_sticky, which are skipped on every CI leg.'
+      refs: ['tests/unit/test_check_output_first.py']
 
 merge_blockers:
-  - 'Codex under the stopping rule. The working tree holds uncommitted changes to tests/unit/test_check_output_first.py and the story (a TestCodexReview1 class, from 19:13), not made by QA and not reviewed here: a later head needs its own look.'
-  - 'CI green on the final head (two legs pending on 446cd38 when this gate was written); the QA commit changes only this gate and the story QA Results.'
+  - 'Lionel''s merge; CI green on the final head (the QA commit changes only this gate and the story QA Results).'
   - 'AC6: Lionel''s hand check before the release (not a merge gate).'
 
 merge_notes:
+  - 'Last re-check rule breaks: none. 449 guard checks in r211/qa/logs/guard.log, every one yaml=ok; the 106 of this round all « diff_vs_baseline=none » (the working tree clean apart from Lionel''s two entries). No cd, no Python in WSL, no command refused; ACLs, attributes and junctions only under r211/qa/work, undone by the probe.'
+  - 'Earlier rounds, kept for the record: first review of 01fd82c CONCERNS (ELINE-211-01 medium; TEST-211-01, ELINE-211-02, OBS-211-01 low), re-check of 446cd38 PASS (all four addressed, OBS-211-01 as Known limitation 9). Their evidence follows.'
   - 'Re-check rule breaks: none new. The guard (r211/qa/logs/guard.log, 332 checks, every one yaml=ok) shows from 19:13 on « M tests/unit/test_check_output_first.py » (later also the story) in the main checkout: someone else''s uncommitted work, not QA''s; QA did not touch it, and staged only its own lines (the story''s QA Results by index blob, so the other hunks stay unstaged).'
   - 'First review (01fd82c), kept for the record: gate CONCERNS, findings ELINE-211-01 (medium), TEST-211-01, ELINE-211-02 and OBS-211-01 (low); all four addressed in 773f39a and 446cd38 (OBS-211-01 as Known limitation 9). Its evidence follows.'
   - 'Rule breaks by QA, reported first: (1) one ls of the repository root (file names printed, no root file opened), outside the search set. (2) The persona and task files were read: .claude/commands/BMad/agents/qa.md (asked by the brief), .bmad-core/tasks/review-story.md and .bmad-core/core-config.yaml, and .bmad-core/tasks/ was listed; .bmad-core is outside the search set. (3) The tf copy takes tests/conftest.py, tests/helpers.py and the two __init__.py and gui/conftest.py by name from b87ba07 (git archive of named files, never opened); no git command took tests/ whole. No cd, no Python in WSL, no command refused by a permission check.'
