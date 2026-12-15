@@ -53,7 +53,7 @@ Objet retourné par `DocumentProcessor.process_document()` :
 | `success` | `bool` | Indique si le traitement s'est terminé sans erreur |
 | `input_file` | `str` | Chemin du fichier d'entrée |
 | `output_file` | `str` | Chemin du fichier de sortie |
-| `entities_detected` | `int` | Nombre total d'entités détectées |
+| `entities_detected` | `int` | Nombre de noms remplacés dans le fichier, chaque endroit compté une fois (`entities_new` + `entities_reused`) |
 | `entities_new` | `int` | Nouveaux pseudonymes attribués |
 | `entities_reused` | `int` | Pseudonymes réutilisés (idempotence) |
 | `processing_time_seconds` | `float` | Durée totale du traitement |
@@ -321,7 +321,7 @@ with open_database("mappings.db", "your-passphrase") as db_session:
 | `timestamp` | `datetime` | Horodatage de l'opération |
 | `operation_type` | `str` | PROCESS, BATCH, VALIDATE, etc. |
 | `files_processed` | `list[str]` | Tableau JSON des chemins de fichiers |
-| `entity_count` | `int` | Nombre d'entités traitées |
+| `entity_count` | `int` | Nombre d'entités traitées ; pour une opération PROCESS réussie, le nombre de noms remplacés dans le fichier, chaque endroit compté une fois |
 | `processing_time_seconds` | `float` | Durée |
 | `success` | `bool` | Résultat |
 
@@ -561,7 +561,7 @@ result = processor.process_document(
 )
 
 if result.success:
-    print(f"Traité : {result.entities_detected} entités")
+    print(f"Noms remplacés : {result.entities_detected}")
     print(f"Nouvelles : {result.entities_new}, réutilisées : {result.entities_reused}")
     print(f"Durée : {result.processing_time_seconds:.2f}s")
 else:

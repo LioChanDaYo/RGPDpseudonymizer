@@ -27,7 +27,7 @@ The `operations` table stores audit trail records with the following fields:
 | `model_version` | TEXT | Yes | NLP model version (e.g., `fr_core_news_lg-3.8.0`) |
 | `theme_selected` | TEXT | Yes | Pseudonym theme used (`neutral`, `star_wars`, `lotr`) |
 | `user_modifications` | JSON (dict) | No | User corrections in validation mode (Epic 3 feature, optional) |
-| `entity_count` | INTEGER | Yes | Number of entities detected/processed |
+| `entity_count` | INTEGER | Yes | Number of entities detected/processed; for a successful PROCESS operation, the number of names replaced in the file, each place counted once |
 | `processing_time_seconds` | FLOAT | Yes | Total processing time in seconds |
 | `success` | BOOLEAN | Yes | Operation success status (`True` = success, `False` = failed) |
 | `error_message` | TEXT | No | Error message if operation failed (optional) |
@@ -415,7 +415,7 @@ The `AuditRepository.log_operation()` method should be called by workflow compon
 - `model_name`: NLP detector name (from config)
 - `model_version`: NLP model version (from NLP library)
 - `theme_selected`: Pseudonym theme (from config)
-- `entity_count`: Count from entity detector output
+- `entity_count`: for a successful PROCESS operation, the number of names replaced in the file, each place counted once
 - `processing_time_seconds`: Measured with timer (start/end timestamps)
 - `success`: Boolean based on exception handling
 - `error_message`: Exception message if caught (optional)
