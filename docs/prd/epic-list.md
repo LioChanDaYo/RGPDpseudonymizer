@@ -104,6 +104,12 @@
 
 ---
 
+### Epic 21: A Failed Write Leaves No Names Saved (next release, none planned)
+
+**Goal:** When the output file cannot be written, `process`, `batch` (both modes) and the desktop batch say so before the review and save nothing. Today the write is the last step, after the review and after the names are saved, so when it fails the names stay saved and every later run, of this document or another, accepts them without review as reused (PM, 2026-12-13, six causes measured on `b427de7`: `-o` naming a folder, a missing drive, a folder without write permission, a read-only output, an output open in Excel, a character Windows forbids in the name). Story 21.1 checks the output after detection and before the review, with each writer's own message, and leaves nothing behind (one rare case aside); it also stops a spreadsheet write error from copying a cell's text, a missed name included, into the audit log (Lionel, 2026-12-13: "yes"; saving the names only after the write, which would reverse Story 10.22's order, not chosen). The orchestrator added that every command-line error line shows its message whole, so the install hint reads `pip install gdpr-pseudonymizer[excel]` (2026-12-13, under Lionel's rule that old bugs get fixed). Four read-only Codex reviews found no P0 or P1; Lionel had the link and folder cases they found fixed in the story (2026-12-14, 2026-12-15), with QA's re-check in place of a third Codex review. Three rare cases are kept as known limitations: a hidden or system output file, a folder that refuses deletion, a shared output in a parallel batch. Story 21.1 is Done on main (`82d7647`). **The epic is complete** apart from Lionel's hand check, before the next release (PO, 2026-12-15); no tag or PyPI release without Lionel's explicit go.
+
+---
+
 **Timeline: Epics 0-4: 14 weeks (v1.0 MVP). Epic 5: 6-7 weeks (v1.1). Epic 6: 10-14 weeks (v2.0). Epic 7: 4-6 weeks (v2.1). Epic 8: 5-7 weeks (v2.4). Epic 9: 8-12 weeks (v3.0). Epic 10: 13.5-20 weeks + 10.6 in parallel (v2.3 candidate, runs before Epic 9)**
 
 ---
