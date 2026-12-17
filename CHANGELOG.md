@@ -9,6 +9,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Deprecated
+
+- **Spreadsheets (.xlsx, .csv) will no longer be accepted from version 3.0 (Story 22.1).** A name alone in a cell can stay in clear. The command line, the desktop app, the README and the user guides now say so whenever a spreadsheet is processed: check every output file by hand.
+
 ### Fixed
 
 - **Windows installer: the app always gets a folder of its own, and uninstalling removes only the app's files (Story 12.1).** The installer now always installs into a folder named "GDPR Pseudonymizer": if you type another folder, such as `D:\Outils`, it installs into `D:\Outils\GDPR Pseudonymizer`. The uninstaller now removes only the files, shortcuts and registry entries the installer created, then the folder if it is empty; before, it deleted the whole install folder, including files of yours saved in it. An installation in the default folder, or in a folder chosen with Browse, is upgraded in place as before. If your earlier version is in a folder you typed, the new version goes into its "GDPR Pseudonymizer" subfolder, the earlier version is left as it is, and the installer tells you so.
@@ -26,6 +30,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **In the command-line review, [E] keeps a type chosen with [T], and [E] with the name as found undoes a correction (Story 20.3).** Correcting a name retyped with [T] used to put back the type the name was found with; the new type now stays. Typing with [E] the name exactly as it was found now puts it back as found, its custom pseudonym removed; before, the correction stayed and was written. A type changed with [T] stays until [T] changes it again.
 - **« Entities detected », the batch totals and the audit log count only the names actually replaced (Story 20.4).** They counted every name sent to be replaced, even one that was not replaced in the file; they now count each place replaced once, so they equal « New entities » plus « Reused entities ». A name added with [A] in the command-line review, then confirmed or corrected, no longer counts twice.
 - **The output is checked before the review (Story 21.1).** A document whose output cannot be written now stops before its review, with the same message as before, and saves no names. A spreadsheet write error no longer copies cell text into the audit log, and error lines show their whole message, so the install hint reads `pip install gdpr-pseudonymizer[excel]`.
+- **A .csv whose columns cannot be told apart is refused (Story 22.1).** A one-column list, such as full names or e-mail addresses, was cut into cells at a space, a letter or a dot, so names were split and the file was rewritten; such a file now stops before the review, and nothing is saved. With "Validate entities per document", the desktop batch now refuses spreadsheets before their review: it used to write them as plain text under their own name, which Excel could not open.
 
 ---
 
