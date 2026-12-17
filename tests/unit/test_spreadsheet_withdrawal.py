@@ -157,10 +157,25 @@ class Shape:
     sniffed: str | None
     # accepted shapes: the rows the readers give (None: refused)
     rows: tuple[tuple[str, ...], ...] | None = None
+    # another guess some Pythons make, with the same outcome (Python
+    # 3.11.18, 3.12.16, 3.13.18 and later read a CRLF sample as LF)
+    also: tuple[str | None, ...] = ()
 
 
-def _accepted(text: str, sniffed: str | None, rows: Sequence[Sequence[str]]) -> Shape:
-    return Shape(text, sniffed, tuple(tuple(row) for row in rows))
+def _accepted(
+    text: str,
+    sniffed: str | None,
+    rows: Sequence[Sequence[str]],
+    also: tuple[str | None, ...] = (),
+) -> Shape:
+    return Shape(text, sniffed, tuple(tuple(row) for row in rows), also)
+
+
+# Python 3.11.18, 3.12.16, 3.13.18 and later read a CRLF sample as LF before
+# guessing (CPython gh-103925): a short one-column list with a header then
+# gets no guess (a comma) where earlier Pythons guess "\r"; both read it as
+# one column (orchestrator, 2026-12-17: no line-end normalisation)
+NEW_SNIFFER: tuple[str | None, ...] = (None,)
 
 
 DECCOMMA = [[FULL[i], f"{100 + i},50"] for i in range(3)]
@@ -199,13 +214,22 @@ ACCEPTED: dict[str, Shape] = {
         _lines_of(["Nom", *FULL[:3]], "\n"), None, [["Nom"], *([n] for n in FULL[:3])]
     ),
     "a_hdr_full_crlf": _accepted(
-        _lines_of(["Nom", *FULL[:3]]), "\r", [["Nom"], *([n] for n in FULL[:3])]
+        _lines_of(["Nom", *FULL[:3]]),
+        "\r",
+        [["Nom"], *([n] for n in FULL[:3])],
+        NEW_SNIFFER,
     ),
     "a_hdr_full_4rows": _accepted(
-        _lines_of(["Nom", *FULL]), "\r", [["Nom"], *([n] for n in FULL)]
+        _lines_of(["Nom", *FULL]),
+        "\r",
+        [["Nom"], *([n] for n in FULL)],
+        NEW_SNIFFER,
     ),
     "a_hdr_nomprenom": _accepted(
-        _lines_of(["Nom", *UP]), "\r", [["Nom"], *([n] for n in UP)]
+        _lines_of(["Nom", *UP]),
+        "\r",
+        [["Nom"], *([n] for n in UP)],
+        NEW_SNIFFER,
     ),
     "a_comma_hdr": _accepted(_table([HEADER, *TWO], ","), ",", [HEADER, *TWO]),
     "a_comma_nohdr": _accepted(_table(TWO, ","), ",", TWO),
@@ -264,9 +288,10 @@ def _sniffed(text: str) -> str | None:
 def _shape(name: str) -> Shape:
     shape = REFUSED.get(name) or ACCEPTED[name]
     got = _sniffed(shape.text)
+    guesses = (shape.sniffed, *shape.also)
     _pre(
-        got == shape.sniffed,
-        f"csv.Sniffer guesses {shape.sniffed!r} for {name} (got {got!r})",
+        got in guesses,
+        f"csv.Sniffer guesses one of {guesses!r} for {name} (got {got!r})",
     )
     return shape
 
@@ -699,6 +724,104 @@ class TestReaders:
             cleaned = DocumentProcessor._sanitize_error_message(error)
 
         assert cleaned == f"FileProcessingError: {_core(path)}"
+
+
+# ---------------------------------------------------------------------------
+# TestPythonVersions (2 marked, and 2 marked or 2 controls by Python)
+# ---------------------------------------------------------------------------
+
+# The PM's 1col_hdr_full_crlf (« Nom » and 220 names, CRLF) with the invented
+# names: 40 rows, past the length from which a list with LF line ends is
+# guessed as a space. No name holds a comma, a semicolon, a tab or a bar.
+LONG_NAMES = [FULL[i % 4] for i in range(40)]
+LONG_CRLF = _lines_of(["Nom", *LONG_NAMES])
+LONG_LF = _lines_of(["Nom", *LONG_NAMES], "\n")
+
+
+def _guess(text: str) -> str:
+    """The separator this Python's csv.Sniffer gives the readers (a comma
+    when it gives up)."""
+    found = _sniffed(text)
+    return "," if found is None else found
+
+
+def _columns(text: str, delimiter: str) -> int:
+    """The highest column holding a non-blank cell, read with ``delimiter``."""
+    return max(
+        (
+            column
+            for row in csv.reader(io.StringIO(text), delimiter=delimiter)
+            for column, value in enumerate(row, start=1)
+            if value.strip()
+        ),
+        default=0,
+    )
+
+
+def _splits(text: str) -> bool:
+    """This Python's guess cuts ``text`` into more than one column."""
+    return _columns(text, _guess(text)) > 1
+
+
+# Python 3.11.9 and 3.12.10 guess "\r" for LONG_CRLF (one column, read right
+# today); Python 3.11.18, 3.12.16, 3.13.18 and later read the sample as LF
+# and guess a space (names cut today). The case is marked only on a Python
+# where it is cut (orchestrator, 2026-12-17: no line-end normalisation).
+LONG_CUT = pytest.mark.xfail(
+    _splits(LONG_CRLF),
+    strict=True,
+    raises=AssertionError,
+    reason="Story 22.1 tests first: a damaged .csv is read",
+)
+
+
+class TestPythonVersions:
+    """A long one-column list with a header and CRLF line ends: each Python
+    refuses it exactly when its own guess would cut the names."""
+
+    @LONG_CUT
+    @pytest.mark.parametrize("reader", READERS)
+    def test_v_long_crlf(self, work: Path, reader: str) -> None:
+        _pre(
+            _guess(LONG_CRLF) in ("\r", " "),
+            f"csv.Sniffer guesses '\\r' or ' ' (got {_guess(LONG_CRLF)!r})",
+        )
+        path = work / "liste.csv"
+        path.write_bytes(LONG_CRLF.encode("utf-8"))
+        rows = [["Nom"], *([name] for name in LONG_NAMES)]
+
+        outcome = _read(reader, path)
+
+        # Cut by this Python's guess: refused; one column: read right
+        if _splits(LONG_CRLF):
+            assert outcome == ("raised", "FileProcessingError", _core(path))
+        else:
+            assert outcome == _expected_read(reader, rows)
+
+    @READ_FIRST
+    @pytest.mark.parametrize("ending", ["lf", "crlf"])
+    def test_v_helper(self, work: Path, ending: str) -> None:
+        # The shared helper given the same list with LF and with CRLF line
+        # ends: its verdict follows the columns this Python's guess reads
+        text = LONG_LF if ending == "lf" else LONG_CRLF
+        _pre(
+            _guess(LONG_LF) == " ", f"csv.Sniffer guesses ' ' (got {_guess(LONG_LF)!r})"
+        )
+        path = work / "liste.csv"
+        helper = getattr(file_handler, "csv_delimiter", None)
+        verdict: tuple[Any, ...]
+        try:
+            if helper is None:
+                verdict = ("missing",)
+            else:
+                verdict = ("separator", helper(str(path), text))
+        except Exception as error:  # noqa: BLE001 - the verdict is compared
+            verdict = ("raised", type(error).__name__, str(error))
+
+        if _splits(text):
+            assert verdict == ("raised", "FileProcessingError", _core(path))
+        else:
+            assert verdict == ("separator", _guess(text))
 
 
 # ---------------------------------------------------------------------------

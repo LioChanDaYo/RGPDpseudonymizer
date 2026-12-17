@@ -455,7 +455,8 @@ def _nonames(folder: Path) -> Path:
     """A .csv with no name in it (« Note,Montant », « contrat,10 »)."""
     folder.mkdir(parents=True, exist_ok=True)
     path = folder / "tableau.csv"
-    path.write_text("Note,Montant\r\ncontrat,10\r\n", encoding="utf-8")
+    # Bytes, so that every system gets the same CRLF file
+    path.write_bytes(b"Note,Montant\r\ncontrat,10\r\n")
     return path
 
 
