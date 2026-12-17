@@ -11,7 +11,7 @@ from dataclasses import dataclass
 from pathlib import Path
 
 from gdpr_pseudonymizer.exceptions import FileProcessingError
-from gdpr_pseudonymizer.utils.file_handler import HAS_OPENPYXL
+from gdpr_pseudonymizer.utils.file_handler import HAS_OPENPYXL, csv_delimiter
 from gdpr_pseudonymizer.utils.logger import get_logger
 from gdpr_pseudonymizer.utils.text_form import composed
 
@@ -193,13 +193,8 @@ def read_csv_structured(file_path: str) -> TabularDocument:
             source_format="csv",
         )
 
-    # Auto-detect delimiter
-    sample = content[:8192]
-    try:
-        dialect = csv.Sniffer().sniff(sample)
-        delimiter = dialect.delimiter
-    except csv.Error:
-        delimiter = ","
+    # Auto-detect delimiter (Story 22.1: a file it would cut wrongly is refused)
+    delimiter = csv_delimiter(file_path, content)
 
     reader = csv.reader(io.StringIO(content), delimiter=delimiter)
     cells: list[CellData] = []

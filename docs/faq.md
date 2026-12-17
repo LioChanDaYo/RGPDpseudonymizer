@@ -89,6 +89,7 @@ gdpr-pseudo process data.csv
 PDF and DOCX output is always plaintext (`.txt`). Excel and CSV inputs preserve their original format (.xlsx/.csv). Format preservation (PDF-to-PDF, DOCX-to-DOCX) is planned for a future release.
 
 **Excel notes:** Formulas are read as cached values (not preserved in output). Each cell is processed independently through the NER pipeline. Legacy `.xls` format is not supported.
+> Warning: spreadsheets (.xlsx, .csv) will no longer be accepted from version 3.0. A name alone in a cell can stay in clear: check every output file by hand.
 
 ### Can I use this for non-French documents?
 

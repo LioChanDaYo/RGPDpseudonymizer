@@ -72,6 +72,8 @@ pip install gdpr-pseudonymizer[excel]
 
 > **Note:** The base install remains lightweight. PDF/DOCX/Excel libraries are only needed if you process those formats. CSV support is built-in and requires no extra dependency.
 
+> Warning: spreadsheets (.xlsx, .csv) will no longer be accepted from version 3.0. A name alone in a cell can stay in clear: check every output file by hand.
+
 > **Note:** The spaCy French model (~571MB) downloads automatically on first use. To pre-download it:
 > ```bash
 > python -m spacy download fr_core_news_lg

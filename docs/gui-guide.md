@@ -28,6 +28,7 @@ On first launch, the application auto-detects your system language (French or En
 The home screen is your starting point. It provides:
 
 - **Drag-and-drop zone** — Drop `.txt`, `.md`, `.pdf`, `.docx`, `.xlsx`, or `.csv` files to start processing
+> Warning: spreadsheets (.xlsx, .csv) will no longer be accepted from version 3.0. A name alone in a cell can stay in clear: check every output file by hand.
 - **Recent files list** — Quick access to previously processed documents
 - **Batch processing card** — Click to open the batch processing workflow
 - **Menu bar** — Access all features via File, View, Tools, and Help menus
@@ -180,6 +181,7 @@ When all entities have been reviewed (the pending counter shows "All verified"):
 1. From the home screen, click the batch processing card, or use **File > Open Folder** (Ctrl+Shift+O)
 2. Choose a folder or select multiple files
 3. The app discovers all supported files (`.txt`, `.md`, `.pdf`, `.docx`, `.xlsx`, `.csv`), excluding already-pseudonymized files (`*_pseudonymized*`)
+> Warning: spreadsheets (.xlsx, .csv) will no longer be accepted from version 3.0. A name alone in a cell can stay in clear: check every output file by hand.
 4. Set the output directory (defaults to `{input}/_pseudonymized/`)
 5. Optionally enable **"Validate entities per document"** to review entities per document
 

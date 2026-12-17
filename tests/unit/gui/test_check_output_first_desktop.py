@@ -42,6 +42,7 @@ from gdpr_pseudonymizer.data.repositories.mapping_repository import (
 from gdpr_pseudonymizer.gui.workers.batch_worker import BatchResult, BatchWorker
 from gdpr_pseudonymizer.nlp.entity_detector import DetectedEntity
 from gdpr_pseudonymizer.utils.file_handler import write_file
+from tests.unit.gui.test_spreadsheet_withdrawal_desktop import _only
 
 WINDOWS_LOCK = pytest.mark.skipif(
     sys.platform != "win32",
@@ -425,13 +426,18 @@ class TestDesktopQaControls:
         assert failed[0].model_version == "fr_core_news_lg-3.8.0"
 
     def test_d_xlsx_refused(self, qapp: Any, tmp_path: Path, undo: Undo) -> None:
-        # QM4: with review the desktop writes an .xlsx document through
-        # write_file, so its refusal reads « Permission denied »
+        # Story 22.1 moved it: with the review a spreadsheet is refused before
+        # its read (Text 3, read from en.ts), so it never reaches the output
+        # check and QM4 is no longer reachable by a spreadsheet; the check of
+        # a text document is D-review, and the batch without review keeps
+        # « Permission denied » for a .csv (Story 22.1's DB-csv-permission)
         desk = Desktop(tmp_path, a_suffix=".xlsx")
         _read_only(desk.a_out, undo)
         result, sent = desk.run(qapp, review=True)
-        oracle = _writer_message(desk.a_out)
         a_result = result.per_document_results[0]
 
         assert sent == [(1, [TV])]
-        assert (a_result.success, a_result.error_message) == (False, oracle)
+        assert (a_result.success, a_result.error_message) == (
+            False,
+            _only("BatchWorker"),
+        )

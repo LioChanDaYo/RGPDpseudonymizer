@@ -83,22 +83,6 @@ from tests.unit.test_spreadsheet_withdrawal import (
     _write_shape,
 )
 
-READ_FIRST = pytest.mark.xfail(
-    strict=True,
-    raises=AssertionError,
-    reason="Story 22.1 tests first: a damaged .csv is read",
-)
-NO_WARNING = pytest.mark.xfail(
-    strict=True,
-    raises=AssertionError,
-    reason="Story 22.1 tests first: no spreadsheet warning",
-)
-REVIEWED = pytest.mark.xfail(
-    strict=True,
-    raises=AssertionError,
-    reason="Story 22.1 tests first: the desktop batch reviews spreadsheets",
-)
-
 WAIT_SECONDS = 60
 EARLIER = "contrat\n"
 I18N = Path(gdpr_pseudonymizer.__file__).parent / "gui" / "i18n"
@@ -305,12 +289,10 @@ class TestDetectionWorker:
         assert audit == [_row(source, 0, f"FileProcessingError: {_core(source)}")]
         assert _rows_of(db) == []
 
-    @READ_FIRST
     @pytest.mark.parametrize(("name", "folder"), DETECTION_REFUSED)
     def test_d_refused(self, qapp: Any, tmp_path: Path, name: str, folder: str) -> None:
         self._refused(qapp, tmp_path, name, folder, _only("DetectionWorker"))
 
-    @READ_FIRST
     def test_d_en(self, qapp: Any, tmp_path: Path) -> None:
         _in_english(qapp)
         expected = _english("DetectionWorker", _only("DetectionWorker"))
@@ -463,7 +445,6 @@ def _nonames(folder: Path) -> Path:
 class TestProcessingScreen:
     """The panel of the processing screen."""
 
-    @NO_WARNING
     def test_s_csv(
         self, qapp: Any, qtbot: Any, gui_config: dict[str, Any], tmp_path: Path
     ) -> None:
@@ -478,7 +459,6 @@ class TestProcessingScreen:
         )
         assert after is True
 
-    @NO_WARNING
     def test_s_xlsx(
         self, qapp: Any, qtbot: Any, gui_config: dict[str, Any], tmp_path: Path
     ) -> None:
@@ -494,7 +474,6 @@ class TestProcessingScreen:
             _text1("ProcessingScreen"),
         )
 
-    @NO_WARNING
     def test_s_zero(
         self, qapp: Any, qtbot: Any, gui_config: dict[str, Any], tmp_path: Path
     ) -> None:
@@ -506,7 +485,6 @@ class TestProcessingScreen:
         # Both panels: the spreadsheet warning and « no name found »
         assert (after, zero) == (True, True)
 
-    @NO_WARNING
     def test_s_txt_after_csv(
         self, qapp: Any, qtbot: Any, gui_config: dict[str, Any], tmp_path: Path
     ) -> None:
@@ -518,7 +496,6 @@ class TestProcessingScreen:
 
         assert (after_csv, at_start, after_txt) == (True, False, False)
 
-    @READ_FIRST
     def test_s_refused(
         self, qapp: Any, qtbot: Any, gui_config: dict[str, Any], tmp_path: Path
     ) -> None:
@@ -530,7 +507,6 @@ class TestProcessingScreen:
         assert [message for _, message in single.dialogs] == [_only("DetectionWorker")]
         assert single.window.current_screen_name() == "home"
 
-    @NO_WARNING
     def test_s_en(
         self, qapp: Any, qtbot: Any, gui_config: dict[str, Any], tmp_path: Path
     ) -> None:
@@ -580,7 +556,6 @@ class TestBatchScreen:
         (text / "note.md").write_text(NOTE_MD, encoding="utf-8")
         return with_csv, with_xlsx, text
 
-    @NO_WARNING
     def test_bs_csv(
         self, qapp: Any, qtbot: Any, gui_config: dict[str, Any], tmp_path: Path
     ) -> None:
@@ -594,7 +569,6 @@ class TestBatchScreen:
             _text1("BatchScreen"),
         )
 
-    @NO_WARNING
     def test_bs_xlsx(
         self, qapp: Any, qtbot: Any, gui_config: dict[str, Any], tmp_path: Path
     ) -> None:
@@ -608,7 +582,6 @@ class TestBatchScreen:
             _text1("BatchScreen"),
         )
 
-    @NO_WARNING
     def test_bs_leaves(
         self, qapp: Any, qtbot: Any, gui_config: dict[str, Any], tmp_path: Path
     ) -> None:
@@ -623,7 +596,6 @@ class TestBatchScreen:
 
         assert shown == [True, False, True]
 
-    @NO_WARNING
     def test_bs_en(
         self, qapp: Any, qtbot: Any, gui_config: dict[str, Any], tmp_path: Path
     ) -> None:
@@ -723,7 +695,6 @@ class TestDesktopBatch:
     """The desktop batch, with and without « Valider les entités par
     document »."""
 
-    @READ_FIRST
     def test_db_no_review(self, qapp: Any, tmp_path: Path) -> None:
         files = _lot(tmp_path, "r_nohdr_full_crlf", "a_comma_hdr", "lettre.txt")
         out, db = tmp_path / "sortie", _new_db(tmp_path / "base")
@@ -770,16 +741,13 @@ class TestDesktopBatch:
             encoding="utf-8"
         ) == _replaced(db, LETTRE)
 
-    @REVIEWED
     def test_q_review(self, qapp: Any, tmp_path: Path) -> None:
         self._review(qapp, tmp_path, _only("BatchWorker"))
 
-    @REVIEWED
     def test_q_review_en(self, qapp: Any, tmp_path: Path) -> None:
         _in_english(qapp)
         self._review(qapp, tmp_path, _english("BatchWorker", _only("BatchWorker")))
 
-    @REVIEWED
     def test_q_stop(self, qapp: Any, tmp_path: Path) -> None:
         files = _lot(tmp_path, "liste.xlsx", "lettre.txt")
         out, db = tmp_path / "sortie", _new_db(tmp_path / "base")

@@ -66,17 +66,6 @@ from gdpr_pseudonymizer.utils import file_handler
 from gdpr_pseudonymizer.utils.tabular_reader import read_csv_structured
 from gdpr_pseudonymizer.validation.workflow import ADD_MISSED_NAME_QUESTION
 
-READ_FIRST = pytest.mark.xfail(
-    strict=True,
-    raises=AssertionError,
-    reason="Story 22.1 tests first: a damaged .csv is read",
-)
-NO_WARNING = pytest.mark.xfail(
-    strict=True,
-    raises=AssertionError,
-    reason="Story 22.1 tests first: no spreadsheet warning",
-)
-
 PASSPHRASE = "Fenadic_Charaquet_221!"
 ENV = {"GDPR_PSEUDO_PASSPHRASE": PASSPHRASE}
 PERSON = "PERSON"
@@ -693,9 +682,7 @@ class TestReaders:
     """Both CSV readers on each shape."""
 
     @pytest.mark.parametrize("reader", READERS)
-    @pytest.mark.parametrize(
-        "name", [pytest.param(name, marks=READ_FIRST) for name in REFUSED]
-    )
+    @pytest.mark.parametrize("name", list(REFUSED))
     def test_r_refused(self, work: Path, name: str, reader: str) -> None:
         path = _write_shape(work, name)
 
@@ -714,7 +701,6 @@ class TestReaders:
 
         assert outcome == _expected_read(reader, rows or ())
 
-    @READ_FIRST
     def test_r_sanitize(self, work: Path) -> None:
         path = _write_shape(work, "r_nohdr_full_crlf")
         try:
@@ -763,23 +749,10 @@ def _splits(text: str) -> bool:
     return _columns(text, _guess(text)) > 1
 
 
-# Python 3.11.9 and 3.12.10 guess "\r" for LONG_CRLF (one column, read right
-# today); Python 3.11.18, 3.12.16, 3.13.18 and later read the sample as LF
-# and guess a space (names cut today). The case is marked only on a Python
-# where it is cut (orchestrator, 2026-12-17: no line-end normalisation).
-LONG_CUT = pytest.mark.xfail(
-    _splits(LONG_CRLF),
-    strict=True,
-    raises=AssertionError,
-    reason="Story 22.1 tests first: a damaged .csv is read",
-)
-
-
 class TestPythonVersions:
     """A long one-column list with a header and CRLF line ends: each Python
     refuses it exactly when its own guess would cut the names."""
 
-    @LONG_CUT
     @pytest.mark.parametrize("reader", READERS)
     def test_v_long_crlf(self, work: Path, reader: str) -> None:
         _pre(
@@ -798,7 +771,6 @@ class TestPythonVersions:
         else:
             assert outcome == _expected_read(reader, rows)
 
-    @READ_FIRST
     @pytest.mark.parametrize("ending", ["lf", "crlf"])
     def test_v_helper(self, work: Path, ending: str) -> None:
         # The shared helper given the same list with LF and with CRLF line
@@ -828,14 +800,11 @@ class TestPythonVersions:
 # TestProcess (22 marked)
 # ---------------------------------------------------------------------------
 
-PROCESS_CASES = [
-    pytest.param(name, None, id=name, marks=READ_FIRST) for name in REFUSED
-] + [
+PROCESS_CASES = [pytest.param(name, None, id=name) for name in REFUSED] + [
     pytest.param(
         "r_nohdr_full_crlf",
         output,
         id=f"r_nohdr_full_crlf-o-{output}",
-        marks=READ_FIRST,
     )
     for output in ("out.txt", "out.xlsx")
 ]
@@ -929,13 +898,11 @@ class TestBatch:
         ]
         assert len(_warning_at(run)) == 1
 
-    @READ_FIRST
     def test_b_workers_1(
         self, work: Path, db: Path, caplog: pytest.LogCaptureFixture
     ) -> None:
         self._batch(work, db, caplog, 1)
 
-    @READ_FIRST
     def test_b_workers_2(
         self, work: Path, db: Path, caplog: pytest.LogCaptureFixture
     ) -> None:
@@ -994,13 +961,11 @@ class TestWarning:
         # Once, the line just before « Processing document... »
         assert _warning_at(run) == [lines.index("Processing document...") - 1]
 
-    @NO_WARNING
     def test_w_process_csv(
         self, work: Path, db: Path, caplog: pytest.LogCaptureFixture
     ) -> None:
         self._once_before_document(db, _write_shape(work, "a_comma_hdr"), caplog)
 
-    @NO_WARNING
     def test_w_process_xlsx(
         self, work: Path, db: Path, caplog: pytest.LogCaptureFixture
     ) -> None:
@@ -1025,13 +990,11 @@ class TestWarning:
         assert at == [found[0] + 1]
         assert lines[found[0] + 2].startswith(_MODE_LINE)
 
-    @NO_WARNING
     def test_w_batch_w1(
         self, work: Path, db: Path, caplog: pytest.LogCaptureFixture
     ) -> None:
         self._once_before_mode(work, db, caplog, 1)
 
-    @NO_WARNING
     def test_w_batch_w2(
         self, work: Path, db: Path, caplog: pytest.LogCaptureFixture
     ) -> None:

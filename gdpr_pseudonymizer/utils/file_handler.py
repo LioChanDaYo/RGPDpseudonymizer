@@ -301,6 +301,45 @@ def read_excel(file_path: str) -> str:
         wb.close()
 
 
+# Story 22.1: the spreadsheet inputs, withdrawn in version 3.0
+SPREADSHEET_SUFFIXES = (".xlsx", ".csv")
+# Story 22.1: the separators a .csv is read with whatever it holds
+CSV_SEPARATORS = (",", ";", "\t", "|")
+# Story 22.1: the end of the refusal's message (« Cannot read {path}: … »)
+CSV_COLUMNS_REFUSED = (
+    "the app cannot tell its columns apart and would cut names across cells, "
+    "so the file is not processed."
+)
+
+
+def csv_delimiter(file_path: str, content: str) -> str:
+    """Guess a .csv file's separator, as both CSV readers do.
+
+    ``csv.Sniffer`` on the first 8 KB, a comma when it gives up. Story 22.1:
+    a separator other than a comma, a semicolon, a tab or a vertical bar
+    (a space, a letter, a dot) cuts a list of names into the wrong cells, so
+    such a file is refused when it would be read as more than one column
+    (the highest column holding a non-blank cell, as
+    ``read_csv_structured`` counts them).
+
+    Raises:
+        FileProcessingError: the file would be cut into the wrong cells
+    """
+    try:
+        delimiter = csv.Sniffer().sniff(content[:8192]).delimiter
+    except csv.Error:
+        delimiter = ","
+    if delimiter not in CSV_SEPARATORS:
+        columns = 0
+        for row in csv.reader(io.StringIO(content), delimiter=delimiter):
+            for col_idx, value in enumerate(row, start=1):
+                if value.strip() and col_idx > columns:
+                    columns = col_idx
+        if columns > 1:
+            raise FileProcessingError(f"Cannot read {file_path}: {CSV_COLUMNS_REFUSED}")
+    return delimiter
+
+
 def read_csv(file_path: str) -> str:
     """Extract text content from a CSV file.
 
@@ -334,13 +373,9 @@ def read_csv(file_path: str) -> str:
     if not content.strip():
         return ""
 
-    # Auto-detect delimiter using csv.Sniffer on first 8KB
-    sample = content[:8192]
-    try:
-        dialect = csv.Sniffer().sniff(sample)
-        delimiter = dialect.delimiter
-    except csv.Error:
-        delimiter = ","
+    # Auto-detect delimiter using csv.Sniffer on first 8KB (Story 22.1: a
+    # file it would cut wrongly is refused)
+    delimiter = csv_delimiter(file_path, content)
 
     reader = csv.reader(io.StringIO(content), delimiter=delimiter)
     rows_text: list[str] = []

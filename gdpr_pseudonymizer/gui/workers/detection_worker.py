@@ -11,7 +11,7 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import TYPE_CHECKING
 
-from PySide6.QtCore import QRunnable
+from PySide6.QtCore import QCoreApplication, QRunnable
 
 from gdpr_pseudonymizer.gui.workers.signals import WorkerSignals
 from gdpr_pseudonymizer.utils.logger import get_logger
@@ -101,6 +101,7 @@ class DetectionWorker(QRunnable):
         from gdpr_pseudonymizer.data.database import init_database, open_database
         from gdpr_pseudonymizer.data.encryption import EncryptionService
         from gdpr_pseudonymizer.exceptions import FileProcessingError
+        from gdpr_pseudonymizer.utils.file_handler import CSV_COLUMNS_REFUSED
         from gdpr_pseudonymizer.validation.models import candidate_key
 
         start_time = time.time()
@@ -201,7 +202,19 @@ class DetectionWorker(QRunnable):
             if processor is not None:
                 processor._handle_processing_error(e, self._file_path, "", start_time)
             error_msg = str(e)
-            if "protégé" in error_msg.lower() or "password" in error_msg.lower():
+            if CSV_COLUMNS_REFUSED in error_msg:
+                # Story 22.1: a .csv cut into the wrong cells is refused
+                # (first: the path may hold any of the words below)
+                self.signals.error.emit(
+                    QCoreApplication.translate(
+                        "DetectionWorker",
+                        "Impossible de lire ce fichier : l'application ne "
+                        "parvient pas à séparer ses colonnes et couperait des "
+                        "noms entre plusieurs cellules. Le fichier n'est pas "
+                        "traité.",
+                    )
+                )
+            elif "protégé" in error_msg.lower() or "password" in error_msg.lower():
                 self.signals.error.emit(
                     "Ce PDF est protégé par mot de passe. "
                     "Veuillez le déverrouiller avant traitement."

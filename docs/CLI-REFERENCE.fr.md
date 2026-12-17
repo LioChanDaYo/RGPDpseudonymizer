@@ -145,6 +145,7 @@ gdpr-pseudo process interview.docx -o interview_pseudonymized.txt
 - Pour les fichiers PDF/DOCX, la sortie est toujours en texte brut (`.txt`). Les fichiers Excel et CSV conservent leur format d'origine (.xlsx/.csv).
 - Les PDF numérisés (à base d'images) déclenchent un avertissement si peu de texte est extrait. L'OCR n'est pas pris en charge.
 - Les formules Excel sont lues comme valeurs calculées en cache ; les formules ne sont pas conservées en sortie. Le format ancien `.xls` n'est pas pris en charge.
+> Attention : les tableurs (.xlsx, .csv) ne seront plus acceptés à partir de la version 3.0. Un nom seul dans une cellule peut rester en clair : vérifiez à la main chaque fichier produit.
 
 ---
 
@@ -209,6 +210,7 @@ gdpr-pseudo batch ./documents/ --recursive
 ```
 
 **Formats pris en charge :** `.txt`, `.md`, `.pdf`, `.docx`, `.xlsx`, `.csv`. Les formats PDF et DOCX nécessitent les dépendances optionnelles (`pip install gdpr-pseudonymizer[formats]`). Excel nécessite `pip install gdpr-pseudonymizer[excel]`. Les fichiers de sortie issus de PDF/DOCX portent l'extension `.txt` ; les fichiers Excel et CSV conservent leur format d'origine.
+> Attention : les tableurs (.xlsx, .csv) ne seront plus acceptés à partir de la version 3.0. Un nom seul dans une cellule peut rester en clair : vérifiez à la main chaque fichier produit.
 
 ---
 

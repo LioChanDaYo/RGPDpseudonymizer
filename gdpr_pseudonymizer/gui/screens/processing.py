@@ -24,6 +24,7 @@ from gdpr_pseudonymizer.gui.accessibility.focus_manager import (
 )
 from gdpr_pseudonymizer.gui.i18n import qarg
 from gdpr_pseudonymizer.gui.widgets.step_indicator import StepMode
+from gdpr_pseudonymizer.utils.file_handler import SPREADSHEET_SUFFIXES
 from gdpr_pseudonymizer.utils.logger import get_logger
 
 if TYPE_CHECKING:
@@ -101,6 +102,22 @@ class ProcessingScreen(QWidget):
 
         layout.addSpacing(16)
 
+        # Story 22.1: the spreadsheet warning (hidden but for a .xlsx or .csv),
+        # styled as the warning panel below
+        self._sheet_panel = QWidget()
+        self._sheet_panel.setObjectName("warningPanel")
+        sheet_layout = QVBoxLayout(self._sheet_panel)
+        sheet_layout.setContentsMargins(16, 16, 16, 16)
+
+        self._sheet_label = QLabel()
+        self._sheet_label.setWordWrap(True)
+        self._sheet_label.setObjectName("warningLabel")
+        self._sheet_label.setAlignment(Qt.AlignmentFlag.AlignCenter)
+        sheet_layout.addWidget(self._sheet_label)
+
+        self._sheet_panel.setVisible(False)
+        layout.addWidget(self._sheet_panel)
+
         # Entity summary panel (hidden until processing completes)
         self._summary_panel = QWidget()
         summary_layout = QVBoxLayout(self._summary_panel)
@@ -176,6 +193,13 @@ class ProcessingScreen(QWidget):
                 "puis « Personne » ou le type voulu."
             )
         )
+        self._sheet_label.setText(
+            self.tr(
+                "Attention : les tableurs (.xlsx, .csv) ne seront plus acceptés "
+                "à partir de la version 3.0. Un nom seul dans une cellule peut "
+                "rester en clair : vérifiez à la main chaque fichier produit."
+            )
+        )
         self._cancel_btn.setText(self.tr("Annuler"))
         self._continue_btn.setText(self.tr("Continuer ▶"))
 
@@ -209,6 +233,10 @@ class ProcessingScreen(QWidget):
         self._summary_panel.setVisible(False)
         self._warning_panel.setVisible(False)
         self._continue_btn.setVisible(False)
+        # Story 22.1: the spreadsheet warning, from the start
+        self._sheet_panel.setVisible(
+            os.path.splitext(file_path)[1].lower() in SPREADSHEET_SUFFIXES
+        )
         self._cancel_btn.setEnabled(True)
 
         # File info
@@ -422,6 +450,14 @@ class ProcessingScreen(QWidget):
     @property
     def warning_panel(self) -> QWidget:
         return self._warning_panel
+
+    @property
+    def sheet_panel(self) -> QWidget:
+        return self._sheet_panel
+
+    @property
+    def sheet_label(self) -> QLabel:
+        return self._sheet_label
 
     @property
     def continue_button(self) -> QPushButton:

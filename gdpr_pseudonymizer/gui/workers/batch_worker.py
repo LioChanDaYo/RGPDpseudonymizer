@@ -12,7 +12,7 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import TYPE_CHECKING
 
-from PySide6.QtCore import QMutex, QRunnable, QWaitCondition
+from PySide6.QtCore import QCoreApplication, QMutex, QRunnable, QWaitCondition
 
 from gdpr_pseudonymizer.gui.workers.signals import BatchValidationSignals, WorkerSignals
 from gdpr_pseudonymizer.utils.logger import get_logger
@@ -414,7 +414,33 @@ class BatchWorker(QRunnable):
         Returns:
             ProcessingResult on success, None if cancelled during validation.
         """
-        from gdpr_pseudonymizer.utils.file_handler import check_writable, read_file
+        from gdpr_pseudonymizer.core.document_processor import ProcessingResult
+        from gdpr_pseudonymizer.utils.file_handler import (
+            SPREADSHEET_SUFFIXES,
+            check_writable,
+            read_file,
+        )
+
+        # Story 22.1: with the review, a spreadsheet would be written as plain
+        # text under its own name, so it is refused before its read: nothing
+        # read, reviewed, saved or written, and no audit row (as a format
+        # the command line refuses before any document)
+        if file_path.suffix.lower() in SPREADSHEET_SUFFIXES:
+            return ProcessingResult(
+                success=False,
+                input_file=str(file_path),
+                output_file=str(output_file),
+                entities_detected=0,
+                entities_new=0,
+                entities_reused=0,
+                processing_time_seconds=0.0,
+                error_message=QCoreApplication.translate(
+                    "BatchWorker",
+                    "Tableur non traité : avec « Valider les entités par "
+                    "document », le fichier écrit ne serait pas un tableur "
+                    "lisible.",
+                ),
+            )
 
         # Phase 1: Detect entities. Story 17.1: a read or a detection that
         # fails gets the command line's failure row, then goes on as before

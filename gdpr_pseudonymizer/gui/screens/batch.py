@@ -38,6 +38,7 @@ from gdpr_pseudonymizer.gui.workers.batch_worker import (
     BatchResult,
     collect_files,
 )
+from gdpr_pseudonymizer.utils.file_handler import SPREADSHEET_SUFFIXES
 from gdpr_pseudonymizer.utils.logger import get_logger
 
 if TYPE_CHECKING:
@@ -258,6 +259,20 @@ class BatchScreen(QWidget):
         self._file_count_label = QLabel("")
         self._file_count_label.setObjectName("secondaryLabel")
         layout.addWidget(self._file_count_label)
+
+        # Story 22.1: the spreadsheet warning, shown while the list holds a
+        # .xlsx or .csv, styled as the processing screen's warning panel
+        self._sheet_panel = QWidget()
+        self._sheet_panel.setObjectName("warningPanel")
+        sheet_layout = QVBoxLayout(self._sheet_panel)
+        sheet_layout.setContentsMargins(16, 16, 16, 16)
+        self._sheet_label = QLabel()
+        self._sheet_label.setWordWrap(True)
+        self._sheet_label.setObjectName("warningLabel")
+        self._sheet_label.setAlignment(Qt.AlignmentFlag.AlignCenter)
+        sheet_layout.addWidget(self._sheet_label)
+        self._sheet_panel.setVisible(False)
+        layout.addWidget(self._sheet_panel)
 
         # File list table
         self._file_table = QTableWidget(0, 3)
@@ -525,6 +540,13 @@ class BatchScreen(QWidget):
         self._output_browse_btn.setText(self.tr("Parcourir..."))
         self._start_btn.setText(self.tr("Démarrer le traitement"))
         self._validate_checkbox.setText(self.tr("Valider les entités par document"))
+        self._sheet_label.setText(
+            self.tr(
+                "Attention : les tableurs (.xlsx, .csv) ne seront plus acceptés "
+                "à partir de la version 3.0. Un nom seul dans une cellule peut "
+                "rester en clair : vérifiez à la main chaque fichier produit."
+            )
+        )
 
         # Phase 1: Processing
         self._proc_title.setText(self.tr("Traitement en cours"))
@@ -650,6 +672,10 @@ class BatchScreen(QWidget):
 
         self._file_count_label.setText(
             qarg(self.tr("%1 fichier(s) supporté(s)"), str(supported_count))
+        )
+        # Story 22.1: the spreadsheet warning while the list holds one
+        self._sheet_panel.setVisible(
+            any(fp.suffix.lower() in SPREADSHEET_SUFFIXES for fp in self._files)
         )
 
     # ------------------------------------------------------------------
@@ -1429,6 +1455,14 @@ class BatchScreen(QWidget):
     @property
     def file_count_label(self) -> QLabel:
         return self._file_count_label
+
+    @property
+    def sheet_panel(self) -> QWidget:
+        return self._sheet_panel
+
+    @property
+    def sheet_label(self) -> QLabel:
+        return self._sheet_label
 
     @property
     def validate_checkbox(self) -> QCheckBox:
