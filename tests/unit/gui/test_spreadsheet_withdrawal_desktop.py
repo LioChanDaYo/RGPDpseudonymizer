@@ -220,13 +220,13 @@ def _writer_message(path: Path) -> str:
 
 
 def _lot(tmp_path: Path, *names: str) -> list[Path]:
-    """lot/ holding the named documents (a shape name, « liste.xlsx »,
-    « lettre.txt », « note.md »), in the order given."""
+    """lot/ holding the named documents (a shape name, « liste.xlsx » or
+    « MAJ.XLSX », « lettre.txt », « note.md »), in the order given."""
     folder = tmp_path / "lot"
     folder.mkdir(exist_ok=True)
     files = []
     for name in names:
-        if name == "liste.xlsx":
+        if name in ("liste.xlsx", "MAJ.XLSX"):
             files.append(_workbook(folder / name))
         elif name == "lettre.txt":
             (folder / name).write_text(LETTRE, encoding="utf-8")
@@ -465,6 +465,22 @@ class TestProcessingScreen:
         single = Single(qapp, _window(qtbot, gui_config), tmp_path)
         (tmp_path / "docs").mkdir()
         source = _workbook(tmp_path / "docs" / "liste.xlsx")
+
+        at_start, after = single.start(source)
+
+        assert (at_start, after, _sheet_text(single.screen)) == (
+            True,
+            True,
+            _text1("ProcessingScreen"),
+        )
+
+    def test_s_xlsx_upper(
+        self, qapp: Any, qtbot: Any, gui_config: dict[str, Any], tmp_path: Path
+    ) -> None:
+        # QA follow-up (QA6): an upper-case extension shows the panel too
+        single = Single(qapp, _window(qtbot, gui_config), tmp_path)
+        (tmp_path / "docs").mkdir()
+        source = _workbook(tmp_path / "docs" / "MAJ.XLSX")
 
         at_start, after = single.start(source)
 
@@ -761,6 +777,43 @@ class TestDesktopBatch:
         assert sent == []
         assert _listing(out) == []
         assert _audit(db) == []
+
+    # QA follow-up (QA's TEST-221-01): an upper-case extension (QA1) and a
+    # damaged .csv (QA5) in the batch with review: refused before the read
+
+    def test_q_review_upper(self, qapp: Any, tmp_path: Path) -> None:
+        files = _lot(tmp_path, "MAJ.XLSX", "lettre.txt")
+        out, db = tmp_path / "sortie", _new_db(tmp_path / "base")
+        text3 = _only("BatchWorker")
+
+        result, sent = _run_batch(qapp, files, out, db, review=True)
+
+        assert sent == [(1, [LETTRE_NAME])]
+        assert _documents(result) == [
+            ("MAJ.XLSX", False, text3),
+            ("lettre.txt", True, ""),
+        ]
+        assert _audit(db) == [_row(files[1], 1, None)]
+        assert _listing(out) == ["lettre_pseudonymized.txt"]
+
+    def test_q_review_damaged(self, qapp: Any, tmp_path: Path) -> None:
+        # Refused before its read: Text 3, not the core message, and no
+        # failure row (the orchestrator's decision on Q1)
+        files = _lot(tmp_path, "r_nohdr_full_crlf", "lettre.txt")
+        out, db = tmp_path / "sortie", _new_db(tmp_path / "base")
+        text3 = _only("BatchWorker")
+
+        result, sent = _run_batch(qapp, files, out, db, review=True)
+
+        assert sent == [(1, [LETTRE_NAME])]
+        assert _documents(result) == [
+            ("r_nohdr_full_crlf.csv", False, text3),
+            ("lettre.txt", True, ""),
+        ]
+        assert result.errors == [f"r_nohdr_full_crlf.csv: {text3}"]
+        assert _audit(db) == [_row(files[1], 1, None)]
+        assert _rows_of(db) == [(LETTRE_NAME, PERSON)]
+        assert _listing(out) == ["lettre_pseudonymized.txt"]
 
     def test_db_ok_no_review(self, qapp: Any, tmp_path: Path) -> None:
         files = _lot(tmp_path, "a_comma_hdr", "liste.xlsx", "lettre.txt")

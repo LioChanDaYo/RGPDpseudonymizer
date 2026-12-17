@@ -972,9 +972,15 @@ class TestWarning:
         self._once_before_document(db, _workbook(work / "liste.xlsx"), caplog)
 
     def _once_before_mode(
-        self, work: Path, db: Path, caplog: pytest.LogCaptureFixture, workers: int
+        self,
+        work: Path,
+        db: Path,
+        caplog: pytest.LogCaptureFixture,
+        workers: int,
+        folder: Path | None = None,
     ) -> None:
-        folder = _three_docs(work / "lot")
+        folder = folder if folder is not None else _three_docs(work / "lot")
+        count = len(list(folder.iterdir()))
         out_folder = work / "sortie"
         run = _cli(
             _batch(db, folder, out_folder, workers), caplog, workers_2=workers == 2
@@ -983,9 +989,12 @@ class TestWarning:
         lines = _lines(run.shown)
         found = [i for i, line in enumerate(lines) if _FOUND_LINE.fullmatch(line)]
         _pre(len(found) == 1, "one « Found N file(s) »")
-        _pre(lines[found[0]] == "Found 3 file(s) to process", "three files found")
+        _pre(
+            lines[found[0]] == f"Found {count} file(s) to process",
+            f"{count} files found",
+        )
 
-        # Once, between « Found 3 file(s) to process » and the mode line
+        # Once, between « Found N file(s) to process » and the mode line
         at = _warning_at(run)
         assert at == [found[0] + 1]
         assert lines[found[0] + 2].startswith(_MODE_LINE)
@@ -999,6 +1008,40 @@ class TestWarning:
         self, work: Path, db: Path, caplog: pytest.LogCaptureFixture
     ) -> None:
         self._once_before_mode(work, db, caplog, 2)
+
+    # QA follow-up (QA's TEST-221-01): an upper-case extension (QA2) and a
+    # spreadsheet that is not the first document of the batch (QA3)
+
+    @pytest.mark.parametrize("name", ["TABLEAU.XLSX", "LISTE.CSV"])
+    def test_w_process_upper(
+        self, work: Path, db: Path, caplog: pytest.LogCaptureFixture, name: str
+    ) -> None:
+        source = work / name
+        if name.endswith(".XLSX"):
+            _workbook(source)
+        else:
+            source.write_bytes(_shape("a_comma_hdr").text.encode("utf-8"))
+        self._once_before_document(db, source, caplog)
+
+    def _text_first(self, work: Path) -> Path:
+        """contrat.txt, then zz_liste.xlsx (the batch takes them sorted)."""
+        folder = work / "lot"
+        folder.mkdir()
+        (folder / "contrat.txt").write_text(LETTRE, encoding="utf-8")
+        _workbook(folder / "zz_liste.xlsx")
+        first = sorted(folder.iterdir())[0].name
+        _pre(first == "contrat.txt", f"the text document comes first (got {first})")
+        return folder
+
+    def test_w_batch_text_first_w1(
+        self, work: Path, db: Path, caplog: pytest.LogCaptureFixture
+    ) -> None:
+        self._once_before_mode(work, db, caplog, 1, self._text_first(work))
+
+    def test_w_batch_text_first_w2(
+        self, work: Path, db: Path, caplog: pytest.LogCaptureFixture
+    ) -> None:
+        self._once_before_mode(work, db, caplog, 2, self._text_first(work))
 
     def _no_warning(
         self,
