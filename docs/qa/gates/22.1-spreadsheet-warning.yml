@@ -1,0 +1,84 @@
+schema: 1
+story: '22.1'
+story_title: 'Spreadsheet Users Are Warned, and a Damaged .csv Is Refused'
+scope: 'First review of the head d9e1d84 against the base 82d7647 (CI run 50171798691 on d9e1d84 green on all four legs). QA folder rgpd-analysis/r221/qa: QA''s own probe qa221.py (not the SM''s), copies base = git archive 82d7647 and head = git archive d9e1d84 (equal to the SM''s base and the dev''s head2), mut_QA1..QA9 and mut_QM4 = head with one QA mutant each; logs/<copy>_<mode>.log, logs/rule_join2.txt and rule_class.txt, logs/cmp_*.diff, logs/pt_*.log, ci/*.log. Every .bat calls r171/dev/env.bat first, then cmd.exe /c "cd /d <main checkout> && poetry run ..." with stdin closed; HOME, USERPROFILE, TEMP under r221/qa; Qt offscreen with C:\Windows\Fonts and Segoe UI 9 pt. Invented names only (KL-014''s, blind-checked by the SM); QA''s data words blind-checked (checked=33, no name).'
+gate: CONCERNS
+status_reason: 'The change does what Lionel and the orchestrator decided, on every path QA ran: no false refusal in 2474 .csv shapes, accepted files unchanged byte for byte apart from the warning, the warning once and only for spreadsheets, Texts 1 to 3 shown in French and English, the screens fit. One medium test gap: five wrong fixes that real steps reach (uppercase .XLSX/.CSV, a text document listed first, a damaged .csv in the batch with review) pass every test.'
+reviewer: 'Quinn (Test Architect)'
+updated: '2026-12-17T23:10:00Z'
+
+top_issues:
+  - id: 'TEST-221-01'
+    severity: medium
+    finding: 'Five QA mutants pass all 157 tests of the two new files and test_check_output_first_desktop.py (logs/pt_mut_QA*.log), and real steps reach each one (logs/mut_QA*_*.log): QA1, the Q1 refusal without .lower(): MAJ.XLSX in the desktop batch with review is reviewed and written as tab-separated text Excel cannot open (the bug the story fixes); QA2, the process warning without .lower(): no warning for QR_PRENOMS.CSV or TABLEAU.XLSX; QA3, the batch warning keyed on the first file: no warning for contrat.txt + ZZ_LISTE.XLSX, both modes; QA5, the Q1 refusal moved after the read: a damaged .csv in the batch with review gets the core message and a failure row instead of Text 3 and no row; QA6, the processing panel without .lower(): no panel for MAJ.XLSX. By the story''s own Codex rule each would be a P0/P1 kind (warning missing on a spreadsheet path; a spreadsheet reviewed and written with review). The head is right in each case.'
+    suggested_owner: dev
+  - id: 'OBS-221-01'
+    severity: low
+    finding: 'Damaged files that get through, unchanged from the base (uncommon): « NOM, Prénom » cells in a semicolon, tab or pipe file with no header row, and a one-column « NOM, Prénom » list (no header, or LF line ends) are sniffed as a comma, so the surname and the first name go to two cells (93 of 2474 shapes, all of this kind). With real steps (process qa_nomvirg_semi_nohdr.csv) the review runs and the output keeps « CHARAQUET » alone in clear. The separator is one of the four, so the rule accepts it by design; Known limitation 5 names decimal commas only; the warning''s « a name alone in a cell can stay in clear » covers the outcome.'
+    suggested_owner: orchestrator
+  - id: 'OBS-221-02'
+    severity: low
+    finding: 'Exotic: a one-column list of single first names each preceded by a space is refused although no name is cut (read today as column B). Pre-existing and out of scope: an Excel Mac « CSV (Macintosh) » file (CR line ends) fails on base and head alike with « Error: new-line character seen in unquoted field … newline=''[REDACTED]'' » (306 of 306 CR shapes; the desktop shows it in French in the English app).'
+    suggested_owner: orchestrator
+
+waiver: { active: false }
+
+quality_score: 90
+
+expires: '2026-12-31T23:10:00Z'
+
+evidence:
+  tests_reviewed: 157
+  risks_identified: 3
+  trace:
+    ac_covered: [1, 2, 3, 5, 7, 8, 9, 10]
+    ac_gaps: []
+    ac_pending: [4, 6]
+  rule_matrix:
+    shapes: '2474 .csv shapes built by QA (logs/base_rule.log, head_rule.log; classification logs/rule_class.txt): 8 multi-column tables (an Excel FR HR export with dates, decimal commas, e-mails, phone numbers, quoted ; and " and multi-line comments and French apostrophes; Nom complet/Note; Nom/Prénom; decimal commas with and without a non-breaking space; NOM, Prénom; phones; dates and times) and 4 one-column lists (full names, NOM Prénom, NOM, Prénom, e-mails), each with , ; tab |, CRLF, LF and CR, with and without a header, 1, 2, 3, 5, 12, 40 and 300 rows (past 8 KB), UTF-8, UTF-8 with BOM and cp1252, minimal and all-quoted; plus 10 hand shapes (sep=; line, ragged rows, trailing separator, quoted words, one row without newline, header only).'
+    results_python_3_11_9: 'False refusals 0. Accepted shapes whose cells or text differ from the base 0. Refused 406, every one read wrong today (cut cells); 89 of them cut no name but cut other cells, e.g. an Excel FR export holding « rendez-vous ''urgent'' demain » or « a dit ''oui'' hier » is sniffed as a space and was cut at every space today (x_semi_apos_quote: 4 names cut today). The rule as QA re-implemented it agrees with both readers on all 2474; both readers agree with each other on every shape.'
+    known_limitation_8: 'Prediction only (each CRLF sample sniffed again with its line ends made LF, the real Sniffer, no standard-library code replaced): 0 false refusals on Python 3.11.18/3.12.16/3.13.18+; 8 shapes newly refused there, all one-column « NOM Prénom » lists with a header, CRLF, 40 and 300 rows (Known limitation 8 as written); 20 no longer refused there, all read right or cut by a comma there. The real newer Python was read on CI only.'
+  paths:
+    process: 'logs/base_cli.log, head_cli.log, cmp_cli.diff: 24 runs. Refused (qr_noms_crlf, qr_nomprenom_lf_30, QR_PRENOMS.CSV, qr_bom_noms, qr_excel_fr_apos, and qr_noms_crlf with -o out.txt and -o out.xlsx): 0 keys, no review, 0 rows, exit 1, « Error: FileProcessingError: Cannot read <path>: the app cannot tell its columns apart and would cut names across cells, so the file is not processed. », one failure row (PROCESS, success=False, entity_count=0, the message whole), no output; the base reviewed them and wrote halves of names (« Fe,adic »). Accepted (Excel FR cp1252 and UTF-8 with BOM, TSV, all-quoted LF, « Nom » + 40 names CRLF, NOM, Prénom with and without header, a one-column e-mail list, an Excel Mac CR file, liste.xlsx, TABLEAU.XLSX, .txt, .md, .pdf, .docx, -o out.txt and -o out.xlsx): the same screen, keys, rows, audit fields and output bytes (xlsx by cells) as the base, the warning line aside.'
+    warning: 'One line « ! Warning: spreadsheets (.xlsx, .csv) will no longer be accepted from version 3.0. A name alone in a cell can stay in clear: check every output file by hand. » just before « Processing document... » in every spreadsheet process run (upper-case extensions included), none for .txt, .md, .pdf, .docx; batch: once after « Found N file(s) to process » and before « Sequential mode » or « Parallel mode » with one worker and with two real child processes (they print nothing), in a folder holding one .csv, eight mixed files, or a text file sorted before ZZ_LISTE.XLSX; none in a folder of .txt, .md, .pdf, .docx.'
+    batch: 'logs/base_batch.log, head_batch.log, cmp_batch.diff: the refused file in « Errors: » with the core message, its failure row, no output; every other output, row and audit field the same as the base in both modes.'
+    desktop_single: 'logs/*_desk.log (the real DetectionWorker), *_single.log (the real ProcessingScreen in a MainWindow): refused shapes give Text 2 (« Impossible de lire ce fichier : … Le fichier n''est pas traité. ») in French and its English in English, the window « Erreur de traitement » / « Processing error », then the home screen; no finished signal, the failure row with the core message, no row. The same in folders named password_lists, protégé, corrupt_files, mot de passe and Dossier Commun (the audit path redacted as for every read error). The panel shows Text 1 from start_processing to the end for .csv, .xlsx and MAJ.XLSX, with the no-name panel too for a .csv without names; hidden for lettre.txt right after a .csv.'
+    desktop_batch: 'logs/*_guibatch.log, cmp_guibatch.diff (the real BatchScreen, its own validation handler, its report export): without review the refused .csv reads « Erreur » with the core message in the tooltip, the report line and « Erreurs : », with its failure row; with review (French and English) every .xlsx, .XLSX and .csv reads « Erreur » with Text 3 (or its English) in the tooltip, the report line and the report''s « Erreurs : » list, is never sent for review, saves no row and no audit row, writes nothing; lettre.txt and note.md are reviewed and written. A folder of spreadsheets only: three « Erreur », 0/3, nothing written. « Continuer en cas d''erreur » off: the batch stops at a_liste.xlsx, as it stops at a corrupt .docx on base and head alike (that run equal to the base). The base wrote liste_pseudonymized.xlsx and MAJ_pseudonymized.XLSX as tab text (BadZipFile).'
+    screens_fit: 'logs/*_fit.log and PNGs, light theme: Text 1 needs and gets 34 px at 900x600 (two lines) and 17 px at 1200x800 (one line), French and English, both screens; with no name found the zero-names label gets its 51 px; « Continuer » bottom 537 of 600 and 737 of 800, « Démarrer le traitement » bottom 538 and 738, as the base; the batch file list 157 to 75 px at 900x600 and 357 to 292 at 1200x800 (the story''s figures). High-contrast theme (this machine''s default offscreen): every label fits too; French takes two lines at 1200x800 there.'
+    docs: 'Text 1 word for word as its own blockquote line, 10 English and 10 French places, in the files and after the lines the story lists; 2 blank lines added in installation(.fr).md; nothing else in the 12 files changes.'
+  tests:
+    base_copy: 'The two new files on base (runcopy.py): 93 failed, 57 passed; every failure an AssertionError (66 « AssertionError: … », 27 « assert … »), 0 PRE (logs/pt_base_new.log, .xml).'
+    head: 'head copy: the two new files and test_check_output_first_desktop.py 157 passed; in the tree, with test_held_out_leakage.py and test_english_coverage_guard.py: 173 passed (test_english_coverage.py 7 passed alone; its 4 setup errors after the other files are the known gui_config order effect the dev reported).'
+    ci: 'Run 50124799034 (b5a6cf5) and 50171798691 (d9e1d84): the 150 new cases PASSED on ubuntu 3.11.18, ubuntu 3.13.18, macOS 3.12.10 and Windows 3.12.10, no skip. The per-Python branch shows on the tests-first run 50105841617 (24dee37): test_v_long_crlf[tabular] and [text] XFAIL on both Ubuntu legs (this Python cuts the list: marked) and PASSED on macOS and Windows 3.12.10 (read right: controls); test_v_helper XFAIL on all four; 95 xfailed on Ubuntu, 93 on macOS and Windows, as Counts says.'
+    mutants: 'QA1 to QA9 on copies of head (logs/mut_QA*.diff, pt_mut_QA*.log). Killed: QA4 (batch panel keyed on the first file) by test_bs_xlsx. Survive, real steps reach them: QA1, QA2, QA3, QA5, QA6 (TEST-221-01). Survive, exotic: QA7 (columns counted on the first 8 KB only: a cut that begins after 8 KB), QA8 (non-blank cells counted instead of the highest column: only the leading-space list, OBS-221-02), QA9 (Text 2 for any .csv read error, e.g. an unreadable .csv). QM4 re-planted on head: 157 passed, unreachable as the orchestrator decided.'
+
+nfr_validation:
+  security:
+    status: PASS
+    notes: 'The refusal holds the path and no cell text; the sanitiser keeps it whole and redacts a « Dossier Commun » path as for every read error. Refused files save nothing on any path.'
+  performance:
+    status: PASS
+    notes: 'The extra parse runs only for an unusual separator; the 300-row shapes read as before. performance.yaml run 50124952863 success (dev).'
+  reliability:
+    status: PASS
+    notes: 'No false refusal in 2474 shapes on Python 3.11.9 and none predicted on the newer Pythons; accepted spreadsheets unchanged; « Continuer en cas d''erreur » as before.'
+  maintainability:
+    status: CONCERNS
+    notes: 'TEST-221-01: upper-case extensions, a text document listed first and a damaged .csv in the batch with review are not tested.'
+
+recommendations:
+  immediate:
+    - action: 'Add controls that kill QA1, QA2, QA3, QA5 and QA6: an upper-case .XLSX in the desktop batch with review (Text 3, not reviewed), process and batch on NOMS.CSV / LISTE.XLSX (the warning), a batch folder whose first file is a .txt (the warning), a damaged .csv in Q-review (Text 3, no row), MAJ.XLSX on the processing screen (the panel).'
+      refs: ['tests/unit/test_spreadsheet_withdrawal.py', 'tests/unit/gui/test_spreadsheet_withdrawal_desktop.py']
+  future:
+    - action: 'If Lionel wants: OBS-221-01 as a Known limitation line (« NOM, Prénom » with no header row is cut at the comma), and the Excel Mac CR error as a backlog line.'
+      refs: ['docs/stories/22.1.spreadsheet-warning.story.md']
+
+merge_blockers:
+  - 'TEST-221-01, unless the orchestrator sends it to the backlog with Lionel''s word.'
+  - 'Codex under the stopping rule; CI green on the final head (the QA commit changes only this gate and the story QA Results).'
+  - 'AC6: Lionel''s hand check before the release (not a merge gate).'
+
+merge_notes:
+  - 'Rule breaks by QA, reported first: (1) .claude/commands/BMad/tasks/ was listed and review-story.md and qa-gate.md read there, outside the search set (the persona file the brief names points to them; .bmad-core/ was not opened). (2) git diff --stat 82d7647...HEAD and the AC7 command ran over the whole tree (file names only, tests/ names included); no other git command took tests/ whole. (3) One grep -r over rgpd-analysis/r211 (outside the repo) was stopped. No cd, no Python, Poetry or pip in WSL, no command refused by a permission check. 42 guard checks in r221/qa/logs/guard.log, every one « yaml=ok diff_vs_baseline=none ».'
+  - 'Not checked by QA: a real Python 3.11.18/3.12.16/3.13.18+ on this machine (CI only); the real Windows platform for the screens (offscreen, Windows fonts); the real spaCy detector (the stand-in finds the invented names; the SM''s hand run covers it); the full local suite (CI green on d9e1d84); how the twenty doc lines render in MkDocs and on GitHub; performance.yaml; Codex.'
