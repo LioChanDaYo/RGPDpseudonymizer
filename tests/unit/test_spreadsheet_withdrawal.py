@@ -231,6 +231,10 @@ REFUSED: dict[str, Shape] = {
         "".join(f'"{FULL[i % 3]}"\n' for i in range(500)) + "Jovourine Varnemont\n",
         " ",
     ),
+    # QA's re-check (TEST-221-02, its mutant NR2): four full names, LF, and a
+    # blank last line; every row but the last splits, so the first split
+    # must decide, not the last row
+    "r_nohdr_full_blank_last": Shape(_lines_of(FULL, "\n") + "\n", " "),
 }
 
 ACCEPTED: dict[str, Shape] = {
