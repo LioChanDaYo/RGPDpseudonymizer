@@ -66,6 +66,22 @@ from gdpr_pseudonymizer.utils import file_handler
 from gdpr_pseudonymizer.utils.tabular_reader import read_csv_structured
 from gdpr_pseudonymizer.validation.workflow import ADD_MISSED_NAME_QUESTION
 
+READ_FIRST = pytest.mark.xfail(
+    strict=True,
+    raises=AssertionError,
+    reason="Story 22.1 tests first: a damaged .csv is read",
+)
+# Refused since Codex review 1 (the orchestrator, 2026-12-18): marked at the
+# tests-first commit, accepted by the rule before it
+NEWLY_REFUSED = ("r_first_n_nohdr", "r_hdr_first_trail")
+
+
+def _marked(name: str) -> Any:
+    return pytest.param(
+        name, marks=READ_FIRST if name in NEWLY_REFUSED else (), id=name
+    )
+
+
 PASSPHRASE = "Fenadic_Charaquet_221!"
 ENV = {"GDPR_PSEUDO_PASSPHRASE": PASSPHRASE}
 PERSON = "PERSON"
@@ -96,6 +112,9 @@ HYPH = (
     "Jovomone-Fenadic Pelateau",
 )
 NOTE = ("contrat", "avenant", "signé")
+# Invented first names each ending in its only « n » (Codex review 1): the
+# guess is « n », so each name loses its last letter
+N_NAMES = ("Lorourin", "Jovomon", "Charaquin")
 FOUND = sorted(set(FULL) | set(UP) | set(HYPH) | set(FIRST), key=len, reverse=True)
 FOUND_RE = re.compile(r"(?<!\w)(?:" + "|".join(map(re.escape, FOUND)) + r")(?!\w)")
 
@@ -137,6 +156,18 @@ def _table(rows: Sequence[Sequence[str]], delimiter: str, end: str = "\r\n") -> 
 
 TWO = [[FULL[i], NOTE[i]] for i in range(3)]
 HEADER = ["Nom", "Note"]
+
+
+def _long_first() -> list[str]:
+    """First names, each with a trailing space, past the 8,192 characters
+    the separator is guessed on."""
+    lines: list[str] = []
+    while len("\r\n".join(lines)) <= 8400:
+        lines.append(f"{FIRST[len(lines) % len(FIRST)]} ")
+    return lines
+
+
+LONG_FIRST = _long_first()
 
 
 @dataclasses.dataclass(frozen=True)
@@ -196,6 +227,18 @@ REFUSED: dict[str, Shape] = {
     "r_hdr_full_lf_22": Shape(
         _lines_of(["Nom", *(FULL[i % 4] for i in range(22))], "\n"), " "
     ),
+    # The orchestrator, 2026-12-18 (Codex review 1): a list cut at « n »
+    # (every name loses its last letter), with and without a header
+    "r_first_n_nohdr": Shape(_lines_of(N_NAMES), "n"),
+    "r_first_n_hdr": Shape(_lines_of(["Prénom", *N_NAMES]), "n"),
+    # Each line ends with a space: read today as one column and a blank one
+    # (Known limitation 6; was the accepted a_hdr_first_trail)
+    "r_hdr_first_trail": Shape(
+        _lines_of([f"{word} " for word in ("Prénom", *FIRST[:3])]), " "
+    ),
+    # Over 8,192 characters of first names with a trailing space, then a
+    # full name cut in two (Codex review 1: the rows are read in full)
+    "r_long_trail": Shape(_lines_of([*LONG_FIRST, "Jovomone Pelateau "]), " "),
 }
 
 ACCEPTED: dict[str, Shape] = {
@@ -250,14 +293,6 @@ ACCEPTED: dict[str, Shape] = {
     ),
     "a_semi_spaces": _accepted(_table(SPACES, ";"), ";", SPACES),
     "a_empty": _accepted("", None, []),
-    # Mutant M5 (columns counted with their blank cells): « Prénom » and
-    # three first names, each line ending with a space, is guessed as a
-    # space and read as one column and a blank one (dev, Task 2.4's M5)
-    "a_hdr_first_trail": _accepted(
-        _lines_of([f"{word} " for word in ("Prénom", *FIRST[:3])]),
-        " ",
-        [[word, ""] for word in ("Prénom", *FIRST[:3])],
-    ),
 }
 
 
@@ -682,7 +717,7 @@ class TestReaders:
     """Both CSV readers on each shape."""
 
     @pytest.mark.parametrize("reader", READERS)
-    @pytest.mark.parametrize("name", list(REFUSED))
+    @pytest.mark.parametrize("name", [_marked(name) for name in REFUSED])
     def test_r_refused(self, work: Path, name: str, reader: str) -> None:
         path = _write_shape(work, name)
 
@@ -749,6 +784,23 @@ def _splits(text: str) -> bool:
     return _columns(text, _guess(text)) > 1
 
 
+def _quote_all(rows: Sequence[Sequence[str]]) -> str:
+    """A « quote all » export: every field quoted, CRLF line ends."""
+    out = io.StringIO()
+    writer = csv.writer(out, quoting=csv.QUOTE_ALL, lineterminator="\r\n")
+    for row in rows:
+        writer.writerow(row)
+    return out.getvalue()
+
+
+# « Nom » and three full names, every field quoted, CRLF: guessed "\r" by
+# Python 3.11.9 and 3.12.10 (each row read as the name and a blank field),
+# '"' by Python 3.11.18, 3.12.16, 3.13.18 and later (one field); read right
+# on both (the orchestrator, 2026-12-18: a "\r" guess keeps the column test)
+QUOTED_ROWS = [["Nom"], *([name] for name in FULL[:3])]
+QUOTED_EXPORT = _quote_all(QUOTED_ROWS)
+
+
 class TestPythonVersions:
     """A long one-column list with a header and CRLF line ends: each Python
     refuses it exactly when its own guess would cut the names."""
@@ -770,6 +822,26 @@ class TestPythonVersions:
             assert outcome == ("raised", "FileProcessingError", _core(path))
         else:
             assert outcome == _expected_read(reader, rows)
+
+    @pytest.mark.parametrize("reader", READERS)
+    def test_v_quoted_export(self, work: Path, reader: str) -> None:
+        _pre(
+            _guess(QUOTED_EXPORT) in ("\r", '"'),
+            f"csv.Sniffer guesses '\\r' or '\"' (got {_guess(QUOTED_EXPORT)!r})",
+        )
+        path = work / "liste.csv"
+        path.write_bytes(QUOTED_EXPORT.encode("utf-8"))
+
+        outcome = _read(reader, path)
+
+        # Accepted, every name whole (a blank field after a name, read with
+        # "\r", is a tab at the end of its line in the text)
+        if reader == "tabular":
+            assert outcome == _expected_read(reader, QUOTED_ROWS)
+        else:
+            text = outcome[1] if outcome[0] == "read" else None
+            lines = None if text is None else [x.rstrip("\t") for x in text.split("\n")]
+            assert lines == [row[0] for row in QUOTED_ROWS]
 
     @pytest.mark.parametrize("ending", ["lf", "crlf"])
     def test_v_helper(self, work: Path, ending: str) -> None:
@@ -800,7 +872,10 @@ class TestPythonVersions:
 # TestProcess (22 marked)
 # ---------------------------------------------------------------------------
 
-PROCESS_CASES = [pytest.param(name, None, id=name) for name in REFUSED] + [
+PROCESS_CASES = [
+    pytest.param(name, None, id=name, marks=READ_FIRST if name in NEWLY_REFUSED else ())
+    for name in REFUSED
+] + [
     pytest.param(
         "r_nohdr_full_crlf",
         output,
@@ -980,7 +1055,7 @@ class TestWarning:
         folder: Path | None = None,
     ) -> None:
         folder = folder if folder is not None else _three_docs(work / "lot")
-        count = len(list(folder.iterdir()))
+        count = len(list(folder.iterdir())) if folder.is_dir() else 1
         out_folder = work / "sortie"
         run = _cli(
             _batch(db, folder, out_folder, workers), caplog, workers_2=workers == 2
@@ -1022,6 +1097,22 @@ class TestWarning:
         else:
             source.write_bytes(_shape("a_comma_hdr").text.encode("utf-8"))
         self._once_before_document(db, source, caplog)
+
+    @pytest.mark.parametrize("workers", [1, 2])
+    @pytest.mark.parametrize("name", ["LISTE.CSV", "LISTE.CsV"])
+    def test_w_batch_upper(
+        self,
+        work: Path,
+        db: Path,
+        caplog: pytest.LogCaptureFixture,
+        name: str,
+        workers: int,
+    ) -> None:
+        # Codex review 1: batch given the file itself (in a folder, batch
+        # finds files with a case-sensitive pattern on Linux)
+        source = work / name
+        source.write_bytes(_shape("a_comma_hdr").text.encode("utf-8"))
+        self._once_before_mode(work, db, caplog, workers, source)
 
     def _text_first(self, work: Path) -> Path:
         """contrat.txt, then zz_liste.xlsx (the batch takes them sorted)."""

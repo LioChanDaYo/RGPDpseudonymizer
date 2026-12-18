@@ -633,6 +633,27 @@ class TestBatchScreen:
 
         assert _visible_labels(_screen(window, "batch"), _text1("BatchScreen")) == []
 
+    def test_bs_add_upper(
+        self, qapp: Any, qtbot: Any, gui_config: dict[str, Any], tmp_path: Path
+    ) -> None:
+        # Codex review 1: « Ajouter des fichiers » with LISTE.CsV (the list
+        # the screen builds from the picked files) shows the panel
+        window = _window(qtbot, gui_config)
+        screen = _screen(window, "batch")
+        window.navigate_to("batch")
+        source = _write_shape(tmp_path / "docs", "a_comma_hdr", stem="LISTE")
+        picked = source.with_name("LISTE.CsV")
+        source.rename(picked)
+        with patch(
+            "gdpr_pseudonymizer.gui.screens.batch.QFileDialog.getOpenFileNames",
+            return_value=([str(picked)], ""),
+        ):
+            screen._add_files()
+        qapp.processEvents()
+        _pre(screen.file_table.rowCount() == 1, "LISTE.CsV listed")
+
+        assert (_shown(screen), _sheet_text(screen)) == (True, _text1("BatchScreen"))
+
 
 # ---------------------------------------------------------------------------
 # TestDesktopBatch (4 marked, 3 controls)
