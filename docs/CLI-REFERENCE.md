@@ -145,6 +145,7 @@ gdpr-pseudo process interview.docx -o interview_pseudonymized.txt
 - Output is always `.txt` (plaintext) for PDF/DOCX inputs. Excel and CSV inputs preserve their original format (.xlsx/.csv).
 - Scanned/image-based PDFs will produce a warning if little text is extracted. OCR is not supported.
 - Excel formulas are read as cached values; formulas are not preserved in output. Legacy `.xls` format is not supported.
+> Warning: spreadsheets (.xlsx, .csv) will no longer be accepted from version 3.0. A name alone in a cell can stay in clear: check every output file by hand.
 
 ---
 
@@ -209,6 +210,7 @@ gdpr-pseudo batch ./documents/ --recursive
 ```
 
 **Supported formats:** `.txt`, `.md`, `.pdf`, `.docx`, `.xlsx`, `.csv`. PDF/DOCX require optional extras (`pip install gdpr-pseudonymizer[formats]`). Excel requires `pip install gdpr-pseudonymizer[excel]`. Output files from PDF/DOCX inputs use `.txt` extension; Excel and CSV inputs preserve their original format.
+> Warning: spreadsheets (.xlsx, .csv) will no longer be accepted from version 3.0. A name alone in a cell can stay in clear: check every output file by hand.
 
 ---
 

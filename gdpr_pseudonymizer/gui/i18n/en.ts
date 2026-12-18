@@ -535,6 +535,11 @@
         <source>  %1: %2 | %3 entité | %4s</source>
         <translation>  %1: %2 | %3 entity | %4s</translation>
     </message>
+    <message>
+        <location filename="../screens/batch.py" line="544"/>
+        <source>Attention : les tableurs (.xlsx, .csv) ne seront plus acceptés à partir de la version 3.0. Un nom seul dans une cellule peut rester en clair : vérifiez à la main chaque fichier produit.</source>
+        <translation>Warning: spreadsheets (.xlsx, .csv) will no longer be accepted from version 3.0. A name alone in a cell can stay in clear: check every output file by hand.</translation>
+    </message>
 </context>
 <context>
     <name>ConfirmDialog</name>
@@ -1710,6 +1715,11 @@ or click to open</translation>
         <source>Nous avons trouvé &lt;b&gt;%1&lt;/b&gt;, &lt;b&gt;%2&lt;/b&gt; et &lt;b&gt;%3&lt;/b&gt; dans votre document.</source>
         <translation>We found &lt;b&gt;%1&lt;/b&gt;, &lt;b&gt;%2&lt;/b&gt; and &lt;b&gt;%3&lt;/b&gt; in your document.</translation>
     </message>
+    <message>
+        <location filename="../screens/processing.py" line="197"/>
+        <source>Attention : les tableurs (.xlsx, .csv) ne seront plus acceptés à partir de la version 3.0. Un nom seul dans une cellule peut rester en clair : vérifiez à la main chaque fichier produit.</source>
+        <translation>Warning: spreadsheets (.xlsx, .csv) will no longer be accepted from version 3.0. A name alone in a cell can stay in clear: check every output file by hand.</translation>
+    </message>
 </context>
 <context>
     <name>ResultsScreen</name>
@@ -2836,6 +2846,22 @@ Continue with pseudonymization?</translation>
         <location filename="../dialogs/shortcuts_help.py" line="78"/>
         <source>Résultats</source>
         <translation>Results</translation>
+    </message>
+</context>
+<context>
+    <name>BatchWorker</name>
+    <message>
+        <location filename="../workers/batch_worker.py" line="437"/>
+        <source>Tableur non traité : avec « Valider les entités par document », le fichier écrit ne serait pas un tableur lisible.</source>
+        <translation>Spreadsheet not processed: with &quot;Validate entities per document&quot;, the file written would not be a readable spreadsheet.</translation>
+    </message>
+</context>
+<context>
+    <name>DetectionWorker</name>
+    <message>
+        <location filename="../workers/detection_worker.py" line="209"/>
+        <source>Impossible de lire ce fichier : l&apos;application ne parvient pas à séparer ses colonnes et couperait des noms entre plusieurs cellules. Le fichier n&apos;est pas traité.</source>
+        <translation>This file cannot be read: the app cannot tell its columns apart and would cut names across cells. The file is not processed.</translation>
     </message>
 </context>
 </TS>

@@ -89,6 +89,7 @@ gdpr-pseudo process donnees.csv
 Les fichiers PDF et DOCX produisent toujours une sortie en texte brut (`.txt`). Les fichiers Excel et CSV conservent leur format d'origine (.xlsx/.csv). La préservation du format (PDF vers PDF, DOCX vers DOCX) est prévue pour une version future.
 
 **Remarques sur Excel :** Les formules sont lues comme valeurs calculées en cache (non conservées en sortie). Chaque cellule est traitée indépendamment par le pipeline NER. Le format ancien `.xls` n'est pas pris en charge.
+> Attention : les tableurs (.xlsx, .csv) ne seront plus acceptés à partir de la version 3.0. Un nom seul dans une cellule peut rester en clair : vérifiez à la main chaque fichier produit.
 
 ### Puis-je utiliser cet outil pour des documents non français ?
 

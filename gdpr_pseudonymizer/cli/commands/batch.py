@@ -30,10 +30,12 @@ from rich.progress import (
 from rich.table import Table
 from rich.text import Text
 
+from gdpr_pseudonymizer.cli.commands.process import SPREADSHEET_WARNING
 from gdpr_pseudonymizer.cli.config import load_config
 from gdpr_pseudonymizer.cli.formatters import (
     format_error_message,
     format_pseudonyms_changed,
+    format_warning_message,
     markup_then_text,
     rich_notifier,
 )
@@ -52,6 +54,7 @@ from gdpr_pseudonymizer.core.document_processor import (
 from gdpr_pseudonymizer.core.saved_own_words import notice_line, own_word_rows_of
 from gdpr_pseudonymizer.data.database import open_database
 from gdpr_pseudonymizer.exceptions import DatabaseConversionError
+from gdpr_pseudonymizer.utils.file_handler import SPREADSHEET_SUFFIXES
 from gdpr_pseudonymizer.utils.logger import configure_logging, get_logger
 
 # Configure logging
@@ -476,6 +479,11 @@ def batch_command(
         # Open it once before any document: a pre-10.7 file is converted here,
         # once, before any worker opens it (Story 10.7, AC3)
         _convert_database_before_workers(effective_db_path, resolved_passphrase)
+
+        # Story 22.1: spreadsheets are withdrawn in 3.0; said once, before the
+        # first document, in both modes
+        if any(f.suffix.lower() in SPREADSHEET_SUFFIXES for f in files):
+            format_warning_message(SPREADSHEET_WARNING)
 
         # Determine processing mode based on workers parameter
         actual_workers = min(cpu_count(), effective_workers, 8)

@@ -23,6 +23,7 @@ from gdpr_pseudonymizer.cli.config import load_config
 from gdpr_pseudonymizer.cli.formatters import (
     format_error_message,
     format_pseudonyms_changed,
+    format_warning_message,
     markup_then_text,
     rich_notifier,
 )
@@ -39,6 +40,7 @@ from gdpr_pseudonymizer.core.document_processor import (
 )
 from gdpr_pseudonymizer.core.saved_own_words import notice_line, own_word_rows_of
 from gdpr_pseudonymizer.exceptions import FileProcessingError
+from gdpr_pseudonymizer.utils.file_handler import SPREADSHEET_SUFFIXES
 from gdpr_pseudonymizer.utils.logger import configure_logging, get_logger
 
 # Configure logging
@@ -47,6 +49,12 @@ logger = get_logger(__name__)
 
 # Rich console for progress indicators
 console = Console()
+
+# Story 22.1: the warning printed once when a spreadsheet is processed
+SPREADSHEET_WARNING = (
+    "Warning: spreadsheets (.xlsx, .csv) will no longer be accepted from version "
+    "3.0. A name alone in a cell can stay in clear: check every output file by hand."
+)
 
 
 def process_command(
@@ -197,6 +205,11 @@ def process_command(
 
         # Parse entity type filter
         entity_type_filter = parse_entity_type_filter(entity_types, console)
+
+        # Story 22.1: spreadsheets are withdrawn in 3.0; said once, before the
+        # document
+        if input_file.suffix.lower() in SPREADSHEET_SUFFIXES:
+            format_warning_message(SPREADSHEET_WARNING)
 
         # Process document (without progress bar to avoid interfering with interactive validation UI)
         console.print("\n[bold]Processing document...[/bold]")

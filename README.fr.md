@@ -41,6 +41,7 @@ Préparez vos documents sensibles pour l'analyse par IA en toute sérénité : t
 
 - **Validation unique par entité** — Accepter ou rejeter une occurrence s'applique automatiquement à toutes les occurrences identiques dans le document (gain de productivité pour les noms répétés)
 - **Support Excel/CSV** — Traitement des fichiers `.xlsx` et `.csv` avec pseudonymisation cellule par cellule pour les cas d'usage RH/conformité (`pip install gdpr-pseudonymizer[excel]`)
+> Attention : les tableurs (.xlsx, .csv) ne seront plus acceptés à partir de la version 3.0. Un nom seul dans une cellule peut rester en clair : vérifiez à la main chaque fichier produit.
 - **Thème Neutral ID** — Identifiants séquentiels (PERSON-001, LIEU-001, ORG-001) pour les contextes formels/juridiques (`--theme neutral_id`)
 - **Amélioration de la précision NER** — Enrichissement des expressions régulières ORG, désambiguïsation POS pour le dictionnaire géographique ; taux de faux négatifs LOCATION réduit de 27 % à 13 %
 - **Découvrabilité de l'interface** — Dialogue d'aide F1 avec tous les groupes de raccourcis, persistance du chemin de base de données entre sessions, bouton « Masquer les validées »
@@ -173,6 +174,7 @@ pip install gdpr-pseudonymizer[formats]
 - 🔒 **Traitement 100 % local** — Vos données ne quittent jamais votre machine
 - 📄 **Support PDF/DOCX** — Traitement direct des fichiers PDF et DOCX (extras optionnels)
 - 📊 **Support Excel/CSV** — Traitement des fichiers .xlsx et .csv avec pseudonymisation cellule par cellule (extra optionnel : `[excel]`)
+> Attention : les tableurs (.xlsx, .csv) ne seront plus acceptés à partir de la version 3.0. Un nom seul dans une cellule peut rester en clair : vérifiez à la main chaque fichier produit.
 - 🆔 **Thème Neutral ID** — Identifiants séquentiels (PERSON-001, LIEU-001) pour les contextes formels/juridiques
 - 🎯 **Précision NER** — Taux de faux négatifs LOCATION réduit de 27 % à 13 % via enrichissement regex et désambiguïsation POS
 - 🧠 **Choix du modèle spaCy** — Français par défaut ; n'importe quel modèle spaCy pour la détection (p. ex. `--model en_core_web_trf`)
@@ -623,6 +625,7 @@ Ce projet est distribué sous la [licence MIT](LICENSE).
 - Validation requise pour TOUS les documents (pas facultative)
 - Documents en français uniquement (anglais, espagnol, etc. dans les versions futures)
 - Formats supportés : .txt, .md, .pdf, .docx, .xlsx, .csv (PDF/DOCX/Excel nécessitent des extras optionnels : `pip install gdpr-pseudonymizer[formats]`)
+> Attention : les tableurs (.xlsx, .csv) ne seront plus acceptés à partir de la version 3.0. Un nom seul dans une cellule peut rester en clair : vérifiez à la main chaque fichier produit.
 - Les formules Excel sont lues comme valeurs affichées en cache ; les chaînes de formule ne sont pas préservées dans la sortie pseudonymisée
 - Le format binaire .xls (Excel 97-2003) n'est pas supporté — enregistrez d'abord au format .xlsx
 

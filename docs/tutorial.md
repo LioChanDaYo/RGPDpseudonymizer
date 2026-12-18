@@ -529,6 +529,7 @@ poetry run gdpr-pseudo destroy-table --db project.db --force
 
 - **French only** — no other languages in v1.0
 - **Supported formats** — `.txt`, `.md`, `.pdf`, `.docx`, `.xlsx`, `.csv` (PDF/DOCX require `pip install gdpr-pseudonymizer[formats]`, Excel requires `pip install gdpr-pseudonymizer[excel]`)
+> Warning: spreadsheets (.xlsx, .csv) will no longer be accepted from version 3.0. A name alone in a cell can stay in clear: check every output file by hand.
 - **Validation is mandatory** — every entity must be reviewed (AI detection: F1 61.4% on unseen documents)
 - **Passphrase is irrecoverable** — if lost, existing mappings cannot be decrypted
 
