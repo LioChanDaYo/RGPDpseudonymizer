@@ -223,6 +223,13 @@ REFUSED: dict[str, Shape] = {
     # Over 8,192 characters of first names with a trailing space, then a
     # full name cut in two (Codex review 1: the rows are read in full)
     "r_long_trail": Shape(_lines_of([*LONG_FIRST, "Jovomone Pelateau "]), " "),
+    # Codex review 2: 500 quoted full names (one field each with the guessed
+    # space), LF, then an unquoted full name past 8,192 characters: only that
+    # row splits, so the whole file must be read to refuse it
+    "r_late_split": Shape(
+        "".join(f'"{FULL[i % 3]}"\n' for i in range(500)) + "Jovourine Varnemont\n",
+        " ",
+    ),
 }
 
 ACCEPTED: dict[str, Shape] = {
