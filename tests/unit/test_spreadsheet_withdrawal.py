@@ -41,6 +41,7 @@ import secrets
 from collections.abc import Sequence
 from contextlib import ExitStack
 from pathlib import Path
+from types import SimpleNamespace
 from typing import Any
 from unittest.mock import PropertyMock, patch
 
@@ -792,6 +793,33 @@ QUOTED_ROWS = [["Nom"], *([name] for name in FULL[:3])]
 QUOTED_EXPORT = _quote_all(QUOTED_ROWS)
 
 
+def _csv_accepts(delimiter: str) -> bool:
+    """This Python's csv takes ``delimiter`` with the default quote character
+    (Python 3.13 refuses a delimiter equal to the quote character)."""
+    try:
+        csv.reader(io.StringIO(""), delimiter=delimiter)
+    except (csv.Error, TypeError, ValueError):
+        return False
+    return True
+
+
+# CI, Python 3.13.18: the quoted export is guessed '"', which that csv
+# refuses, so it could not be read at all; marked only there (the
+# orchestrator, 2026-12-18: such a guess falls back to the comma)
+QUOTE_GUESS_REFUSED = _guess(QUOTED_EXPORT) == '"' and not _csv_accepts('"')
+QUOTE_FIRST = pytest.mark.xfail(
+    QUOTE_GUESS_REFUSED,
+    strict=True,
+    raises=AssertionError,
+    reason="Story 22.1 tests first: a guess of the quote character is kept",
+)
+FORCED_FIRST = pytest.mark.xfail(
+    strict=True,
+    raises=AssertionError,
+    reason="Story 22.1 tests first: a guess of the quote character is kept",
+)
+
+
 class TestPythonVersions:
     """A long one-column list with a header and CRLF line ends: each Python
     refuses it exactly when its own guess would cut the names."""
@@ -814,6 +842,7 @@ class TestPythonVersions:
         else:
             assert outcome == _expected_read(reader, rows)
 
+    @QUOTE_FIRST
     @pytest.mark.parametrize("reader", READERS)
     def test_v_quoted_export(self, work: Path, reader: str) -> None:
         _pre(
@@ -833,6 +862,24 @@ class TestPythonVersions:
             text = outcome[1] if outcome[0] == "read" else None
             lines = None if text is None else [x.rstrip("\t") for x in text.split("\n")]
             assert lines == [row[0] for row in QUOTED_ROWS]
+
+    @FORCED_FIRST
+    @pytest.mark.parametrize("reader", READERS)
+    def test_v_forced_quote_guess(self, work: Path, reader: str) -> None:
+        # The guess forced to '"' (our own call of csv.Sniffer().sniff
+        # patched), as Python 3.13 makes it for a « quote all » export: the
+        # helper falls back to the comma and both readers read the names
+        path = work / "liste.csv"
+        path.write_bytes(QUOTED_EXPORT.encode("utf-8"))
+        forced = SimpleNamespace(delimiter='"')
+        with patch.object(csv.Sniffer, "sniff", return_value=forced):
+            try:
+                guess: str | None = file_handler.csv_delimiter(str(path), QUOTED_EXPORT)
+            except Exception as error:  # noqa: BLE001 - compared below
+                guess = f"{type(error).__name__}: {error}"
+            outcome = _read(reader, path)
+
+        assert (guess, outcome) == (",", _expected_read(reader, QUOTED_ROWS))
 
     @pytest.mark.parametrize("ending", ["lf", "crlf"])
     def test_v_helper(self, work: Path, ending: str) -> None:
