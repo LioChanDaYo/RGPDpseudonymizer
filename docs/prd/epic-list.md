@@ -110,6 +110,12 @@
 
 ---
 
+### Epic 22: Spreadsheets Withdrawn (next release, then 3.0)
+
+**Goal:** Spreadsheet input (`.xlsx` and `.csv`) is withdrawn from the app. The PM's KL-014 measurement shows that the real detector leaves many names in clear in spreadsheet cells (out of 220 invented full names, a name alone in a cell was left at least partly in clear 100 times), and Lionel decided to warn now and remove in version 3.0 (2026-12-16: "yes, warning now and removal in 3.0"; a feature to mark a column as names not chosen). Story 22.1 tells users, on the command line, on the desktop processing and batch screens and in the docs, that spreadsheets will no longer be accepted from version 3.0, that a name alone in a cell can stay in clear and that every output must be checked by hand. It refuses, before the review, a `.csv` whose guessed separator would cut names into the wrong cells (known limitations 6 to 10 are the exceptions), and, in the desktop batch with per-document review, every spreadsheet, which that batch wrote as text Excel could not open (the orchestrator, 2026-12-16, under Lionel's rule that old bugs get fixed); it also reads on Python 3.13 a `.csv` whose every cell is in quotes. Lionel approved the three French texts and the three CHANGELOG entries (2026-12-16 to 2026-12-18). Five known limitations are added (6 to 10), among them a verdict that can differ between Python versions. Story 22.1 is Done on main (`fa82bab`), Lionel's hand check before the next release; Story 22.2, the removal, waits for Lionel's go on version 3.0 (PO, 2026-12-18). No tag or PyPI release without Lionel's explicit go.
+
+---
+
 **Timeline: Epics 0-4: 14 weeks (v1.0 MVP). Epic 5: 6-7 weeks (v1.1). Epic 6: 10-14 weeks (v2.0). Epic 7: 4-6 weeks (v2.1). Epic 8: 5-7 weeks (v2.4). Epic 9: 8-12 weeks (v3.0). Epic 10: 13.5-20 weeks + 10.6 in parallel (v2.3 candidate, runs before Epic 9)**
 
 ---
