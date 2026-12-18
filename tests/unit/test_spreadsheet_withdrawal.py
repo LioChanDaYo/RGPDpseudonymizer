@@ -830,14 +830,16 @@ class TestPythonVersions:
 
         outcome = _read(reader, path)
 
-        # Accepted, every name whole (a blank field after a name, read with
-        # "\r", is a tab at the end of its line in the text)
+        # Accepted, every name whole. The text exactly as this Python reads it
+        # (Codex amendment review 1): with "\r" (Python 3.11.9, 3.12.10) each
+        # name is followed by a blank field, a tab at the end of its line;
+        # with '"' (Python 3.13), which falls back to the comma, none
         if reader == "tabular":
             assert outcome == _expected_read(reader, QUOTED_ROWS)
         else:
-            text = outcome[1] if outcome[0] == "read" else None
-            lines = None if text is None else [x.rstrip("\t") for x in text.split("\n")]
-            assert lines == [row[0] for row in QUOTED_ROWS]
+            end = "\t" if _guess(QUOTED_EXPORT) == "\r" else ""
+            text = "\n".join(f"{row[0]}{end}" for row in QUOTED_ROWS)
+            assert outcome == ("read", text)
 
     @pytest.mark.parametrize("reader", READERS)
     def test_v_forced_quote_guess(self, work: Path, reader: str) -> None:
