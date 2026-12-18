@@ -1,47 +1,34 @@
 schema: 1
 story: '22.1'
 story_title: 'Spreadsheet Users Are Warned, and a Damaged .csv Is Refused'
-scope: 'Re-check of the code at c683190 (9eb76c6 controls for TEST-221-01; d52e374 and 433c1b1 the field-count rule after Codex review 1; c683190 the late-split control after Codex review 2). The branch head when this gate was written is 83e8499, which adds only tests first for the quote-character fix (its CI 50203690347 green). The quote-character fix itself was staged but not committed when QA finished: QA probed the staged file_handler.py from the index on a copy (fixidx), but this gate does not cover a commit of it. QA folder rgpd-analysis/r221/qa: copies base4 = git archive 82d7647, head4 = git archive c683190, tf4 = the c683190 test files by name (runcopy.py from tf4), mut4_* = head4 with one QA mutant each, fixidx = head4 with the staged file_handler.py; logs/*4*_*.log, rule4_join.txt, rule4_class.txt, cmp_rule_head4_fixidx.diff, fq_*.log; ci/c683_job_*.log, fix433_job_*.log. Same harness and rules as the first review. No rm and no cd this round; new copy names instead of removed ones.'
-gate: CONCERNS
-status_reason: 'TEST-221-01 is resolved and the field-count rule behaves as the orchestrator decided: 0 verdict changes on QA''s 2474 shapes, and the only new false refusals in 1308 new shapes are lists whose every line ends with a space (Known limitation 6); every earlier path is unchanged. Two points keep CONCERNS: the CI of c683190 is red on Python 3.13.18 (« quote all » one-column exports cannot be read; the fix is staged, not committed, so not covered here), and one new wrong fix passes every test while real steps reach it (TEST-221-02).'
+scope: 'Re-check of the head 8a60a6b after the quote fix (a3100b6: the control for TEST-221-02; 8a60a6b: a quote-character guess, or one the running csv refuses, falls back to the comma). Worked only from git archive copies of the pushed head: head5 = git archive 8a60a6b (byte for byte the copy fixidx QA had probed from the index at 35e6641), tf5 = the 8a60a6b test files by name, mut5_* = head5 with one mutant each. Logs in rgpd-analysis/r221/qa/logs (fq_head5, fq2_head5, head5_*, cmp_rule_head4_head5.diff, tf5_*) and ci/h5_job_*.log. Same harness and rules as before; no cd, no rm.'
+gate: PASS
+status_reason: 'The quote fix reads every « quote all » one-column export right on Python 3.11.9, as guessed and with the guess forced to « " », and CI is now green on all four legs, Python 3.13.18 included. The fix changes no verdict on QA''s 3782 shapes, every earlier path is unchanged, and TEST-221-02 is closed (NR2 killed). Only exotic or equivalent mutants survive.'
 reviewer: 'Quinn (Test Architect)'
-updated: '2026-12-18T02:25:00Z'
+updated: '2026-12-18T03:45:00Z'
 
-top_issues:
-  - id: 'REL-221-01'
-    severity: medium
-    finding: 'CI run 50200818790 on c683190: ubuntu Python 3.13.18 fails test_v_quoted_export[tabular] and [text] with « ValueError: bad delimiter or quotechar value »: Python 3.13''s csv refuses the quote character that csv.Sniffer guesses for a « quote all » one-column export, so the file cannot be read at all (the same on main). The other three legs pass. On Python 3.11.9 QA counts 93 of its shapes guessed as « " » (one-column « quote all » exports with LF line ends), all read right here. The developer''s fix (a quote-character guess, or one this Python''s csv refuses, falls back to the comma) was staged, not committed, when QA finished; probed from the index on a copy: both readers read all 16 « quote all » one-column shapes (LF and CRLF, with and without a header, 1 to 40 rows) right as guessed and with the guess forced to « " » through the module''s own csv name (no standard-library code replaced); 0 verdict changes in 3782 shapes against c683190 (logs/fq_fixidx.log, cmp_rule_head4_fixidx.diff). Its commit, its CI on 3.13 and its mutants are not covered by this gate.'
-    suggested_owner: dev
-  - id: 'TEST-221-02'
-    severity: medium
-    finding: 'QA mutant NR2 (the « if cut: break » removed, so only the last row decides) passes all 184 tests of c683190 (logs/tf4_mut_NR2.log), and real steps reach it: gdpr-pseudo process on a list of four full names with LF line ends and a blank last line (qr_noms_lf_blankend.csv, sniffed as a space) is refused by the head (exit 1, 0 rows) but reviewed and written with halves of names by the mutant (« Celian Gonçalves,Charaquet », rows Fenadic, Jovomone, …; logs/head4c_cli.log, mut4_NR2b_cli.log). A file ending with an empty line is a common shape; no test has a cut file whose last row is not cut. The head is right.'
-    suggested_owner: dev
-  - id: 'TEST-221-03'
-    severity: low
-    finding: 'Exotic survivors: NR8 (a row whose first field is blank is not counted) accepts a full-name list whose lines start with a space (x_lead_space_full read, names cut; logs/mut4_NR8_rule.log); QA9 (Text 2 for any .csv read error) as in the first review.'
-    suggested_owner: dev
+top_issues: []
 
 waiver: { active: false }
 
-quality_score: 80
+quality_score: 100
 
-expires: '2027-01-01T02:25:00Z'
+expires: '2027-01-01T03:45:00Z'
 
 evidence:
-  tests_reviewed: 184
-  risks_identified: 3
+  tests_reviewed: 189
+  risks_identified: 0
   trace:
     ac_covered: [1, 2, 3, 5, 7, 8, 9, 10]
     ac_gaps: []
     ac_pending: [4, 6]
-  rule_matrix_recheck:
-    shapes: '3782 shapes: QA''s 2474 of the first review, and 1308 new ones aimed at the field-count rule: one-column lists of full names, first names, accented invented names (UTF-8 and cp1252), names ending in « n », single words, phone numbers, dates and decimal-comma amounts; CRLF and LF; with and without a header; 1 to 40 rows; plain, every line ending with a space, only the last line ending with a space, every line starting with a space, every line ending with a dot, every cell quoted, and every cell quoted then a space; plus semicolon files with trailing spaces and names ending in « n ». New invented names blind-checked: checked=12 not_in_main_corpus=12.'
-    results_python_3_11_9: 'The 2474: 0 verdict changes from d9e1d84 (still 0 false refusals; accepted and damaged only « NOM, Prénom » shapes, Known limitation 9, 93; misread only decimal commas with no header row, Known limitation 5). The 1308: 376 newly refused by the field-count rule; of them 300 read right today, all lists whose every line ends with a space, plain or after a quoted cell (Known limitation 6 as worded); the rest were cut today. No new damaged name shape accepted: the accepted misreads cut only numbers (decimal-comma amounts and phone numbers at a comma, Known limitation 5''s kind) or keep a trailing space in the cell. The rule as QA re-implemented it agrees with both readers on all 3782.'
-    known_limitation_8: 'Prediction (each sample sniffed again with LF line ends, the real Sniffer): no false refusal outside the same trailing-space lists; 14 shapes newly refused there, one-column lists with a header, CRLF and 40 or more rows (« NOM Prénom », and also phone numbers and dates).'
-    quote_character: '93 shapes are guessed « " » on 3.11.9 (one-column « quote all » exports with LF line ends), all read right on c683190 here; on 3.13.18 that guess raises (REL-221-01).'
-  paths_recheck: 'head4 against head (d9e1d84), the same probe: process, batch with 1 and 2 workers (real child processes), the desktop worker, the processing screen, and the batch screen with and without review: every earlier case equal (cli and desk differ only by three added shapes; batch, single and guibatch 0 lines). Added: a list whose every line ends with a space is refused on process and the desktop (Text 2 in French and English), as Known limitation 6 says; « quote all » one-column exports with LF and CRLF are reviewed and written right.'
-  mutants_recheck: 'On c683190 with its own tests (tf4, 184 passed unmutated): QA1 killed by test_q_review_upper, QA2 by test_w_process_upper (two), QA3 by test_w_batch_text_first_w1/w2, QA4 by test_bs_xlsx, QA5 by test_q_review_damaged, QA6 by test_s_xlsx_upper, QA7 by r_late_split (three) — as the developer reported; QA9 survives (exotic). New on the rule: NR1 (non-blank fields counted) killed (6), NR3 (the field count for « \r » too) killed by test_v_quoted_export (2), NR5/NR6 (the column test for every guess) killed (6), NR7 (the first row only) killed (7); NR2 and NR8 survive (TEST-221-02, TEST-221-03).'
-  ci: 'c683190 (run 50200818790): ubuntu 3.11.18 4672 passed, macOS 3.12.10 4671 passed, Windows 3.12.10 4533 passed, ubuntu 3.13.18 2 failed 4670 passed (REL-221-01). 433c1b1 (run 50197493472): the same two failures on 3.13.18 only. 83e8499 (tests first for the fix): CI green.'
+  quote_fix:
+    sixteen_shapes: '« quote all » one-column exports, LF and CRLF, with and without a header, 1, 3, 12 and 40 rows (logs/fq_head5.log): read_csv_structured gives the rows written in all 16 as guessed and in all 16 with the guess forced to « " » (the copy''s module-level csv name bound to a proxy whose Sniffer returns « " »; no standard-library code replaced); read_csv the same, apart from the CRLF ones as guessed (« \r »), whose text keeps a trailing tab per row, as on 82d7647 (logs/rt_base4.log). Equal to the c683190 runs (fq_head4.log).'
+    quote_guessed_shapes: 'Every one of QA''s 3782 shapes that Python 3.11.9 guesses as « " » (93, one-column « quote all » exports with LF line ends) through both readers as guessed and forced to « " »: the cells are the rows written in all 93, and both readers give the same result both ways (logs/fq2_head5.log: guessed_quote=93 tab_right_both=93 normal_equals_forced=93).'
+    matrix: 'QA''s 2474 + 1308 shapes on head5 against c683190 (head4): 0 changed lines in 3782 (logs/cmp_rule_head4_head5.diff). On Python 3.11.9 csv accepts « " », so the fallback reads the same cells; on the newer Pythons the quote-guess files, unreadable on c683190, are now read (CI below).'
+  paths: 'Spot-checked on head5 against the c683190 runs, the same probe: process (31 cases, including the blank-last-line list, refused) 0 lines differ; the desktop batch screen with and without review 0 lines differ; the desktop worker equal, apart from the four shapes added since (the blank-last-line LF list refused with Text 2 in French and English); batch with 1 and 2 workers equal apart from which child process drew which pseudonym in the text-only folder with two workers (timing).'
+  mutants: 'On head5 with the 8a60a6b tests (189 passed unmutated): NR2 killed by r_nohdr_full_blank_last (both readers and process, 3); NOFB (no fallback) and NOFBQ (only the csv check) killed by test_v_forced_quote_guess (2 each); QA''s QF1 (the fallback to a space instead of a comma) killed by the same (2). Survive: NOFBC (only the « " » test) and QA''s QF3 (only csv.Error caught), equivalent on 3.11.9, where csv refuses no one-character delimiter, and for « " » on 3.13, which the explicit test catches; NR8 (exotic, recorded as an observation by the orchestrator); QA9 (exotic).'
+  ci: 'Run 50216314871 on 8a60a6b, all success: ubuntu 3.11.18 4677 passed 31 skipped; ubuntu 3.13.18 4677 passed 31 skipped; macOS 3.12.10 4676 passed 32 skipped; Windows 3.12.10 4538 passed 17 skipped. The two new files: 182 PASSED on each leg; test_v_quoted_export and test_v_forced_quote_guess PASSED on all four, Python 3.13.18 included (failed there on 433c1b1 and c683190).'
 
 nfr_validation:
   security:
@@ -49,30 +36,26 @@ nfr_validation:
     notes: 'Unchanged: the refusal holds the path and no cell text; refused files save nothing.'
   performance:
     status: PASS
-    notes: 'The field count stops at the first split row; the scan runs only for an unusual guess.'
+    notes: 'One csv.reader built per file to test the guess; nothing measurable.'
   reliability:
-    status: CONCERNS
-    notes: 'REL-221-01: « quote all » one-column exports unreadable on Python 3.13.18 until the staged fix is committed and green.'
+    status: PASS
+    notes: '« quote all » exports read on every leg; no false refusal outside Known limitations 6 and 8; no damaged name list accepted outside Known limitations 5 and 9.'
   maintainability:
-    status: CONCERNS
-    notes: 'TEST-221-02: no control has a cut file whose last row is not cut.'
+    status: PASS
+    notes: 'The fallback is pinned by a forced-guess test that runs on every Python.'
 
 recommendations:
-  immediate:
-    - action: 'Commit the quote-character fix and get CI green on 3.13.18; QA re-checks that head.'
-      refs: ['gdpr_pseudonymizer/utils/file_handler.py']
-    - action: 'A refused control whose last row is not cut (full names, LF, a blank last line), which kills NR2.'
-      refs: ['tests/unit/test_spreadsheet_withdrawal.py']
+  immediate: []
   future:
-    - action: 'If wanted: a control for a full-name list with leading spaces (NR8).'
+    - action: 'If wanted: a control for a full-name list whose lines start with a space (NR8, exotic).'
       refs: ['tests/unit/test_spreadsheet_withdrawal.py']
 
 merge_blockers:
-  - 'REL-221-01: the quote-character fix committed and CI green on all four legs.'
-  - 'TEST-221-02, unless the orchestrator sends it to the backlog with Lionel''s word.'
+  - 'Codex''s read-only review of the quote fix (running in parallel) under the stopping rule; CI green on the final head (the QA commit changes only this gate and the story QA Results).'
   - 'AC6: Lionel''s hand check before the release (not a merge gate).'
 
 merge_notes:
-  - 'Re-check rule breaks: none new. No cd, no rm, no Python in WSL, no command refused. 80 guard checks in r221/qa/logs/guard.log, every one yaml=ok; from the re-check on, 33 of them show the developer''s own uncommitted work in the main checkout (tests/unit/test_spreadsheet_withdrawal.py, then gdpr_pseudonymizer/utils/file_handler.py staged), not QA''s. One QA pytest loop (runcopy from the main checkout) was stopped early because it read the developer''s in-flight test file; its Windows processes may have run to the end, writing only under r221/qa/bt. The re-check''s test runs use the c683190 test files (tf4).'
-  - 'First review (1342d5a), kept for the record: gate CONCERNS, TEST-221-01 (medium; QA1, QA2, QA3, QA5, QA6), OBS-221-01 and OBS-221-02 (low). All addressed: controls in 9eb76c6; OBS-221-01 as Known limitation 9, OBS-221-02 as Known limitation 10 and Known limitation 6 (the orchestrator''s decisions). First-review rule breaks: .claude/commands/BMad/tasks/ listed and two task files read there; git diff --stat and the AC7 command over the whole tree (names only); one grep -r over rgpd-analysis/r211 stopped.'
-  - 'Not checked: a real Python 3.13 on this machine (CI only); the quote-character fix as committed; the real Windows screen; the real spaCy detector; how the doc lines render.'
+  - 'This round''s rule breaks: none. No cd, no rm, no Python in WSL, no command refused. 98 guard checks in r221/qa/logs/guard.log, every one yaml=ok; the 16 of this round all « diff_vs_baseline=none » (nothing staged by anyone).'
+  - 'Re-check of c683190 (35e6641), kept for the record: gate CONCERNS, REL-221-01 (medium; « quote all » exports unreadable on Python 3.13.18, fixed in 8a60a6b), TEST-221-02 (medium; NR2, closed in a3100b6), TEST-221-03 (low; NR8 and QA9, exotic). That round''s guard checks showed the developer''s uncommitted work (33 of them), not QA''s, and one QA pytest loop was stopped early.'
+  - 'First review (1342d5a), kept for the record: gate CONCERNS, TEST-221-01 (medium), OBS-221-01 and OBS-221-02 (low), all addressed (9eb76c6; Known limitations 6, 9 and 10). First-review rule breaks: .claude/commands/BMad/tasks/ listed and two task files read there; git diff --stat and the AC7 command over the whole tree (names only); one grep -r over rgpd-analysis/r211 stopped.'
+  - 'Not checked: a real Python 3.13 on this machine (CI only); the real Windows screen; the real spaCy detector; how the doc lines render; Codex''s review of the quote fix.'
