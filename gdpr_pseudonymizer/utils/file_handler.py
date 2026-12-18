@@ -318,7 +318,12 @@ def csv_delimiter(file_path: str, content: str) -> str:
     ``csv.Sniffer`` on the first 8 KB, a comma when it gives up. Story 22.1:
     a separator other than a comma, a semicolon, a tab or a vertical bar
     (a space, a letter, a dot) cuts a list of names into the wrong cells, so
-    such a file is refused when it would be read as more than one column
+    such a file is refused. Each cut drops that character (« Jovomon » read
+    with « n » is « Jovomo »), so the file is refused when any of its rows,
+    read in full, splits into more than one field, blank fields included.
+    A carriage return is the exception: it always ends a row, and splits
+    only a quoted field from a blank one (a « quote all » export), so with
+    it the file is refused when it would be read as more than one column
     (the highest column holding a non-blank cell, as
     ``read_csv_structured`` counts them).
 
@@ -330,12 +335,15 @@ def csv_delimiter(file_path: str, content: str) -> str:
     except csv.Error:
         delimiter = ","
     if delimiter not in CSV_SEPARATORS:
-        columns = 0
+        cut = False
         for row in csv.reader(io.StringIO(content), delimiter=delimiter):
-            for col_idx, value in enumerate(row, start=1):
-                if value.strip() and col_idx > columns:
-                    columns = col_idx
-        if columns > 1:
+            if delimiter == "\r":
+                cut = any(value.strip() for value in row[1:])
+            else:
+                cut = len(row) > 1
+            if cut:
+                break
+        if cut:
             raise FileProcessingError(f"Cannot read {file_path}: {CSV_COLUMNS_REFUSED}")
     return delimiter
 

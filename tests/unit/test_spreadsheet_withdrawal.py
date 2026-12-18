@@ -66,22 +66,6 @@ from gdpr_pseudonymizer.utils import file_handler
 from gdpr_pseudonymizer.utils.tabular_reader import read_csv_structured
 from gdpr_pseudonymizer.validation.workflow import ADD_MISSED_NAME_QUESTION
 
-READ_FIRST = pytest.mark.xfail(
-    strict=True,
-    raises=AssertionError,
-    reason="Story 22.1 tests first: a damaged .csv is read",
-)
-# Refused since Codex review 1 (the orchestrator, 2026-12-18): marked at the
-# tests-first commit, accepted by the rule before it
-NEWLY_REFUSED = ("r_first_n_nohdr", "r_hdr_first_trail")
-
-
-def _marked(name: str) -> Any:
-    return pytest.param(
-        name, marks=READ_FIRST if name in NEWLY_REFUSED else (), id=name
-    )
-
-
 PASSPHRASE = "Fenadic_Charaquet_221!"
 ENV = {"GDPR_PSEUDO_PASSPHRASE": PASSPHRASE}
 PERSON = "PERSON"
@@ -717,7 +701,7 @@ class TestReaders:
     """Both CSV readers on each shape."""
 
     @pytest.mark.parametrize("reader", READERS)
-    @pytest.mark.parametrize("name", [_marked(name) for name in REFUSED])
+    @pytest.mark.parametrize("name", list(REFUSED))
     def test_r_refused(self, work: Path, name: str, reader: str) -> None:
         path = _write_shape(work, name)
 
@@ -872,10 +856,7 @@ class TestPythonVersions:
 # TestProcess (22 marked)
 # ---------------------------------------------------------------------------
 
-PROCESS_CASES = [
-    pytest.param(name, None, id=name, marks=READ_FIRST if name in NEWLY_REFUSED else ())
-    for name in REFUSED
-] + [
+PROCESS_CASES = [pytest.param(name, None, id=name) for name in REFUSED] + [
     pytest.param(
         "r_nohdr_full_crlf",
         output,
