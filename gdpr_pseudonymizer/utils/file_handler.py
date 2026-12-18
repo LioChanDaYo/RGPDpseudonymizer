@@ -312,10 +312,24 @@ CSV_COLUMNS_REFUSED = (
 )
 
 
+def _csv_accepts(delimiter: str) -> bool:
+    """This Python's ``csv`` reads with ``delimiter`` and the default quote
+    character (Python 3.13 refuses a delimiter equal to the quote
+    character)."""
+    try:
+        csv.reader(io.StringIO(""), delimiter=delimiter)
+    except (csv.Error, TypeError, ValueError):
+        return False
+    return True
+
+
 def csv_delimiter(file_path: str, content: str) -> str:
     """Guess a .csv file's separator, as both CSV readers do.
 
-    ``csv.Sniffer`` on the first 8 KB, a comma when it gives up. Story 22.1:
+    ``csv.Sniffer`` on the first 8 KB, a comma when it gives up, or when it
+    guesses the quote character or a separator this Python's ``csv``
+    refuses (Python 3.13 guesses « " » for a « quote all » export and then
+    cannot read it). Story 22.1:
     a separator other than a comma, a semicolon, a tab or a vertical bar
     (a space, a letter, a dot) cuts a list of names into the wrong cells, so
     such a file is refused. Each cut drops that character (« Jovomon » read
@@ -333,6 +347,8 @@ def csv_delimiter(file_path: str, content: str) -> str:
     try:
         delimiter = csv.Sniffer().sniff(content[:8192]).delimiter
     except csv.Error:
+        delimiter = ","
+    if delimiter == '"' or not _csv_accepts(delimiter):
         delimiter = ","
     if delimiter not in CSV_SEPARATORS:
         cut = False
