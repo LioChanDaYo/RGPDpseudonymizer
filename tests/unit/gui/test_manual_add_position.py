@@ -96,6 +96,9 @@ NAME = "Céliane Vaupré"
 OTHER = "Orlane Quistrel"
 E = "\U0001f600"
 
+BATCH_BOM = "Story 23.1 tests first: the batch review drops a byte order mark"
+BATCH_BOM_MARK = pytest.mark.xfail(strict=True, raises=AssertionError, reason=BATCH_BOM)
+
 
 def pre(condition: bool, message: str) -> None:
     """A precondition: ``pytest.fail``, never an ``AssertionError``."""
@@ -705,8 +708,11 @@ def context_menu_at(
     return seen
 
 
-def hover_at(editor: EntityEditor, tips: _Tips, qt_pos: int) -> str:
-    point = char_point(editor, qt_pos)
+def hover_at(editor: EntityEditor, tips: _Tips, qt_pos: int, frac: float = 0.25) -> str:
+    """The hover text at ``frac`` of Qt character ``qt_pos``'s width: a
+    quarter reaches ``_char_at``'s right-hand candidate, three quarters its
+    left-hand one (QA's TEST-231-01)."""
+    point = char_point(editor, qt_pos, frac)
     viewport = editor.viewport()
     tips.shown.clear()
     editor.viewportEvent(
@@ -778,6 +784,38 @@ def written_parts(
         else None
     )
     return raw.startswith(before), raw.endswith(after), middle
+
+
+def _at_all(text: str, name: str) -> list[DetectedEntity]:
+    """Every occurrence of ``name`` in ``text`` as a found ``PERSON``."""
+    entities = []
+    start = text.find(name)
+    while start >= 0:
+        entities.append(
+            DetectedEntity(
+                text=name,
+                entity_type="PERSON",
+                start_pos=start,
+                end_pos=start + len(name),
+                confidence=0.9,
+                source="spacy",
+            )
+        )
+        start = text.find(name, start + 1)
+    return entities
+
+
+def expected_written(text: str, names: list[tuple[str, bytes | None]]) -> bytes | None:
+    """``text`` with each name (once in it) replaced by its saved pseudonym,
+    ``\\n`` written as ``os.linesep``, as bytes; None when a pseudonym is
+    missing."""
+    out = text
+    for name, pseudonym in names:
+        pre(out.count(name) == 1, "each name once in the text")
+        if pseudonym is None:
+            return None
+        out = out.replace(name, pseudonym.decode("utf-8"))
+    return out.replace("\n", os.linesep).encode("utf-8")
 
 
 class _Single:
@@ -1032,11 +1070,19 @@ class TestReviewGestures:
                 continue  # no character on that side (the name starts or ends it)
             editor.setTextCursor(QTextCursor(editor.document()))
             tip = hover_at(editor, env.tips, q)
+            tip3 = hover_at(editor, env.tips, q, 0.75)
             clicked = click_at(editor, q)
             editor.setTextCursor(QTextCursor(editor.document()))
             menu = context_menu_at(editor, q, [])
-            observed[where] = (doc.name in tip, clicked, labels.reject in menu)
-            expected[where] = (True, [row_id], True) if inside else (False, [], False)
+            observed[where] = (
+                doc.name in tip,
+                doc.name in tip3,
+                clicked,
+                labels.reject in menu,
+            )
+            expected[where] = (
+                (True, True, [row_id], True) if inside else (False, False, [], False)
+            )
         editor.scroll_to_entity(row_id)
         observed["scroll"] = editor.textCursor().position()
         expected["scroll"] = qs
@@ -1294,6 +1340,71 @@ class TestBatchReview:
         start, end = record["span"]
         assert written_parts(raw, record["text"], start, end) == (True, True, pseudonym)
         pre(pseudonym is not None and NAME.encode() not in pseudonym, "a pseudonym")
+
+    @pytest.mark.parametrize(
+        ("suffix", "text"),
+        [
+            pytest.param(
+                ".txt",
+                f"\ufeffBonjour,\n{OTHER} et\nContact : {NAME} signe.\n",
+                id="bom_txt",
+                marks=BATCH_BOM_MARK,
+            ),
+            pytest.param(
+                ".md",
+                f"\ufeff# Suivi {E}{E}\n{OTHER} et\nContact : {NAME} signe.\n",
+                id="bom_md",
+                marks=BATCH_BOM_MARK,
+            ),
+        ],
+    )
+    def test_batch_review_with_bom(  # type: ignore[no-untyped-def]
+        self, qtbot, main_window, tmp_path, env, suffix, text
+    ) -> None:
+        """BR-BOM (QA's REQ-231-01): a .txt or .md starting with a UTF-8 BOM in
+        the batch with review, through the real ``BatchScreen``: the found
+        name's highlight is its text, the name added by hand is the selected
+        slice, and the file written is the file's text with exactly the two
+        names replaced."""
+        main_window.resize(1200, 800)
+        found = _at_all(text, OTHER)
+        batch = _Batch(qtbot, main_window, tmp_path, [(text, found)])
+        path = batch.bs._files[0].with_suffix(suffix)
+        path.write_bytes(text.encode())
+        batch.bs._files = [path]
+        pre(path.read_bytes()[:3] == b"\xef\xbb\xbf", "the file starts with a BOM")
+        labels = _labels()
+
+        def body(record: dict[str, Any]) -> None:
+            state = batch.wait_doc(0)
+            review_text = str(state.session.document_text)
+            pre(batch.vs.batch_mode, "batch mode")
+            pre(
+                review_text.lstrip("\ufeff") == text.lstrip("\ufeff"),
+                "the review shows the file's text (a leading U+FEFF aside)",
+            )
+            editor = batch.vs.editor
+            pairs = _highlights(editor, state)
+            pre(len(pairs) == 1, "one highlight, the found name's")
+            assert pairs == [(OTHER, OTHER)]
+            start = review_text.find(NAME)
+            added = add_selection(editor, state, labels, find_qt(editor, NAME))
+            assert added == [(NAME, [start, start + len(NAME)])]
+            for review in state.get_all_entities():
+                if review.state == EntityReviewState.PENDING:
+                    state.accept_entity(review.entity_id)
+            batch.vs.finalize_button.click()
+
+        batch.run(body)
+        raw = (batch.out / f"doc0_pseudonymized{suffix}").read_bytes()
+        expected = expected_written(
+            text,
+            [
+                (OTHER, stored_pseudonym(batch.db, OTHER)),
+                (NAME, stored_pseudonym(batch.db, NAME)),
+            ],
+        )
+        assert raw == expected
 
 
 # ---------------------------------------------------------------------------
