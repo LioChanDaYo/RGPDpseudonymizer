@@ -90,13 +90,13 @@ Every position after such a character is shifted by one per character.
 | `xlsx_crlf_amp13_raw` | `.xlsx`, cell with `&#13;&#10;` | 50-64 | 53-67 | « : Céliane Vau » | « …Nogueirapré » | « pré » in clear |
 | `csv_python_writer_no_newline` | `.csv` written by Python without `newline=""`, 3 `\r\n` in a cell | 50-64 | 53-67 | « :\tCéliane Vau » | « …Girardpré » | « pré » in clear |
 | `txt_bom_crlf` | `.txt` with a BOM | 71-85 | 72-86 | « Céliane Vaupr », with a leading space | « Contact : Lou Texieré » | « é » in clear |
-| `csv_bom_excel_utf8` | `.csv` « CSV UTF-8 » as Excel saves it (BOM) | 31-45 | 32-46 | « \nCéliane Vaupr » | « Lyon\r\nClarisse Renaulté » | « é » in clear |
+| `csv_bom_excel_utf8` | `.csv` starting with a UTF-8 BOM | 31-45 | 32-46 | « \nCéliane Vaupr » | « Lyon\r\nClarisse Renaulté » | « é » in clear |
 | `txt_emoji_lf` | `.txt`, one emoji before the name | 48-62 | 47-61 | « éliane Vaupré\n » | « Contact : CYoanna Remy » | « C » in clear; the line break after the name replaced |
 | `docx_emoji` | `.docx`, two emoji before the name | 51-65 | 49-63 | « liane Vaupré » | « Contact : CéAnica Perez » | « Cé » in clear |
 | 11 controls: `txt_crlf`, `md_crlf`, `txt_lone_cr`, `docx_shift_enter`, `docx_paragraphs`, `pdf_three_lines`, `csv_lf_in_quoted`, `csv_crlf_rows_lf_in_cell`, `csv_lone_cr_in_quoted`, `xlsx_lf_openpyxl`, `xlsx_crlf_x000D_raw` | `.txt`/`.md` with CRLF (read in text mode), `.docx` line breaks and paragraphs, `.pdf`, `.csv` with LF or a lone CR in cells, `.xlsx` with LF or a literal `_x000D_` | equal to the Python span | | the name | the name replaced | right |
 
 - **The size of the shift.** It equals the number of differing characters before the name: 1 for a BOM, 1 per emoji, and 1 per `\r\n`. QA measured shifts of 3 (three cases) and 7 (one case) for `\r\n`. A BOM or emoji shifts the selection one way: a BOM leaves the end of the name in clear, an emoji leaves the start. `\r\n` leaves the end in clear: the last 3 letters, or with 7 the whole surname.
-- **Which files are safe today:** plain CRLF `.txt` and `.md`, which are read in text mode so their `\r\n` becomes `\n`; `.docx` line breaks and paragraphs; `.pdf`; and `.csv` with LF line ends. Spreadsheets reach the CRLF case only when a cell holds `\r\n`; a cell holding LF is right (`csv_crlf_rows_lf_in_cell`, `xlsx_lf_openpyxl`). Which tools write `\r\n` inside a cell is not measured. A BOM is what Excel's « CSV UTF-8 » and Notepad's « UTF-8 with BOM » write. An emoji can be in any e-mail or letter.
+- **Which files are safe today:** plain CRLF `.txt` and `.md`, which are read in text mode so their `\r\n` becomes `\n`; `.docx` line breaks and paragraphs; `.pdf`; and `.csv` with LF line ends. Spreadsheets reach the CRLF case only when a cell holds `\r\n`; a cell holding LF is right (`csv_crlf_rows_lf_in_cell`, `xlsx_lf_openpyxl`). Which tools write `\r\n` inside a cell is not measured. Which tools write a file starting with a UTF-8 BOM is not measured. An emoji can be in any e-mail or letter.
 - **v2.3.2 (`f1_results_v232.json`):** QA re-ran 3 of the 8 failing cases on v2.3.2: `codex_csv_crlf_exact`, `txt_emoji_lf` and `csv_bom_excel_utf8`. Each gives the same selection, the same row and the same letters in clear. The other five were not re-run on v2.3.2.
 
 **Also shifted (display only):** the editor feeds Python positions to Qt, and Qt positions to the review, in other places too.
@@ -259,7 +259,7 @@ QA saw no change to a written file through these displays. `_selection_overlaps_
 4. **Codex reviews the final head read-only, under the stopping rule** (below), after QA's PASS.
 5. Each story's CHANGELOG `[Unreleased]` entry (Proposals 3 and 4, as the SM shortens them) approved by Lionel at STOP B.
 6. **Before the release, Lionel's hand check,** in steps the SM writes:
-   - **Story 23.1:** in the desktop app, open a `.csv` saved by Excel as « CSV UTF-8 » with a name the app misses. Select the name, add it as « Personne », finish, and save. The saved file shows the pseudonym and no letter of the name. Then do the same with a `.txt` holding an emoji before the name;
+   - **Story 23.1:** in the desktop app, open a `.csv` starting with a UTF-8 BOM, with a name the app misses. Select the name, add it as « Personne », finish, and save. The saved file shows the pseudonym and no letter of the name. Then do the same with a `.txt` holding an emoji before the name;
    - **Story 23.2:**
      - `gdpr-pseudo process lettre.txt --db test.db -o test.db` shows Proposal 1, and `gdpr-pseudo list-mappings --db test.db` still lists the earlier names;
      - in the desktop app, « Enregistrer sous » on the database shows Proposal 2, and the « Base de correspondances » screen still opens it.
@@ -288,7 +288,7 @@ QA saw no change to a written file through these displays. `_selection_overlaps_
 
 These are the PM's drafts. The SM shortens each to the final behaviour.
 
-3. **Story 23.1**, under « ### Fixed »: "**A name added by hand in the desktop review is the one written (Story 23.1).** In a file starting with a byte order mark (as Excel's « CSV UTF-8 » saves it), with an emoji before the name, or with Windows line breaks inside a spreadsheet cell, the selected name was added a few characters off: some of its letters stayed in clear in the saved file, and in some of these files the characters next to it were replaced. The highlights, clicks and tooltips of the review were shifted the same way."
+3. **Story 23.1**, under « ### Fixed »: "**A name added by hand in the desktop review is the one written (Story 23.1).** In a file starting with a UTF-8 byte order mark (BOM), with an emoji before the name, or with Windows line breaks inside a spreadsheet cell, the selected name was added a few characters off: some of its letters stayed in clear in the saved file, and in some of these files the characters next to it were replaced. The highlights, clicks and tooltips of the review were shifted the same way."
 4. **Story 23.2**, under « ### Fixed »: "**The output can no longer be the mapping database (Story 23.2).** An output path naming the mapping database, such as `process -o mappings.db` or the database chosen in the desktop « Enregistrer sous », overwrote the database with the document and lost every mapping. Such an output is now refused, links included. On the command line and in the desktop batch the refusal comes before the review, and nothing is saved. In « Enregistrer sous » nothing is copied, and the document can be saved under another name."
 
 ---
