@@ -785,15 +785,15 @@ def written_parts(
     return raw.startswith(before), raw.endswith(after), middle
 
 
-def _at_all(text: str, name: str) -> list[DetectedEntity]:
-    """Every occurrence of ``name`` in ``text`` as a found ``PERSON``."""
+def _at_all(text: str, name: str, entity_type: str = "PERSON") -> list[DetectedEntity]:
+    """Every occurrence of ``name`` in ``text`` as a found ``entity_type``."""
     entities = []
     start = text.find(name)
     while start >= 0:
         entities.append(
             DetectedEntity(
                 text=name,
-                entity_type="PERSON",
+                entity_type=entity_type,
                 start_pos=start,
                 end_pos=start + len(name),
                 confidence=0.9,
@@ -819,7 +819,8 @@ def expected_written(text: str, names: list[tuple[str, bytes | None]]) -> bytes 
 
 class _Single:
     """One desktop single-document review of a file read by the app's reader;
-    only detection is replaced (``found``: the names the stand-in finds)."""
+    only detection is replaced (``found``: the names the stand-in finds, as
+    ``found_type``)."""
 
     def __init__(
         self,
@@ -830,6 +831,7 @@ class _Single:
         filename: str,
         write: Writer,
         found: list[str] | None = None,
+        found_type: str = "PERSON",
     ) -> None:
         self.qtbot = qtbot
         self.mw = main_window
@@ -846,7 +848,7 @@ class _Single:
                     entities.append(
                         DetectedEntity(
                             text=name,
-                            entity_type="PERSON",
+                            entity_type=found_type,
                             start_pos=start,
                             end_pos=start + len(name),
                             confidence=0.9,
@@ -1402,6 +1404,85 @@ class TestBatchReview:
             ],
         )
         assert raw == expected
+
+    def test_batch_place_pseudonym_as_single_document(  # type: ignore[no-untyped-def]
+        self, qtbot, main_window, tmp_path, monkeypatch, env
+    ) -> None:
+        """BR-place (Codex review 1, P2), Codex's case with an invented place:
+        « \\ufeffLa Vellionie est agréable. », « Vellionie » found as LOCATION,
+        accepted, no manual addition, neutral theme, a fresh database and the
+        same seeded draws. The batch
+        with review writes the same bytes as the single document, and the
+        place pseudonym is one Story 13.1 draws first after « la »."""
+        from gdpr_pseudonymizer.core.place_word import word_before
+        from gdpr_pseudonymizer.pseudonym.library_manager import (
+            LibraryBasedPseudonymManager,
+        )
+        from gdpr_pseudonymizer.pseudonym.place_names import LA, draw_tiers
+
+        text = "\ufeffLa Vellionie est agréable.\n"
+        place = "Vellionie"
+        start = text.find(place)
+        pre(word_before(text, start, start + len(place)) == LA, "« la » before it")
+
+        def seed() -> None:
+            monkeypatch.setattr(
+                library_manager,
+                "secrets",
+                types.SimpleNamespace(choice=random.Random(231).choice),
+            )
+
+        main_window.resize(1200, 800)
+        batch_dir = tmp_path / "batch"
+        batch_dir.mkdir()
+        seed()
+        batch = _Batch(
+            qtbot, main_window, batch_dir, [(text, _at_all(text, place, "LOCATION"))]
+        )
+
+        def body(record: dict[str, Any]) -> None:
+            state = batch.wait_doc(0)
+            pre(batch.vs.batch_mode, "batch mode")
+            pre(
+                [r.entity.text for r in state.get_all_entities()] == [place],
+                "one row, the place",
+            )
+            for review in state.get_all_entities():
+                if review.state == EntityReviewState.PENDING:
+                    state.accept_entity(review.entity_id)
+            batch.vs.finalize_button.click()
+
+        batch.run(body)
+        batch_raw = (batch.out / "doc0_pseudonymized.txt").read_bytes()
+        with open_database(batch.db, PASSPHRASE) as session:
+            batch_places = [
+                r.pseudonym_full
+                for r in SQLiteMappingRepository(session).find_all()
+                if r.full_name == place and r.entity_type == "LOCATION"
+            ]
+        pre(len(batch_places) == 1, "one place saved by the batch")
+
+        single_dir = tmp_path / "single"
+        single_dir.mkdir()
+        seed()
+        review = _Single(
+            qtbot,
+            main_window,
+            single_dir,
+            monkeypatch,
+            "lettre.txt",
+            w_bytes(text.encode()),
+            [place],
+            "LOCATION",
+        )
+        pre(review.text == text, "the single document's text is the file's")
+        single_raw = review.finalize()
+
+        assert batch_raw == single_raw
+        manager = LibraryBasedPseudonymManager()
+        manager.load_library("neutral")
+        first_tier = draw_tiers("neutral", manager.locations, LA, place)[0]
+        assert batch_places[0] in first_tier
 
 
 # ---------------------------------------------------------------------------
