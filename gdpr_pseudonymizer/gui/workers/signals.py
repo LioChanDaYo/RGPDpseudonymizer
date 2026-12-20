@@ -35,4 +35,7 @@ class BatchValidationSignals(WorkerSignals):
             Parameters: (entities, document_text, doc_index, total_docs)
     """
 
-    validation_required = Signal(object, str, int, int)
+    # Story 23.1: the text goes as an object; a Qt str argument drops one
+    # leading U+FEFF (a byte order mark), which the batch worker's detection
+    # and writer keep, so every position of the review would be one short
+    validation_required = Signal(object, object, int, int)

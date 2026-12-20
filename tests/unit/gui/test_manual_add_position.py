@@ -33,6 +33,8 @@ the tests-first commit (0f9cf91) the 48 cases that failed on the unfixed code
 probes, M-every-kind and BR-) were marked ``xfail(strict=True,
 raises=AssertionError)``; each failed at its first ``assert``, and the
 finalization of such a case runs only after that assertion has passed.
+The two BR-BOM cases (QA's REQ-231-01) were marked the same way at 8cf7ca7,
+before the batch signal kept the text's byte order mark.
 The editor's position map is read with ``getattr(editor, "_positions", None)``
 and taken as the identity when it is absent. Invented names only.
 """
@@ -95,9 +97,6 @@ WAIT_MS = 60000
 NAME = "Céliane Vaupré"
 OTHER = "Orlane Quistrel"
 E = "\U0001f600"
-
-BATCH_BOM = "Story 23.1 tests first: the batch review drops a byte order mark"
-BATCH_BOM_MARK = pytest.mark.xfail(strict=True, raises=AssertionError, reason=BATCH_BOM)
 
 
 def pre(condition: bool, message: str) -> None:
@@ -1348,13 +1347,11 @@ class TestBatchReview:
                 ".txt",
                 f"\ufeffBonjour,\n{OTHER} et\nContact : {NAME} signe.\n",
                 id="bom_txt",
-                marks=BATCH_BOM_MARK,
             ),
             pytest.param(
                 ".md",
                 f"\ufeff# Suivi {E}{E}\n{OTHER} et\nContact : {NAME} signe.\n",
                 id="bom_md",
-                marks=BATCH_BOM_MARK,
             ),
         ],
     )
