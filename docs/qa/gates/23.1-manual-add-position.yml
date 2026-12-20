@@ -1,35 +1,26 @@
 schema: 1
 story: '23.1'
 story_title: 'A Name Added by Hand in the Desktop App Is the One Written'
-scope: 'Review of the pushed head 22bd10b. Worked only on git archive copies under rgpd-analysis/r231e/qa: head = git archive 22bd10b; base = git archive 655e3c0 (main; it differs from head only by gui/widgets/entity_editor.py); base_t = head with base''s entity_editor.py (the head tests on the unfixed code); base_tf = base_t with the 0f9cf91 test file; mut/Q1..Q4 = head with one QA mutant each; exp_sig = head with one line changed in gui/workers/signals.py (an experiment, not a proposal of code). QA''s own probe qa231.py (QA''s f1_desktop_add.py method: the real DetectionWorker with detection replaced by a stand-in, the real ValidationScreen and EntityEditor in a MainWindow, a selection in Qt''s own document, a real QContextMenuEvent, QHelpEvent and QMouseEvent, real key presses, the real finalization; the real BatchScreen and BatchWorker thread for the batch; seeded draws), independent of the dev''s tests. Logs in r231e/qa/logs; 68 guard checks, all yaml=ok and diff_vs_baseline=none.'
-gate: FAIL
-status_reason: 'The single-document fix is right on every file QA tried (25 of 25 own cases, 7 of 7 « Rejeter » cases, 5 of 5 overlap cases, gestures, language switch, nothing else changed byte for byte), but in the desktop batch with review a .txt or .md starting with a byte order mark still writes a name added by hand one character early (its last letter in clear), and every found name''s highlight and gestures land one character late. The cause is outside entity_editor.py (a str argument of the batch''s Qt signal loses the BOM); a one-line change makes QA''s three batch documents right on a QA copy (nothing else was run on that copy).'
+scope: 'Re-check of the pushed head 935e5af after REQ-231-01''s fix (8cf7ca7: BR-BOM .txt and .md through the real BatchScreen and a hover at 3/4 in the 22 G- cases, tests first; 935e5af: gui/workers/signals.py validation_required = Signal(object, object, int, int)). Worked only on git archive copies under rgpd-analysis/r231e/qa: h2 = git archive 935e5af (it differs from QA''s first head copy only by signals.py, and from base = 655e3c0 only by entity_editor.py and signals.py); mut/R1..R4 = h2 with QA''s mutants Q1..Q4 again; mut/S1 = h2 with the str put back in the signal. Same probe qa231.py, extended: a fourth batch document (a plain .txt) and every BOM document shown again after documents with no BOM; a batch with no manual addition. The first review''s scope, verdict and issues are kept under history, unchanged; the evidence key below is the first review''s, unchanged, and this re-check''s evidence is under recheck_935e5af. 110 guard checks after .bat runs in all (43 in this re-check), plus a start and an end check, all yaml=ok and diff_vs_baseline=none.'
+gate: PASS
+status_reason: 'REQ-231-01 is fixed: in the batch with review the BOM .txt and .md now keep the BOM in the review, so the name added by hand is written exactly and every found name''s highlight and gesture lands on it, documents shown again included; the single document is unchanged and right on all of QA''s cases. Nothing else changed byte for byte (38 files with names found, 37 with real detection, the batch with no manual addition). TEST-231-01 is closed (QA''s Q3 and S1 now caught); only the low TEST-231-02 remains, with the orchestrator''s decision of no test.'
 reviewer: 'Quinn (Test Architect)'
-updated: '2026-12-20T19:58:00+01:00'
+updated: '2026-12-20T21:40:00+01:00'
 
 top_issues:
-  - id: 'REQ-231-01'
-    severity: high
-    finding: 'Desktop batch with « Valider les entités par document », a .txt or .md file starting with a UTF-8 BOM: a name added by hand is written one character early, so the character before it is replaced and its last letter stays in clear (« Contact : Céliane Vaupré signe. » written « Contact :Matteo Guilloné signe. », .txt and .md alike); every found name''s highlight, hover, click, right-click, scroll and keyboard step lands one character late (« rlane Quistrel » under the highlight of « Orlane Quistrel »). Older than the story and not fixed by it: on 655e3c0 the BOM .txt is written with the same bytes; the BOM .md, which also holds emoji, is written worse there (« Contact : CLouise Mahesigne. »), because of the emoji shift this story fixes. Cause: BatchWorkerSignals.validation_required = Signal(object, str, int, int) (gui/workers/signals.py:38; the same line in v2.3.2). A str argument of a Qt signal loses one leading U+FEFF (measured: Signal(str) gives ''Bonjour'' for ''\ufeffBonjour'', Signal(object) keeps it), so the review''s text has no BOM while detection (batch_worker.py:449-450) and the writer (finalize_document, :503) use the text with it. With validation_required = Signal(object, object, int, int) on a QA copy (exp_sig), QA''s three batch documents (BOM .txt, BOM .md, .docx with an emoji glued to the name) are right: rows, highlights, gestures, re-shown documents and written bytes. Neither the 84 tests nor the single-document probe were run on that copy.'
-    suggested_action: 'Scope decision for the orchestrator and Lionel: the fix is outside AC3''s one file (as the orchestrator''s U+FEFF decision foresaw for a fault outside it). Then the signal change (or the text passed as an object), tests first: BR- with a BOM .txt (the hand-added name written exactly, and a found name''s highlight), on the real BatchScreen.'
-    suggested_owner: po
-  - id: 'TEST-231-01'
-    severity: medium
-    finding: 'Two holes in the 84 tests on real gestures. (1) BR- holds only an emoji .txt with no BOM, so REQ-231-01 went unseen. (2) Every hover points at a quarter of a character, so _char_at''s other candidate (boundary - 1: the right half of any character) is never reached: QA mutant Q3 (that candidate returned unconverted) passes all 84 tests; QA''s probe catches it (a hover on the right half of « Orlane Quistrel »''s last letter names « Céliane Vaupré »). The product code is right on both (measured at 1/4 and 3/4 on 8 files, whole characters only).'
-    suggested_action: 'Add the BOM .txt to BR-, and a hover at three quarters of a character in G-.'
-    suggested_owner: dev
   - id: 'TEST-231-02'
     severity: low
-    finding: 'QA mutant Q2 (a lone \r as the very last character taken as a \r\n run) passes all 84 tests and QA''s probe. A .csv whose last cell ends with a lone \r reaches such a text, but QA found no gesture it changes: the name''s row, a selection to the end of the document and the written bytes are the same as head''s.'
-    suggested_action: 'None needed; if wanted, a M- file ending with a lone \r.'
+    finding: 'Unchanged from the first review: QA mutant Q2 (here R2: a lone \r as the very last character taken as a \r\n run) passes all 86 tests and QA''s probe, batch included; QA found no gesture or written byte it changes. The orchestrator decided no test (Decisions Recorded).'
+    suggested_action: 'None.'
     suggested_owner: dev
 
 waiver: { active: false }
 
-quality_score: 70
+quality_score: 100
 
-expires: '2027-01-03T19:58:00+01:00'
+expires: '2027-01-03T21:40:00+01:00'
 
+# evidence: the first review of 22bd10b, unchanged (its verdict is under history)
 evidence:
   tests_reviewed: 84
   risks_identified: 3
@@ -48,36 +39,102 @@ evidence:
   speed: 'Threshold written before measuring (logs/perf_threshold.txt). set_validation_state, minimum of 3: 1 MB plain 0.285 s base, 0.384 s head; 1 MB with emoji and \r\n 0.225 s, 0.391 s; 5 MB plain 1.492 s, 1.974 s; 5 MB mixed 1.483 s, 1.948 s. Map build alone 0.08 to 0.56 s. Under the threshold (0.25 s at 1 MB, 1.0 s at 5 MB). Hover at the end of 5 MB: 0.3 ms. A re-shown batch document: 0.003 s.'
   mutants: 'Kill rule written before reading (logs/mutant_kill_rule.txt). Q1 to_qt inside a run gives the run''s Qt end: caught by the tests (15 failed: 14 M-, 1 G-), not by the probe. Q2 a lone \r as the last character taken as a run: survives both (TEST-231-02). Q3 _char_at converts only the boundary candidate: survives the tests (84 passed), caught by the probe (hovers at 3/4) (TEST-231-01). Q4 the map built from toPlainText(): caught by both (36 failed; probe add 16, gestures 5, Rejeter 3, overlap 1).'
 
+recheck_935e5af:
+  ac_commands: 'At 935e5af, every command with a pathspec: AC1 git grep of the marker prints nothing (rc 1); AC2 tests/unit and tests/integration list only the new file; AC3 as amended: gdpr_pseudonymizer lists entity_editor.py and gui/workers/signals.py, gui/workers lists only signals.py, and the --exit-code diff over nlp, pseudonym, validation, data, core, utils, cli, gui/screens, gui/models and gui/i18n exits 0; 0 CR in the diffs of gdpr_pseudonymizer, docs, tests/unit, tests/integration and CHANGELOG.md. QA''s gate file and QA Results section are committed verbatim (cmp, diff). CI on 935e5af: CI - Test Matrix run 50671749501 and Code Quality run 50671749483, both success (per-leg counts not read).'
+  dev_tests: 'Head''s test file on h2: 86 passed (pkg=, editor= and _Batch from the copy).'
+  batch: 'The real BatchScreen and BatchWorker thread, validation per document, four documents: doc0 BOM .txt, doc1 BOM .md with two emoji, doc2 .docx with an emoji glued before the name (no BOM after two with one), doc3 plain .txt; one name found and one added by hand in each. Shown again: doc1 -> Précédent -> doc0 -> Suivant -> doc1, and from doc3 Précédent to doc2, doc1, doc0, then Suivant to doc1, doc2, doc3 (the BOM documents re-shown after the documents with no BOM). h2: the review''s text starts with the BOM in doc0 and doc1 (no BOM in doc2 and doc3); every row added is the selected slice; every gesture check empty in all 12 showings (the text under each highlight, hovers at 1/4 and 3/4, click, right-click, scroll, Enter and Tab, Shift+F10); the four written files are the file''s text with exactly the two names replaced. Base (655e3c0): doc0, doc1 and doc2 written wrong, doc3 right.'
+  batch_no_manual_addition: 'The same four documents, both names found, no manual addition, every row accepted: the sha256 of the four written files is the same on base and h2.'
+  single_document: 'All of QA''s cases on h2, the same results as on 22bd10b: add 28 (26 ok; the two others not ok only through QA''s database oracle, their rows and bytes read and exact, as before), « Rejeter » 7 of 7, overlap 5 of 5, gestures 10 files (7 ok; the 3 others only the tab item of the first review, identical on base with no shift), language switch to English (switched; add and written exact; only the same tab item).'
+  unchanged: 'Single document with names found and seeded draws: 38 files (the first review''s 34 and 4 added since), rows and sha256 of the written bytes identical on base and h2. Real detection (fr_core_news_lg loaded in all 37): 37 files, detected rows and written sha256 identical on base and h2.'
+  audit: 'Every Signal( in gdpr_pseudonymizer/gui at 935e5af: validation_required (object, object, int, int) now; progress (int, str) a label or file name, shown only; error (str) a message; finished (object); validation_complete (int, object, object, object); file_selected and folder_selected (str) paths; entity_selected, entity_action_requested, add_entity_requested (str ids, action names, a type; positions int); entity_clicked, bulk_action_requested (str, list), selection_changed (list) row ids and actions; state_changed, entity_added, entity_removed (str) row ids. No Signal( outside gui/, no Slot(, no invokeMethod, no QueuedConnection in the package. No other signal carries the document''s text or a row''s text; the dev''s list matches, apart from selection_changed (list of row ids), which it leaves out and which carries no text.'
+  mutants: 'Kill rule appended before reading (logs/mutant_kill_rule.txt). R1 (Q1: to_qt inside a run gives the run''s Qt end): caught by the tests (15 failed) and now also by the probe (g_txt_glued_close: the highlight of a name followed by a glued emoji holds the emoji). R2 (Q2): survives the tests (86 passed) and the probe, batch included (TEST-231-02). R3 (Q3: _char_at converts only the boundary candidate): now caught by the tests (11 failed, the 11 shifted G- files) and by the probe (gestures, batch). R4 (Q4: the map built from toPlainText()): caught by the tests (38 failed, BR-BOM included) and the probe (add 16, gestures, Rejeter 3, overlap 1, batch). S1 (the str put back in validation_required): caught by the tests (2 failed: test_batch_review_with_bom[bom_txt], [bom_md]) and by the probe batch (the review''s text loses the BOM in doc0 and doc1, their written files wrong).'
+  test_quality: 'BR-BOM asserts the found name''s highlight first, then the row added, then the written bytes against the file''s text with exactly the two names replaced (its row assertion alone would pass on the old signal, the highlight and bytes do not). The 3/4 hover reaches _char_at''s other candidate in the 22 G- cases.'
+
 nfr_validation:
   security:
-    status: FAIL
-    notes: 'REQ-231-01: in the batch with review, a name added by hand in a BOM .txt or .md keeps a letter in clear in the written file. Single-document mode: no letter in clear on any file QA tried.'
+    status: PASS
+    notes: 'No letter of a name added by hand left in clear on any file QA tried, single document and batch with review, BOM files included.'
   performance:
     status: PASS
-    notes: 'The map adds 0.1 to 0.5 s to showing a 1 to 5 MB document; under the threshold written beforehand.'
+    notes: 'Unchanged since the first review (the signal change costs nothing measurable; the re-shown batch documents as before).'
   reliability:
-    status: CONCERNS
-    notes: 'Single document right everywhere measured; batch with review wrong on BOM files (REQ-231-01).'
+    status: PASS
+    notes: 'Single document and batch with review right on every case measured; nothing else changed byte for byte.'
   maintainability:
-    status: CONCERNS
-    notes: 'TEST-231-01: the tests miss the batch BOM case and the tooltip''s right-half path.'
+    status: PASS
+    notes: 'The tests now cover the batch with a BOM and the tooltip''s right-half path; the signal carries a comment saying why it is an object.'
 
 recommendations:
-  immediate:
-    - action: 'REQ-231-01: decide the scope (one line outside entity_editor.py), then fix tests first; QA re-checks the batch with BOM .txt/.md and the single document.'
-      refs: ['gdpr_pseudonymizer/gui/workers/signals.py:38', 'gdpr_pseudonymizer/gui/workers/batch_worker.py:449-510', 'tests/unit/gui/test_manual_add_position.py (TestBatchReview)']
-  future:
-    - action: 'TEST-231-01 (2): a hover at three quarters of a character in G-.'
-      refs: ['tests/unit/gui/test_manual_add_position.py (TestReviewGestures)']
-    - action: 'TEST-231-02: if wanted, an M- file ending with a lone \r.'
-      refs: ['tests/unit/gui/test_manual_add_position.py (TestDocumentMap)']
+  immediate: []
+  future: []
 
 merge_blockers:
-  - 'REQ-231-01, or Lionel''s explicit decision to ship it as a recorded limitation.'
-  - 'Codex''s one read-only review under the stopping rule, after QA''s PASS.'
-  - 'AC5: the CHANGELOG entry in Lionel''s words. As drafted it says the gestures « now land on the selected name » for a file starting with a byte order mark; in the batch with review that is not true until REQ-231-01 is fixed.'
+  - 'Codex''s one read-only review of the final head under the stopping rule.'
+  - 'AC5: the CHANGELOG entry in Lionel''s words; with REQ-231-01 fixed the draft holds for the batch with review too.'
   - 'AC6: Lionel''s hand check before the release (not a merge gate).'
 
 merge_notes:
   - 'Rule breaks this review (logs/rule_breaks.txt): python3 -c "print(''x'')" run twice in WSL (a leftover no-op in a compare loop); repo files the brief did not name read at 22bd10b (pytest.ini, tests/conftest.py, pyproject.toml grep, .bmad-core/core-config.yaml grep, git cat-file -e on config and __init__ files); git commands over the whole tree, tests/ included (names and a CR count only): git diff --stat 655e3c0 22bd10b and the AC7 commands git diff --name-only 2932351...22bd10b and git diff 2932351...22bd10b | grep -c CR. One read-only gh run view of the CI run. No cd, no rm, no stash, reset, clean or checkout, nothing staged or committed; no held_out, final_exam or accuracy path touched.'
   - 'Known limitation 1 (the doubled line break) seen as documented in QA''s .csv and .xlsx outputs; not counted.'
+  - 'Re-check of 935e5af, rule breaks: none new in kind. The copy h2 again holds git archive of pytest.ini and tests/conftest.py (as in the first review, to run the tests on the copy); two read-only gh run list reads of the branch''s CI. No cd, no rm, no Python in WSL, no git command without a pathspec over tests/, nothing staged or committed, no held_out, final_exam or accuracy path touched; 43 guard checks after .bat runs plus a start and an end check, all yaml=ok and diff_vs_baseline=none.'
+
+history:
+  - round: 'First review of 22bd10b (kept unchanged)'
+    scope: 'Review of the pushed head 22bd10b. Worked only on git archive copies under rgpd-analysis/r231e/qa: head = git archive 22bd10b; base = git archive 655e3c0 (main; it differs from head only by gui/widgets/entity_editor.py); base_t = head with base''s entity_editor.py (the head tests on the unfixed code); base_tf = base_t with the 0f9cf91 test file; mut/Q1..Q4 = head with one QA mutant each; exp_sig = head with one line changed in gui/workers/signals.py (an experiment, not a proposal of code). QA''s own probe qa231.py (QA''s f1_desktop_add.py method: the real DetectionWorker with detection replaced by a stand-in, the real ValidationScreen and EntityEditor in a MainWindow, a selection in Qt''s own document, a real QContextMenuEvent, QHelpEvent and QMouseEvent, real key presses, the real finalization; the real BatchScreen and BatchWorker thread for the batch; seeded draws), independent of the dev''s tests. Logs in r231e/qa/logs; 68 guard checks, all yaml=ok and diff_vs_baseline=none.'
+    gate: FAIL
+    status_reason: 'The single-document fix is right on every file QA tried (25 of 25 own cases, 7 of 7 « Rejeter » cases, 5 of 5 overlap cases, gestures, language switch, nothing else changed byte for byte), but in the desktop batch with review a .txt or .md starting with a byte order mark still writes a name added by hand one character early (its last letter in clear), and every found name''s highlight and gestures land one character late. The cause is outside entity_editor.py (a str argument of the batch''s Qt signal loses the BOM); a one-line change makes QA''s three batch documents right on a QA copy (nothing else was run on that copy).'
+    reviewer: 'Quinn (Test Architect)'
+    updated: '2026-12-20T19:58:00+01:00'
+
+    top_issues:
+      - id: 'REQ-231-01'
+        severity: high
+        finding: 'Desktop batch with « Valider les entités par document », a .txt or .md file starting with a UTF-8 BOM: a name added by hand is written one character early, so the character before it is replaced and its last letter stays in clear (« Contact : Céliane Vaupré signe. » written « Contact :Matteo Guilloné signe. », .txt and .md alike); every found name''s highlight, hover, click, right-click, scroll and keyboard step lands one character late (« rlane Quistrel » under the highlight of « Orlane Quistrel »). Older than the story and not fixed by it: on 655e3c0 the BOM .txt is written with the same bytes; the BOM .md, which also holds emoji, is written worse there (« Contact : CLouise Mahesigne. »), because of the emoji shift this story fixes. Cause: BatchWorkerSignals.validation_required = Signal(object, str, int, int) (gui/workers/signals.py:38; the same line in v2.3.2). A str argument of a Qt signal loses one leading U+FEFF (measured: Signal(str) gives ''Bonjour'' for ''\ufeffBonjour'', Signal(object) keeps it), so the review''s text has no BOM while detection (batch_worker.py:449-450) and the writer (finalize_document, :503) use the text with it. With validation_required = Signal(object, object, int, int) on a QA copy (exp_sig), QA''s three batch documents (BOM .txt, BOM .md, .docx with an emoji glued to the name) are right: rows, highlights, gestures, re-shown documents and written bytes. Neither the 84 tests nor the single-document probe were run on that copy.'
+        suggested_action: 'Scope decision for the orchestrator and Lionel: the fix is outside AC3''s one file (as the orchestrator''s U+FEFF decision foresaw for a fault outside it). Then the signal change (or the text passed as an object), tests first: BR- with a BOM .txt (the hand-added name written exactly, and a found name''s highlight), on the real BatchScreen.'
+        suggested_owner: po
+      - id: 'TEST-231-01'
+        severity: medium
+        finding: 'Two holes in the 84 tests on real gestures. (1) BR- holds only an emoji .txt with no BOM, so REQ-231-01 went unseen. (2) Every hover points at a quarter of a character, so _char_at''s other candidate (boundary - 1: the right half of any character) is never reached: QA mutant Q3 (that candidate returned unconverted) passes all 84 tests; QA''s probe catches it (a hover on the right half of « Orlane Quistrel »''s last letter names « Céliane Vaupré »). The product code is right on both (measured at 1/4 and 3/4 on 8 files, whole characters only).'
+        suggested_action: 'Add the BOM .txt to BR-, and a hover at three quarters of a character in G-.'
+        suggested_owner: dev
+      - id: 'TEST-231-02'
+        severity: low
+        finding: 'QA mutant Q2 (a lone \r as the very last character taken as a \r\n run) passes all 84 tests and QA''s probe. A .csv whose last cell ends with a lone \r reaches such a text, but QA found no gesture it changes: the name''s row, a selection to the end of the document and the written bytes are the same as head''s.'
+        suggested_action: 'None needed; if wanted, a M- file ending with a lone \r.'
+        suggested_owner: dev
+
+    waiver: { active: false }
+
+    quality_score: 70
+
+    expires: '2027-01-03T19:58:00+01:00'
+    nfr_validation:
+      security:
+        status: FAIL
+        notes: 'REQ-231-01: in the batch with review, a name added by hand in a BOM .txt or .md keeps a letter in clear in the written file. Single-document mode: no letter in clear on any file QA tried.'
+      performance:
+        status: PASS
+        notes: 'The map adds 0.1 to 0.5 s to showing a 1 to 5 MB document; under the threshold written beforehand.'
+      reliability:
+        status: CONCERNS
+        notes: 'Single document right everywhere measured; batch with review wrong on BOM files (REQ-231-01).'
+      maintainability:
+        status: CONCERNS
+        notes: 'TEST-231-01: the tests miss the batch BOM case and the tooltip''s right-half path.'
+
+    recommendations:
+      immediate:
+        - action: 'REQ-231-01: decide the scope (one line outside entity_editor.py), then fix tests first; QA re-checks the batch with BOM .txt/.md and the single document.'
+          refs: ['gdpr_pseudonymizer/gui/workers/signals.py:38', 'gdpr_pseudonymizer/gui/workers/batch_worker.py:449-510', 'tests/unit/gui/test_manual_add_position.py (TestBatchReview)']
+      future:
+        - action: 'TEST-231-01 (2): a hover at three quarters of a character in G-.'
+          refs: ['tests/unit/gui/test_manual_add_position.py (TestReviewGestures)']
+        - action: 'TEST-231-02: if wanted, an M- file ending with a lone \r.'
+          refs: ['tests/unit/gui/test_manual_add_position.py (TestDocumentMap)']
+
+    merge_blockers:
+      - 'REQ-231-01, or Lionel''s explicit decision to ship it as a recorded limitation.'
+      - 'Codex''s one read-only review under the stopping rule, after QA''s PASS.'
+      - 'AC5: the CHANGELOG entry in Lionel''s words. As drafted it says the gestures « now land on the selected name » for a file starting with a byte order mark; in the batch with review that is not true until REQ-231-01 is fixed.'
+      - 'AC6: Lionel''s hand check before the release (not a merge gate).'
+
