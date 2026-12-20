@@ -46,6 +46,67 @@ _REJECTED_LIGHT = ("#FFCDD2", "#B71C1C")
 _REJECTED_DARK = ("#4E342E", "#FFCDD2")
 
 
+class _PositionMap:
+    """Positions in the review's text and in the editor's document, both
+    ways (Story 23.1).
+
+    The review counts one position per character of its Python text; Qt
+    counts one per UTF-16 unit of the text ``setPlainText`` stored. They
+    differ in three places (measured with PySide6 6.8.3): a byte order mark
+    at the very start is dropped (Python 1, Qt 0); ``\\r\\n`` becomes one
+    paragraph break (2, 1); a character outside the Basic Multilingual
+    Plane takes two units (1, 2). Every other character counts 1 on both
+    sides. Each such place is kept as a run, in order; between runs the two
+    counts differ by a constant.
+    """
+
+    def __init__(self, text: str = "") -> None:
+        self._py_starts: list[int] = []
+        self._py_ends: list[int] = []
+        self._qt_starts: list[int] = []
+        self._qt_ends: list[int] = []
+        shift = 0  # Qt position minus Python position before ``index``
+        index = 0
+        while index < len(text):
+            char = text[index]
+            if index == 0 and char == "\ufeff":
+                py_len, qt_len = 1, 0
+            elif char == "\r" and text.startswith("\n", index + 1):
+                py_len, qt_len = 2, 1
+            elif ord(char) > 0xFFFF:
+                py_len, qt_len = 1, 2
+            else:
+                index += 1
+                continue
+            self._py_starts.append(index)
+            self._py_ends.append(index + py_len)
+            self._qt_starts.append(index + shift)
+            shift += qt_len - py_len
+            self._qt_ends.append(index + py_len + shift)
+            index += py_len
+
+    def to_qt(self, position: int) -> int:
+        """The Qt position of Python position ``position``; a position
+        inside a run gives the run's start."""
+        run = bisect.bisect_right(self._py_starts, position) - 1
+        if run < 0:
+            return position
+        if position < self._py_ends[run]:
+            return self._qt_starts[run]
+        return position - self._py_ends[run] + self._qt_ends[run]
+
+    def to_python(self, position: int) -> int:
+        """The Python position of Qt position ``position``: after a dropped
+        byte order mark, before the ``\\r`` of a ``\\r\\n``; a position
+        inside a run gives the run's start."""
+        run = bisect.bisect_right(self._qt_starts, position) - 1
+        if run < 0:
+            return position
+        if position < self._qt_ends[run]:
+            return self._py_starts[run]
+        return position - self._qt_ends[run] + self._py_ends[run]
+
+
 class EntityEditor(QTextEdit):
     """Read-only document editor with entity highlights and navigation.
 
@@ -75,6 +136,9 @@ class EntityEditor(QTextEdit):
         # Story 15.1 (H.2): (start, end, entity_id) of each highlight drawn
         # for a row, for the hover text
         self._shown_ranges: list[tuple[int, int, str]] = []
+        # Story 23.1: the review's positions and the document's, both ways;
+        # every range above is in the review's positions
+        self._positions = _PositionMap()
         self._hide_rejected = False
         self._hide_confirmed = False
         self._dark_theme = False
@@ -95,6 +159,7 @@ class EntityEditor(QTextEdit):
         """Bind to a GUIValidationState and display its document."""
         self._validation_state = state
         self.setPlainText(state.session.document_text)
+        self._positions = _PositionMap(state.session.document_text)
         self._rebuild_entity_ranges()
         self._apply_highlights()
 
@@ -127,7 +192,7 @@ class EntityEditor(QTextEdit):
         for start, _end, eid in self._entity_ranges:
             if eid == entity_id:
                 cursor = self.textCursor()
-                cursor.setPosition(start)
+                cursor.setPosition(self._positions.to_qt(start))
                 self.setTextCursor(cursor)
                 self.ensureCursorVisible()
                 break
@@ -273,8 +338,10 @@ class EntityEditor(QTextEdit):
             # Build extra selection
             sel = QTextEdit.ExtraSelection()
             cursor = self.textCursor()
-            cursor.setPosition(start)
-            cursor.setPosition(end, QTextCursor.MoveMode.KeepAnchor)
+            cursor.setPosition(self._positions.to_qt(start))
+            cursor.setPosition(
+                self._positions.to_qt(end), QTextCursor.MoveMode.KeepAnchor
+            )
             sel.cursor = cursor  # type: ignore[attr-defined]
             sel.format = fmt  # type: ignore[attr-defined]
             selections.append(sel)
@@ -288,8 +355,10 @@ class EntityEditor(QTextEdit):
             fmt.setForeground(QColor("#FFFFFF"))
             sel = QTextEdit.ExtraSelection()
             cursor = self.textCursor()
-            cursor.setPosition(start)
-            cursor.setPosition(end, QTextCursor.MoveMode.KeepAnchor)
+            cursor.setPosition(self._positions.to_qt(start))
+            cursor.setPosition(
+                self._positions.to_qt(end), QTextCursor.MoveMode.KeepAnchor
+            )
             sel.cursor = cursor  # type: ignore[attr-defined]
             sel.format = fmt  # type: ignore[attr-defined]
             selections.append(sel)
@@ -383,11 +452,12 @@ class EntityEditor(QTextEdit):
         return float(value) if isinstance(value, int | float) else 0.0
 
     def _char_at(self, point: QPoint) -> int | None:
-        """The character under ``point`` (viewport coordinates), or None
-        over blank space (H.3).
+        """The review position of the character under ``point`` (viewport
+        coordinates), or None over blank space (H.3).
 
         ``cursorForPosition`` gives the nearest boundary; of the characters
-        on each side of it, the one whose box holds the point."""
+        on each side of it, the one whose box holds the point (both in the
+        document's positions; Story 23.1)."""
         boundary = self.cursorForPosition(point).position()
         for position in (boundary - 1, boundary):
             box = self._char_box(position)
@@ -395,7 +465,7 @@ class EntityEditor(QTextEdit):
                 continue
             left, right, top, bottom = box
             if left <= point.x() < right and top <= point.y() < bottom:
-                return position
+                return self._positions.to_python(position)
         return None
 
     def _hover_text(self, position: int) -> str:
@@ -448,13 +518,13 @@ class EntityEditor(QTextEdit):
         if event.button() != Qt.MouseButton.LeftButton:
             return
         cursor = self.cursorForPosition(event.pos())
-        pos = cursor.position()
+        pos = self._positions.to_python(cursor.position())
         entity_id = self._entity_at_position(pos)
         if entity_id:
             self.entity_selected.emit(entity_id)
 
     def _entity_at_position(self, pos: int) -> str | None:
-        """Find entity_id at document character position using bisect."""
+        """Find entity_id at review position ``pos`` using bisect."""
         if not self._entity_ranges:
             return None
         starts = [r[0] for r in self._entity_ranges]
@@ -477,7 +547,7 @@ class EntityEditor(QTextEdit):
             return
 
         cursor = self.cursorForPosition(event.pos())
-        pos = cursor.position()
+        pos = self._positions.to_python(cursor.position())
         entity_id = self._entity_at_position(pos)
 
         menu = QMenu(self)
@@ -491,8 +561,9 @@ class EntityEditor(QTextEdit):
             # Check for text selection — "Add as entity"
             tc = self.textCursor()
             if tc.hasSelection():
-                sel_start = tc.selectionStart()
-                sel_end = tc.selectionEnd()
+                # Story 23.1: the review's positions of the selection
+                sel_start = self._positions.to_python(tc.selectionStart())
+                sel_end = self._positions.to_python(tc.selectionEnd())
                 # Only show if selection doesn't overlap existing entity
                 if not self._selection_overlaps_entity(sel_start, sel_end):
                     self._build_add_entity_menu(menu, sel_start, sel_end)
@@ -561,7 +632,8 @@ class EntityEditor(QTextEdit):
             )
 
     def _selection_overlaps_entity(self, sel_start: int, sel_end: int) -> bool:
-        """Check if a text selection overlaps any existing entity."""
+        """Check if a text selection overlaps any existing entity (review
+        positions)."""
         for start, end, _eid in self._entity_ranges:
             if sel_start < end and sel_end > start:
                 return True
@@ -669,7 +741,7 @@ class EntityEditor(QTextEdit):
         if 0 <= self._nav_index < len(self._entity_ranges):
             start, _end, entity_id = self._entity_ranges[self._nav_index]
             cursor = self.textCursor()
-            cursor.setPosition(start)
+            cursor.setPosition(self._positions.to_qt(start))
             self.setTextCursor(cursor)
             self.ensureCursorVisible()
             self.entity_selected.emit(entity_id)
@@ -724,7 +796,7 @@ class EntityEditor(QTextEdit):
                 self._build_entity_context_menu(menu, entity_id, review)
                 # Position near the entity text
                 cursor = self.textCursor()
-                cursor.setPosition(start)
+                cursor.setPosition(self._positions.to_qt(start))
                 rect = self.cursorRect(cursor)
                 menu.exec(self.mapToGlobal(rect.bottomLeft()))
 

@@ -27,11 +27,12 @@ scratch editor: the action whose signal adds a ``PERSON``, its menu, and the
 action whose signal rejects a row.
 
 Preconditions are ``pytest.fail("PRE: ...")`` calls (``pre``), never
-``assert``, so a broken precondition is a red failure even under
-``xfail(strict=True, raises=AssertionError)``. In a marked case nothing that
-can raise anything but an ``AssertionError`` runs between its preconditions
-and its first ``assert``, which is the expected failure on the unfixed code;
-the finalization of a marked case runs only after that assertion has passed.
+``assert``, so a broken precondition is never read as a wrong position. At
+the tests-first commit (0f9cf91) the 48 cases that failed on the unfixed code
+(each file with a kind, the four wrong overlap cases, A-across, the two
+probes, M-every-kind and BR-) were marked ``xfail(strict=True,
+raises=AssertionError)``; each failed at its first ``assert``, and the
+finalization of such a case runs only after that assertion has passed.
 The editor's position map is read with ``getattr(editor, "_positions", None)``
 and taken as the identity when it is absent. Invented names only.
 """
@@ -94,15 +95,6 @@ WAIT_MS = 60000
 NAME = "Céliane Vaupré"
 OTHER = "Orlane Quistrel"
 E = "\U0001f600"
-
-ADD_OFF = "Story 23.1 tests first: a manual addition lands off the selection"
-GESTURE_OFF = "Story 23.1 tests first: a highlight or gesture lands off its name"
-OVERLAP_MIXED = "Story 23.1 tests first: the overlap test mixes positions"
-NO_MAP = "Story 23.1 tests first: the editor has no position map"
-
-
-def marked(reason: str) -> pytest.MarkDecorator:
-    return pytest.mark.xfail(strict=True, raises=AssertionError, reason=reason)
 
 
 def pre(condition: bool, message: str) -> None:
@@ -287,7 +279,7 @@ def _doc(label: str, filename: str, write: Writer, name: str, *kinds: str) -> Do
 
 
 # QA's 19 files, in QA's order (QA's label csv_bom_excel_utf8 is csv_bom here),
-# then the SM's three. A file with a kind is one of the 11 marked files.
+# then the SM's three. The 11 files with a kind failed on the unfixed code.
 DOCS = [
     _doc("codex_csv_crlf_exact", "suivi.csv", w_bytes(CODEX_CSV), NAME, CRLF),
     _doc("txt_crlf", "lettre.txt", w_bytes(TXT_CRLF.encode()), NAME),
@@ -481,21 +473,11 @@ OVERLAPS = [
         frozenset({BOM, CRLF, ASTRAL}),
     ),
 ]
-# The four overlap cases that are wrong on the base (Context 2)
-OVERLAP_WRONG = {
-    "ov_bom_crlf_overlap",
-    "ov_emoji_adjacent",
-    "ov_mixed_overlap",
-    "ov_mixed_adjacent",
-}
 
 
-def _params(docs: list[Doc], reason: str) -> list[Any]:
-    """One parameter per file; the files with a kind are marked."""
-    return [
-        pytest.param(doc, id=doc.label, marks=marked(reason) if doc.kinds else ())
-        for doc in docs
-    ]
+def _params(docs: list[Doc]) -> list[Any]:
+    """One parameter per file, named by its label."""
+    return [pytest.param(doc, id=doc.label) for doc in docs]
 
 
 # ---------------------------------------------------------------------------
@@ -966,7 +948,7 @@ def _highlights(editor: EntityEditor, state: Any) -> list[tuple[str, str]]:
 
 
 class TestManualAdd:
-    @pytest.mark.parametrize("doc", _params(DOCS, ADD_OFF))
+    @pytest.mark.parametrize("doc", _params(DOCS))
     def test_added_row_and_written_file(  # type: ignore[no-untyped-def]
         self, qtbot, main_window, tmp_path, monkeypatch, env, doc
     ) -> None:
@@ -978,7 +960,7 @@ class TestManualAdd:
         cursor = find_qt(review.editor, doc.name)
         pre(review.editor.document().find(doc.name, cursor).isNull(), "once in Qt")
         added = add_selection(review.editor, review.state, labels, cursor)
-        assert added == [(doc.name, [start, end])]  # expected failure
+        assert added == [(doc.name, [start, end])]
         raw = review.finalize()
         if doc.label == "txt_crlf":
             pre(
@@ -989,7 +971,6 @@ class TestManualAdd:
         assert written_parts(raw, text, start, end) == (True, True, pseudonym)
         pre(pseudonym is not None and doc.name.encode() not in pseudonym, "a pseudonym")
 
-    @pytest.mark.xfail(strict=True, raises=AssertionError, reason=ADD_OFF)
     def test_selection_across_crlf(  # type: ignore[no-untyped-def]
         self, qtbot, main_window, tmp_path, monkeypatch, env
     ) -> None:
@@ -1009,7 +990,7 @@ class TestManualAdd:
         cursor.setPosition(first.selectionStart())
         cursor.setPosition(last.selectionEnd(), QTextCursor.MoveMode.KeepAnchor)
         added = add_selection(review.editor, review.state, _labels(), cursor)
-        assert added == [("Vaupré\r\nMerci", [start, end])]  # expected failure
+        assert added == [("Vaupré\r\nMerci", [start, end])]
 
 
 # ---------------------------------------------------------------------------
@@ -1018,7 +999,7 @@ class TestManualAdd:
 
 
 class TestReviewGestures:
-    @pytest.mark.parametrize("doc", _params(DOCS, GESTURE_OFF))
+    @pytest.mark.parametrize("doc", _params(DOCS))
     def test_gestures_land_on_the_name(  # type: ignore[no-untyped-def]
         self, qtbot, main_window, tmp_path, monkeypatch, env, doc
     ) -> None:
@@ -1083,13 +1064,12 @@ class TestReviewGestures:
             editor.mapToGlobal(editor.cursorRect(at_name).bottomLeft())
         ]
         press(editor, Qt.Key.Key_Escape)
-        assert observed == expected  # expected failure
+        assert observed == expected
         raw = review.finalize()
         pseudonym = stored_pseudonym(review.db, doc.name)
         assert written_parts(raw, text, start, end) == (True, True, pseudonym)
         pre(pseudonym is not None and doc.name.encode() not in pseudonym, "a pseudonym")
 
-    @pytest.mark.xfail(strict=True, raises=AssertionError, reason=GESTURE_OFF)
     def test_probe_csv_reject(  # type: ignore[no-untyped-def]
         self, qtbot, main_window, tmp_path, monkeypatch, env
     ) -> None:
@@ -1121,9 +1101,8 @@ class TestReviewGestures:
             for r in state.get_all_entities()
             if before.get(r.entity_id) != r.state
         ]
-        assert (labels.reject in menu, changed) == (True, [NAME])  # expected failure
+        assert (labels.reject in menu, changed) == (True, [NAME])
 
-    @pytest.mark.xfail(strict=True, raises=AssertionError, reason=GESTURE_OFF)
     def test_probe_emoji_highlights(  # type: ignore[no-untyped-def]
         self, qtbot, main_window, tmp_path, monkeypatch, env
     ) -> None:
@@ -1142,9 +1121,7 @@ class TestReviewGestures:
         pre(kinds_of(review.text) == {ASTRAL}, "the review's text holds emoji")
         pairs = _highlights(review.editor, review.state)
         pre(len(pairs) == 2, "two highlights")
-        assert [qt for qt, _row in pairs] == [
-            row for _qt, row in pairs
-        ]  # expected failure
+        assert [qt for qt, _row in pairs] == [row for _qt, row in pairs]
 
 
 # ---------------------------------------------------------------------------
@@ -1155,14 +1132,7 @@ class TestReviewGestures:
 class TestOverlap:
     @pytest.mark.parametrize(
         "case",
-        [
-            pytest.param(
-                case,
-                id=case.label,
-                marks=marked(OVERLAP_MIXED) if case.label in OVERLAP_WRONG else (),
-            )
-            for case in OVERLAPS
-        ],
+        [pytest.param(case, id=case.label) for case in OVERLAPS],
     )
     def test_add_offered_only_off_found_names(  # type: ignore[no-untyped-def]
         self, qtbot, main_window, tmp_path, monkeypatch, env, case
@@ -1183,7 +1153,7 @@ class TestOverlap:
         QApplication.processEvents()
         click = find_qt(editor, "Contact").selectionStart()
         menu = context_menu_at(editor, click, [])
-        assert (labels.add in menu) == (case.expect == "offered")  # expected failure
+        assert (labels.add in menu) == (case.expect == "offered")
 
 
 # ---------------------------------------------------------------------------
@@ -1194,14 +1164,12 @@ MAP_FILES = [
     pytest.param(
         (doc.filename, doc.write, doc.kinds),
         id=doc.label,
-        marks=marked(NO_MAP) if doc.kinds else (),
     )
     for doc in DOCS
 ] + [
     pytest.param(
         (case.filename, w_bytes(case.data), case.kinds),
         id=case.label,
-        marks=marked(NO_MAP),
     )
     for case in OVERLAPS
 ]
@@ -1245,9 +1213,8 @@ class TestDocumentMap:
         review = _Single(qtbot, main_window, tmp_path, monkeypatch, filename, write)
         text = review.text
         pre(kinds_of(text) == kinds, f"the review's text holds {sorted(kinds)}")
-        assert map_check(review.editor, text) == ([], 0, True)  # expected failure
+        assert map_check(review.editor, text) == ([], 0, True)
 
-    @pytest.mark.xfail(strict=True, raises=AssertionError, reason=NO_MAP)
     def test_every_kind_of_character(  # type: ignore[no-untyped-def]
         self, qtbot, main_window, tmp_path, monkeypatch, env
     ) -> None:
@@ -1279,7 +1246,7 @@ class TestDocumentMap:
         pre(text.startswith("\ufeff"), "the review's text starts with U+FEFF")
         pre(text.count(NAME) == 1, "the name once in the review's text")
         pre(unicodedata.is_normalized("NFC", text), "the reader's text is composed")
-        assert map_check(review.editor, text) == ([], 0, True)  # expected failure
+        assert map_check(review.editor, text) == ([], 0, True)
         start = text.find(NAME)
         end = start + len(NAME)
         cursor = find_qt(review.editor, NAME)
@@ -1297,7 +1264,6 @@ class TestDocumentMap:
 
 
 class TestBatchReview:
-    @pytest.mark.xfail(strict=True, raises=AssertionError, reason=ADD_OFF)
     def test_batch_review_manual_add(  # type: ignore[no-untyped-def]
         self, qtbot, main_window, tmp_path, env
     ) -> None:
@@ -1318,7 +1284,7 @@ class TestBatchReview:
             start = text.find(NAME)
             end = start + len(NAME)
             added = add_selection(editor, state, labels, find_qt(editor, NAME))
-            assert added == [(NAME, [start, end])]  # expected failure
+            assert added == [(NAME, [start, end])]
             record["text"], record["span"] = text, (start, end)
             batch.vs.finalize_button.click()
 
