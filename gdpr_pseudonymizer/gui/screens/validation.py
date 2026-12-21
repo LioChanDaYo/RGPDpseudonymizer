@@ -1340,6 +1340,9 @@ class ValidationScreen(QWidget):
                         else ""
                     ),
                     temp_path=result.output_file,
+                    db_path=(
+                        self._detection_result.db_path if self._detection_result else ""
+                    ),
                 )
         self._main_window.navigate_to("results")
 

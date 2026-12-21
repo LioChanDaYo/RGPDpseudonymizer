@@ -510,6 +510,56 @@ def check_writable(
                     folder.rmdir()
 
 
+# Story 23.2: the SQLite files that hold the mapping database with it (the
+# database runs in WAL mode; data/database.py names them for its cleanup)
+DATABASE_SIDE_SUFFIXES = ("-wal", "-shm", "-journal")
+
+
+def check_not_database(file_path: str, db_path: str) -> None:
+    """Refuse an output that is the mapping database or one of its SQLite
+    side files (Story 23.2).
+
+    Called before ``check_writable``, which accepts the database (it opens
+    the existing file and closes it). "The same file": when both paths
+    exist, the same file on disk (``os.stat``: links, letter case on
+    Windows, ``..``); otherwise, the two paths fully resolved and
+    case-normalised. A side file is compared by its name next to the
+    database: it exists only while the database is open, so at check time
+    it is usually missing.
+
+    Raises:
+        FileProcessingError: if file_path is the database or a side file
+    """
+    if not db_path:
+        return
+    for target in (db_path, *(db_path + suffix for suffix in DATABASE_SIDE_SUFFIXES)):
+        if _same_file(file_path, target):
+            raise FileProcessingError(
+                f"Cannot write file {file_path}: it is part of the mapping "
+                "database, and writing the document there would destroy it. "
+                "Choose another output file."
+            )
+
+
+def _same_file(first: str, second: str) -> bool:
+    """True when the two paths name the same file (Story 23.2)."""
+    try:
+        first_stat, second_stat = os.stat(first), os.stat(second)
+    except OSError:
+        return _resolved(first) == _resolved(second)
+    # A file system without file numbers gives 0 for every file: compare
+    # the paths, never call every file the same
+    if first_stat.st_ino and second_stat.st_ino:
+        return os.path.samestat(first_stat, second_stat)
+    return _resolved(first) == _resolved(second)
+
+
+def _resolved(path: str) -> str:
+    """The path made absolute, its links and ``..`` resolved, and its letter
+    case normalised where the system ignores it (Windows)."""
+    return os.path.normcase(os.path.realpath(path))
+
+
 def _make_folders(
     folder: Path, made: list[tuple[Path, tuple[int, int]]], parents: bool = True
 ) -> None:
