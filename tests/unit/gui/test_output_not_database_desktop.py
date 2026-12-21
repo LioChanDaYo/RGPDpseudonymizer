@@ -74,7 +74,6 @@ from tests.unit.test_output_not_database import (
     LETTRE,
     PERSON,
     WINDOWS,
-    XFAIL_OUTPUT,
     YSALINE,
     FakeDetector,
     Lot,
@@ -84,12 +83,6 @@ from tests.unit.test_output_not_database import (
     _seed,
     _state,
     _text1,
-)
-
-XFAIL_SAVE = pytest.mark.xfail(
-    strict=True,
-    raises=AssertionError,
-    reason="Story 23.2 tests first: Enregistrer sous can overwrite the mapping database",
 )
 
 WAIT_SECONDS = 60
@@ -237,11 +230,9 @@ class TestDesktopBatch:
             [_success_row(lot.autre, 1), _failure_row(lot.lettre, message)]
         )
 
-    @XFAIL_OUTPUT
     def test_d_review(self, qapp: Any, tmp_path: Path) -> None:
         self._refused(qapp, tmp_path, review=True)
 
-    @XFAIL_OUTPUT
     def test_d_norev(self, qapp: Any, tmp_path: Path) -> None:
         self._refused(qapp, tmp_path, review=False)
 
@@ -431,7 +422,6 @@ class TestSaveAs:
     """« Enregistrer sous » to the database, another name of it, or its
     ``-wal`` file."""
 
-    @XFAIL_SAVE
     def test_s_db(
         self,
         qapp: Any,
@@ -443,7 +433,6 @@ class TestSaveAs:
         saved = Saved(qapp, qtbot, tmp_path, monkeypatch, gui_config)
         _save_refused(saved, str(saved.db))
 
-    @XFAIL_SAVE
     def test_s_wal(
         self,
         qapp: Any,
@@ -457,7 +446,6 @@ class TestSaveAs:
         _pre(not os.path.exists(target), "no -wal file (the database closed)")
         _save_refused(saved, target)
 
-    @XFAIL_SAVE
     def test_s_hardlink(
         self,
         qapp: Any,
@@ -473,7 +461,6 @@ class TestSaveAs:
         _save_refused(saved, str(link))
 
     @WINDOWS
-    @XFAIL_SAVE
     def test_s_case(
         self,
         qapp: Any,
@@ -488,7 +475,6 @@ class TestSaveAs:
         _save_refused(saved, str(target))
 
     @POSIX_LINK
-    @XFAIL_SAVE
     def test_s_symlink(
         self,
         qapp: Any,
@@ -503,7 +489,6 @@ class TestSaveAs:
         _pre(os.path.samefile(link, saved.db), "symbole.db is the database")
         _save_refused(saved, str(link))
 
-    @XFAIL_SAVE
     def test_s_english(
         self,
         qapp: Any,
@@ -518,7 +503,7 @@ class TestSaveAs:
 
 
 # ---------------------------------------------------------------------------
-# TestDesktopControls (DK-, unmarked)
+# TestDesktopControls (DK-, the controls)
 # ---------------------------------------------------------------------------
 
 

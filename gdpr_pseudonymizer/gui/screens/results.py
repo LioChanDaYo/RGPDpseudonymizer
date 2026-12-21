@@ -22,11 +22,13 @@ from PySide6.QtWidgets import (
     QWidget,
 )
 
+from gdpr_pseudonymizer.exceptions import FileProcessingError
 from gdpr_pseudonymizer.gui.accessibility.focus_manager import setup_focus_order_results
 from gdpr_pseudonymizer.gui.config import add_recent_file, save_gui_config
 from gdpr_pseudonymizer.gui.i18n import qarg
 from gdpr_pseudonymizer.gui.widgets.step_indicator import StepMode
 from gdpr_pseudonymizer.gui.widgets.toast import Toast
+from gdpr_pseudonymizer.utils.file_handler import check_not_database
 from gdpr_pseudonymizer.utils.logger import get_logger
 
 if TYPE_CHECKING:
@@ -51,6 +53,8 @@ class ResultsScreen(QWidget):
         self._main_window = main_window
         self._original_path = ""
         self._temp_path = ""
+        # Story 23.2: the mapping database the document was processed with
+        self._db_path = ""
 
         self._build_ui()
 
@@ -160,6 +164,7 @@ class ResultsScreen(QWidget):
         entity_mappings: list[tuple[str, str]],
         original_path: str,
         temp_path: str,
+        db_path: str = "",
     ) -> None:
         """Display processing results.
 
@@ -169,9 +174,12 @@ class ResultsScreen(QWidget):
             entity_mappings: List of (pseudonym_full, entity_type) for highlighting.
             original_path: Original file path.
             temp_path: Temporary output file path.
+            db_path: The mapping database used for this document, which
+                « Enregistrer sous » refuses (Story 23.2).
         """
         self._original_path = original_path
         self._temp_path = temp_path
+        self._db_path = db_path
 
         # Update entity summary
         counts = result.entity_type_counts
@@ -284,6 +292,23 @@ class ResultsScreen(QWidget):
         )
 
         if not filepath:
+            return
+
+        # Story 23.2: never the mapping database, before the copy; the
+        # temporary output is kept, so the user can choose another name
+        try:
+            check_not_database(filepath, self._db_path)
+        except FileProcessingError:
+            logger.warning("document_save_refused_database")
+            Toast.show_message(
+                self.tr(
+                    "Ce fichier fait partie de votre base de correspondances : "
+                    "enregistrer le document à sa place la détruirait. "
+                    "Choisissez un autre nom de fichier."
+                ),
+                self._main_window,
+                duration_ms=8000,
+            )
             return
 
         try:

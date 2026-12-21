@@ -1764,6 +1764,11 @@ or click to open</translation>
         <translation>Error while saving.</translation>
     </message>
     <message>
+        <location filename="../screens/results.py" line="304"/>
+        <source>Ce fichier fait partie de votre base de correspondances : enregistrer le document à sa place la détruirait. Choisissez un autre nom de fichier.</source>
+        <translation>This file is part of your mapping database: saving the document in its place would destroy it. Choose another file name.</translation>
+    </message>
+    <message>
         <location filename="../screens/results.py" line="96"/>
         <source>Affiche le contenu du document après pseudonymisation avec les entités surlignées</source>
         <translation>Displays the document&apos;s content after pseudonymization, with the entities highlighted</translation>

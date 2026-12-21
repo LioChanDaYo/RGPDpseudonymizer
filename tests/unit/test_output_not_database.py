@@ -21,7 +21,7 @@ Story 21.1's harness (``test_check_output_first.py``): Typer's runner, a
 stand-in detector that finds the invented names. Each database starts with
 an ordinary first run (two mappings, one success row). The database's state
 is read as values (``_state``), never as an uncaught error, and the check is
-read with ``getattr``, so every marked case fails at its first assertion on
+read with ``getattr``, so each refusal case failed at its first assertion on
 the base whatever the base did to the database. Text 1 is the message of
 ``check_not_database`` (``TestCheck`` compares it with the approved words).
 Preconditions call ``pytest.fail("PRE: ...")``, never ``assert``. Invented
@@ -85,16 +85,6 @@ from tests.unit.test_check_output_first import (  # noqa: F401 - _settings: auto
 WINDOWS = pytest.mark.skipif(
     sys.platform != "win32",
     reason="letter case, junctions and a -shm written while open: Windows only",
-)
-XFAIL_OUTPUT = pytest.mark.xfail(
-    strict=True,
-    raises=AssertionError,
-    reason="Story 23.2 tests first: the output can be the mapping database",
-)
-XFAIL_CHECK = pytest.mark.xfail(
-    strict=True,
-    raises=AssertionError,
-    reason="Story 23.2 tests first: no shared check refuses the mapping database",
 )
 
 PERSON = "PERSON"
@@ -398,7 +388,7 @@ def _process_refused(case: Case, output: str, db_arg: str | None = None) -> None
 
 
 # ---------------------------------------------------------------------------
-# TestProcess (P-, 16 marked)
+# TestProcess (P-, 16 cases)
 # ---------------------------------------------------------------------------
 
 
@@ -406,12 +396,10 @@ class TestProcess:
     """``gdpr-pseudo process`` whose ``-o`` is the database or one of its
     names."""
 
-    @XFAIL_OUTPUT
     def test_p_db(self, tmp_path: Path) -> None:
         case = _case(tmp_path)
         _process_refused(case, str(case.db))
 
-    @XFAIL_OUTPUT
     def test_p_default(self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
         # No --db: the database is the config's default, mappings.db in the
         # current folder
@@ -424,37 +412,31 @@ class TestProcess:
         )
         _process_refused(case, "mappings.db", db_arg="")
 
-    @XFAIL_OUTPUT
     def test_p_csv(self, tmp_path: Path) -> None:
         case = _case(tmp_path, tabular=True)
         _process_refused(case, str(case.db))
 
-    @XFAIL_OUTPUT
     def test_p_wal(self, tmp_path: Path) -> None:
         case = _case(tmp_path)
         _process_refused(case, str(case.db) + "-wal")
 
-    @XFAIL_OUTPUT
     def test_p_journal(self, tmp_path: Path) -> None:
         case = _case(tmp_path)
         _process_refused(case, str(case.db) + "-journal")
 
     @WINDOWS
-    @XFAIL_OUTPUT
     def test_p_shm(self, tmp_path: Path) -> None:
         # Windows only: elsewhere SQLite maps -shm into memory, and writing
         # over it on the base may stop the process (Decisions Recorded)
         case = _case(tmp_path)
         _process_refused(case, str(case.db) + "-shm")
 
-    @XFAIL_OUTPUT
     def test_p_wal_rel(self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
         case = _case(tmp_path)
         monkeypatch.chdir(case.folder)
         _process_refused(case, "mappings.db-wal")
 
     @WINDOWS
-    @XFAIL_OUTPUT
     def test_p_wal_case(self, tmp_path: Path) -> None:
         case = _case(tmp_path)
         output = str(case.folder / "MAPPINGS.DB-WAL")
@@ -464,7 +446,6 @@ class TestProcess:
         )
         _process_refused(case, output)
 
-    @XFAIL_OUTPUT
     def test_p_hardlink(self, tmp_path: Path) -> None:
         case = _case(tmp_path)
         link = case.folder / "lien.db"
@@ -473,7 +454,6 @@ class TestProcess:
         _process_refused(case, str(link))
 
     @POSIX_LINK
-    @XFAIL_OUTPUT
     def test_p_symlink(self, tmp_path: Path) -> None:
         case = _case(tmp_path)
         link = case.folder / "symbole.db"
@@ -482,7 +462,6 @@ class TestProcess:
         _process_refused(case, str(link))
 
     @WINDOWS
-    @XFAIL_OUTPUT
     def test_p_junction(self, tmp_path: Path, request: pytest.FixtureRequest) -> None:
         case = _case(tmp_path)
         junction = tmp_path / "jonction"
@@ -492,7 +471,6 @@ class TestProcess:
         _process_refused(case, str(output))
 
     @WINDOWS
-    @XFAIL_OUTPUT
     def test_p_junction_wal(
         self, tmp_path: Path, request: pytest.FixtureRequest
     ) -> None:
@@ -508,21 +486,18 @@ class TestProcess:
         _process_refused(case, str(output))
 
     @WINDOWS
-    @XFAIL_OUTPUT
     def test_p_case(self, tmp_path: Path) -> None:
         case = _case(tmp_path)
         output = case.folder / "MAPPINGS.DB"
         _pre(os.path.samefile(output, case.db), "MAPPINGS.DB is the database")
         _process_refused(case, str(output))
 
-    @XFAIL_OUTPUT
     def test_p_rel(self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
         case = _case(tmp_path)
         monkeypatch.chdir(case.folder)
         _pre(os.path.samefile("mappings.db", case.db), "mappings.db is the database")
         _process_refused(case, "mappings.db")
 
-    @XFAIL_OUTPUT
     def test_p_dotdot(self, tmp_path: Path) -> None:
         case = _case(tmp_path)
         (case.folder / "sous").mkdir()
@@ -530,7 +505,6 @@ class TestProcess:
         _pre(os.path.samefile(output, case.db), "sous/../mappings.db is the database")
         _process_refused(case, str(output))
 
-    @XFAIL_OUTPUT
     def test_p_new_db(self, tmp_path: Path) -> None:
         # --db neuve.db -o neuve.db, no database yet: the command line makes
         # it, then the output is refused; it holds the failure row only
@@ -561,7 +535,7 @@ class TestProcess:
 
 
 # ---------------------------------------------------------------------------
-# TestBatch (B-, 2 marked)
+# TestBatch (B-, 2 cases)
 # ---------------------------------------------------------------------------
 
 
@@ -648,17 +622,15 @@ class TestBatch:
             f"{_pseudonym(after, YSALINE)} est venue."
         )
 
-    @XFAIL_OUTPUT
     def test_b_seq(self, tmp_path: Path) -> None:
         self._refused(tmp_path, workers=1)
 
-    @XFAIL_OUTPUT
     def test_b_par(self, tmp_path: Path) -> None:
         self._refused(tmp_path, workers=2)
 
 
 # ---------------------------------------------------------------------------
-# TestCheck (C-, 21 marked)
+# TestCheck (C-, 21 cases)
 # ---------------------------------------------------------------------------
 
 
@@ -695,11 +667,9 @@ class TestCheck:
 
     # Refused, Text 1 naming the path as given
 
-    @XFAIL_CHECK
     def test_c_db(self, base: Path) -> None:
         assert _outcome(str(base), str(base)) == _refused_as(str(base))
 
-    @XFAIL_CHECK
     @pytest.mark.parametrize("suffix", SIDE_FILES, ids=["wal", "shm", "journal"])
     def test_c_side_file(self, base: Path, suffix: str) -> None:
         # C-wal, C-shm, C-journal: the side file absent (the database closed)
@@ -707,7 +677,6 @@ class TestCheck:
         _pre(not os.path.exists(output), f"no {suffix} file")
         assert _outcome(output, str(base)) == _refused_as(output)
 
-    @XFAIL_CHECK
     @pytest.mark.parametrize("suffix", ["-wal", "-shm"], ids=["wal", "shm"])
     def test_c_side_file_open(self, base: Path, suffix: str) -> None:
         # C-wal-open, C-shm-open: the database open (and read), so its side
@@ -719,32 +688,27 @@ class TestCheck:
             found = _outcome(output, str(base))
         assert found == _refused_as(output)
 
-    @XFAIL_CHECK
     def test_c_hardlink(self, base: Path) -> None:
         link = base.parent / "lien.db"
         os.link(base, link)
         _pre(os.path.samefile(link, base), "lien.db is the database")
         assert _outcome(str(link), str(base)) == _refused_as(str(link))
 
-    @XFAIL_CHECK
     def test_c_rel(self, base: Path, monkeypatch: pytest.MonkeyPatch) -> None:
         monkeypatch.chdir(base.parent)
         assert _outcome("mappings.db", str(base)) == _refused_as("mappings.db")
 
-    @XFAIL_CHECK
     def test_c_dotdot(self, base: Path) -> None:
         (base.parent / "sous").mkdir()
         output = str(base.parent / "sous" / ".." / "mappings.db")
         _pre(os.path.samefile(output, base), "sous/../mappings.db is the database")
         assert _outcome(output, str(base)) == _refused_as(output)
 
-    @XFAIL_CHECK
     def test_c_wal_rel(self, base: Path, monkeypatch: pytest.MonkeyPatch) -> None:
         monkeypatch.chdir(base.parent)
         assert _outcome("mappings.db-wal", str(base)) == _refused_as("mappings.db-wal")
 
     @POSIX_LINK
-    @XFAIL_CHECK
     def test_c_symlink(self, base: Path) -> None:
         link = base.parent / "symbole.db"
         os.symlink(base, link)
@@ -752,38 +716,32 @@ class TestCheck:
         assert _outcome(str(link), str(base)) == _refused_as(str(link))
 
     @WINDOWS
-    @XFAIL_CHECK
     def test_c_case(self, base: Path) -> None:
         output = str(base.parent / "MAPPINGS.DB")
         _pre(os.path.samefile(output, base), "MAPPINGS.DB is the database")
         assert _outcome(output, str(base)) == _refused_as(output)
 
     @WINDOWS
-    @XFAIL_CHECK
     def test_c_wal_case(self, base: Path) -> None:
         output = str(base.parent / "MAPPINGS.DB-WAL")
         assert _outcome(output, str(base)) == _refused_as(output)
 
     # Accepted
 
-    @XFAIL_CHECK
     def test_c_new(self, base: Path) -> None:
         output = str(base.parent / "sortie.txt")
         _pre(not os.path.exists(output), "a new name")
         assert _outcome(output, str(base)) == "accepted"
 
-    @XFAIL_CHECK
     def test_c_other(self, base: Path) -> None:
         other = base.parent / "autre.txt"
         other.write_text(AUTRE, encoding="utf-8")
         _pre(not os.path.samefile(other, base), "another file")
         assert _outcome(str(other), str(base)) == "accepted"
 
-    @XFAIL_CHECK
     def test_c_folder(self, base: Path) -> None:
         assert _outcome(str(base.parent), str(base)) == "accepted"
 
-    @XFAIL_CHECK
     @pytest.mark.parametrize(
         "name",
         ["mappings.db.txt", "mappings.db-walx", "mappings.dbwal"],
@@ -792,7 +750,6 @@ class TestCheck:
     def test_c_near(self, base: Path, name: str) -> None:
         assert _outcome(str(base.parent / name), str(base)) == "accepted"
 
-    @XFAIL_CHECK
     def test_c_other_db(self, base: Path, tmp_path: Path) -> None:
         # Another database's side-file name
         other = tmp_path / "autre"
@@ -801,13 +758,12 @@ class TestCheck:
         output = str(other / "mappings.db-wal")
         assert _outcome(output, str(base)) == "accepted"
 
-    @XFAIL_CHECK
     def test_c_no_db(self, base: Path) -> None:
         assert _outcome(str(base), "") == "accepted"
 
 
 # ---------------------------------------------------------------------------
-# TestControls (K-, unmarked)
+# TestControls (K-, the controls)
 # ---------------------------------------------------------------------------
 
 
