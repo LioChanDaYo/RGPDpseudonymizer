@@ -1055,3 +1055,92 @@ class TestDanglingLinks:
         assert (case.folder / "cible.txt").read_text(encoding="utf-8") == (
             f"{_pseudonym(after, CELIANE)} signe."
         )
+
+
+# ---------------------------------------------------------------------------
+# TestDatabaseSpellings (N-, Codex review 2's P1; Windows only)
+# ---------------------------------------------------------------------------
+
+# The database named with Windows' other spellings (--db)
+DB_SPELLINGS = ("dot", "space", "ext", "unc")
+XFAIL_DB = pytest.mark.xfail(
+    strict=True,
+    raises=AssertionError,
+    reason="Story 23.2 tests first: the side files follow the database name as given",
+)
+# dot and space fail on the head (the side files built from the name as
+# given); \\?\ and the admin share already lead to the same folder and name
+DB_KINDS = [
+    pytest.param("dot", marks=XFAIL_DB),
+    pytest.param("space", marks=XFAIL_DB),
+    "ext",
+    "unc",
+]
+# --db with \\?\ cannot be opened by the database layer at all (« unable to
+# open database file »): not a database a user can work with, so not run
+# through the command line
+DB_KINDS_CLI = [
+    pytest.param("dot", marks=XFAIL_DB),
+    pytest.param("space", marks=XFAIL_DB),
+    "unc",
+]
+
+
+@WINDOWS
+class TestDatabaseSpellings:
+    """``--db`` in another spelling of the database: its side files are the
+    ones SQLite opens, next to the database as Windows opens it."""
+
+    @pytest.mark.parametrize("suffix", SIDE_FILES, ids=["wal", "shm", "journal"])
+    @pytest.mark.parametrize("kind", DB_KINDS)
+    def test_n_check_side_file(self, base: Path, kind: str, suffix: str) -> None:
+        output = str(base) + suffix
+        _pre(not os.path.exists(output), f"no {suffix} file")
+        assert _outcome(output, _spelled(kind, str(base))) == _refused_as(output)
+
+    @pytest.mark.parametrize("kind", DB_SPELLINGS)
+    def test_n_check_db(self, base: Path, kind: str) -> None:
+        # The database file itself, under every spelling of --db
+        assert _outcome(str(base), _spelled(kind, str(base))) == _refused_as(str(base))
+
+    @pytest.mark.parametrize(
+        "name",
+        ["mappings.db-wal.txt", "mappings.db.-walx", "mappings.dbwal"],
+        ids=["wal-txt", "dot-walx", "dbwal"],
+    )
+    @pytest.mark.parametrize("kind", ["dot", "space"])
+    def test_n_check_near(self, base: Path, kind: str, name: str) -> None:
+        # Control: other files next to the database
+        output = str(base.parent / name)
+        assert _outcome(output, _spelled(kind, str(base))) == "accepted"
+
+    @pytest.mark.parametrize("suffix", SIDE_FILES, ids=["wal", "shm", "journal"])
+    @pytest.mark.parametrize("kind", DB_KINDS_CLI)
+    def test_n_process_side_file(self, tmp_path: Path, kind: str, suffix: str) -> None:
+        # Codex's example: --db C:\...\mappings.db. -o C:\...\mappings.db-wal
+        case = _case(tmp_path)
+        _process_refused(
+            case, str(case.db) + suffix, db_arg=_spelled(kind, str(case.db))
+        )
+
+    @pytest.mark.parametrize("kind", ["dot", "space"])
+    def test_n_process_near(self, tmp_path: Path, kind: str) -> None:
+        # Control: a file whose name only looks like a side file is written
+        case = _case(tmp_path)
+        output = case.folder / "mappings.db-wal.txt"
+        run = _cli(
+            [
+                "process",
+                str(case.source),
+                "--db",
+                _spelled(kind, str(case.db)),
+                "-o",
+                str(output),
+            ]
+        )
+        after = _state(case.db)
+
+        assert (run.exit_code, _error_lines(run), run.exception) == (0, [], None)
+        assert output.read_text(encoding="utf-8") == (
+            f"{_pseudonym(after, CELIANE)} signe."
+        )
