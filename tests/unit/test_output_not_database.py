@@ -934,3 +934,137 @@ class TestPosixNames:
     )
     def test_x_check_other_file(self, base: Path, name: str) -> None:
         assert _outcome(str(base.parent / name), str(base)) == "accepted"
+
+
+# ---------------------------------------------------------------------------
+# TestDanglingLinks (L-, Codex review 1's P1; Linux and macOS)
+# ---------------------------------------------------------------------------
+
+XFAIL_LINK = pytest.mark.xfail(
+    strict=True,
+    raises=AssertionError,
+    reason="Story 23.2 tests first: a link to a missing side file passes the check",
+)
+
+
+def _dangling(link: Path, target: str) -> None:
+    """A symbolic link ``link`` to ``target`` (relative to the link's folder
+    unless absolute), which does not exist."""
+    os.symlink(target, link)
+    _pre(
+        os.path.islink(link) and os.readlink(link) == target,
+        f"{link.name} is a link to {target}",
+    )
+    _pre(not os.path.exists(link), f"{link.name} leads nowhere yet")
+
+
+@POSIX_LINK
+class TestDanglingLinks:
+    """An output that is a symbolic link to a database file not there yet."""
+
+    # The check itself
+
+    @XFAIL_LINK
+    @pytest.mark.parametrize("suffix", SIDE_FILES, ids=["wal", "shm", "journal"])
+    def test_l_check_side_file(self, base: Path, suffix: str) -> None:
+        # Codex's example: ln -s mappings.db-wal output.txt
+        link = base.parent / "sortie.txt"
+        _dangling(link, "mappings.db" + suffix)
+        assert _outcome(str(link), str(base)) == _refused_as(str(link))
+
+    @XFAIL_LINK
+    def test_l_check_new_db(self, tmp_path: Path) -> None:
+        folder = tmp_path / "cas"
+        folder.mkdir()
+        db = folder / "neuve.db"
+        link = folder / "sortie.txt"
+        _dangling(link, str(db))
+        assert _outcome(str(link), str(db)) == _refused_as(str(link))
+
+    @XFAIL_LINK
+    def test_l_check_chain(self, base: Path) -> None:
+        # sortie.txt -> lien.txt -> mappings.db-wal
+        _dangling(base.parent / "lien.txt", "mappings.db-wal")
+        link = base.parent / "sortie.txt"
+        _dangling(link, "lien.txt")
+        assert _outcome(str(link), str(base)) == _refused_as(str(link))
+
+    @XFAIL_LINK
+    def test_l_check_absolute_target(self, base: Path) -> None:
+        link = base.parent / "sortie.txt"
+        _dangling(link, str(base) + "-wal")
+        assert _outcome(str(link), str(base)) == _refused_as(str(link))
+
+    @XFAIL_LINK
+    def test_l_check_relative_target_elsewhere(self, base: Path) -> None:
+        # The target is relative to the link's own folder: sous/../
+        (base.parent / "sous").mkdir()
+        link = base.parent / "sous" / "sortie.txt"
+        _dangling(link, os.path.join("..", "mappings.db-wal"))
+        assert _outcome(str(link), str(base)) == _refused_as(str(link))
+
+    def test_l_check_unrelated(self, base: Path) -> None:
+        # Control: a link to another missing file
+        link = base.parent / "sortie.txt"
+        _dangling(link, "cible.txt")
+        assert _outcome(str(link), str(base)) == "accepted"
+
+    # The command line
+
+    @XFAIL_LINK
+    @pytest.mark.parametrize("suffix", ["-wal", "-journal"], ids=["wal", "journal"])
+    def test_l_process_side_file(self, tmp_path: Path, suffix: str) -> None:
+        # -shm is left to the check: SQLite maps it into memory here
+        case = _case(tmp_path)
+        link = case.folder / "sortie.txt"
+        _dangling(link, "mappings.db" + suffix)
+        _process_refused(case, str(link))
+
+    @XFAIL_LINK
+    def test_l_process_chain(self, tmp_path: Path) -> None:
+        case = _case(tmp_path)
+        _dangling(case.folder / "lien.txt", "mappings.db-wal")
+        link = case.folder / "sortie.txt"
+        _dangling(link, "lien.txt")
+        _process_refused(case, str(link))
+
+    def test_l_process_new_db(self, tmp_path: Path) -> None:
+        # --db neuve.db with -o a link to it: the command line makes the
+        # database before the check, so the link then leads to it (refused
+        # already before Codex review 1)
+        folder = tmp_path / "cas"
+        folder.mkdir()
+        db = folder / "neuve.db"
+        source = folder / "lettre.txt"
+        source.write_text(LETTRE, encoding="utf-8")
+        link = folder / "sortie.txt"
+        _dangling(link, str(db))
+        run = _cli(["process", str(source), "--db", str(db), "-o", str(link)])
+        message = _cleaned(TEXT1.format(path=str(link)))
+
+        assert (run.exit_code, _error_lines(run), run.keys, run.exception) == (
+            1,
+            [f"Error: {message}"],
+            0,
+            None,
+        )
+        assert _state(db) == {
+            "integrity": "ok",
+            "opens": True,
+            "mappings": [],
+            "operations": [_failure_row(source, message)],
+        }
+
+    def test_l_process_unrelated(self, tmp_path: Path) -> None:
+        # Control: a link to another missing file is written through
+        case = _case(tmp_path)
+        link = case.folder / "sortie.txt"
+        _dangling(link, "cible.txt")
+        run = _cli(["process", str(case.source), "--db", str(case.db), "-o", str(link)])
+        after = _state(case.db)
+
+        assert (run.exit_code, _error_lines(run), run.exception) == (0, [], None)
+        assert (os.path.islink(link), os.readlink(link)) == (True, "cible.txt")
+        assert (case.folder / "cible.txt").read_text(encoding="utf-8") == (
+            f"{_pseudonym(after, CELIANE)} signe."
+        )

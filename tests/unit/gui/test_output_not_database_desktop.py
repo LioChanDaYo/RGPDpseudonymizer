@@ -76,12 +76,15 @@ from tests.unit.test_output_not_database import (
     CELIANE,
     LETTRE,
     PERSON,
+    SIDE_FILES,
     WIN_SPELLINGS,
     WINDOWS,
+    XFAIL_LINK,
     YSALINE,
     FakeDetector,
     Lot,
     _by_file,
+    _dangling,
     _pre,
     _pseudonym,
     _seed,
@@ -534,6 +537,25 @@ class TestSaveAs:
         # QA's REL-232-01: Windows' other spellings of the -wal file
         saved = Saved(qapp, qtbot, tmp_path, monkeypatch, gui_config)
         _save_refused(saved, _spelled(kind, str(saved.db) + "-wal"))
+
+    @POSIX_LINK
+    @XFAIL_LINK
+    @pytest.mark.parametrize("suffix", SIDE_FILES, ids=["wal", "shm", "journal"])
+    def test_s_link_side_file(
+        self,
+        qapp: Any,
+        qtbot: Any,
+        tmp_path: Path,
+        monkeypatch: pytest.MonkeyPatch,
+        gui_config: dict[str, Any],
+        suffix: str,
+    ) -> None:
+        # Codex review 1: « Enregistrer sous » to a link to a side file not
+        # there yet (the database is closed here)
+        saved = Saved(qapp, qtbot, tmp_path, monkeypatch, gui_config)
+        link = saved.folder / "sortie.txt"
+        _dangling(link, "mappings.db" + suffix)
+        _save_refused(saved, str(link))
 
     def test_s_refusal_saves_no_config(
         self,
