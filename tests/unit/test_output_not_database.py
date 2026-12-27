@@ -842,11 +842,6 @@ POSIX = pytest.mark.skipif(
 # REL-232-01): a trailing dot, a trailing space, the \\?\ prefix, the admin
 # share \\localhost\<drive>$, the default stream ::$DATA
 WIN_SPELLINGS = ("dot", "space", "ext", "unc", "ads")
-XFAIL_SPELLING = pytest.mark.xfail(
-    strict=True,
-    raises=AssertionError,
-    reason="Story 23.2 tests first: Windows spellings of a side file pass the check",
-)
 
 
 def _unc(path: str) -> str:
@@ -877,7 +872,6 @@ def _spelled(kind: str, path: str) -> str:
 class TestWindowsSpellings:
     """Windows' other spellings of the database and of its side files."""
 
-    @XFAIL_SPELLING
     @pytest.mark.parametrize("kind", WIN_SPELLINGS)
     def test_w_process_wal(self, tmp_path: Path, kind: str) -> None:
         case = _case(tmp_path)
@@ -888,7 +882,6 @@ class TestWindowsSpellings:
         case = _case(tmp_path)
         _process_refused(case, _spelled(kind, str(case.db)))
 
-    @XFAIL_SPELLING
     @pytest.mark.parametrize("suffix", SIDE_FILES, ids=["wal", "shm", "journal"])
     @pytest.mark.parametrize("kind", WIN_SPELLINGS)
     def test_w_check_side_file(self, base: Path, kind: str, suffix: str) -> None:
@@ -896,7 +889,6 @@ class TestWindowsSpellings:
         _pre(not os.path.exists(str(base) + suffix), f"no {suffix} file")
         assert _outcome(output, str(base)) == _refused_as(output)
 
-    @XFAIL_SPELLING
     @pytest.mark.parametrize("kind", WIN_SPELLINGS)
     def test_w_check_new_db(self, tmp_path: Path, kind: str) -> None:
         # The database not there yet (--db neuve.db -o neuve.db)

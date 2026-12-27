@@ -522,10 +522,10 @@ def check_not_database(file_path: str, db_path: str) -> None:
     Called before ``check_writable``, which accepts the database (it opens
     the existing file and closes it). "The same file": when both paths
     exist, the same file on disk (``os.stat``: links, letter case on
-    Windows, ``..``); otherwise, the two paths fully resolved and
-    case-normalised. A side file is compared by its name next to the
-    database: it exists only while the database is open, so at check time
-    it is usually missing.
+    Windows, ``..``); otherwise, the same folder on disk and the same file
+    name as the system opens it (``_opened_name``). A side file is compared
+    by its name next to the database: it exists only while the database is
+    open, so at check time it is usually missing.
 
     Raises:
         FileProcessingError: if file_path is the database or a side file
@@ -546,12 +546,45 @@ def _same_file(first: str, second: str) -> bool:
     try:
         first_stat, second_stat = os.stat(first), os.stat(second)
     except OSError:
-        return _resolved(first) == _resolved(second)
+        # One is not there (a side file while the database is closed, a
+        # database not made yet): the same folder and the same name, so
+        # every spelling Windows opens as that file is caught (QA's
+        # REL-232-01: a trailing dot or space, \\?\, \\localhost\C$, ::$DATA)
+        return _same_folder(first, second) and (
+            _opened_name(first) == _opened_name(second)
+        )
     # A file system without file numbers gives 0 for every file: compare
     # the paths, never call every file the same
     if first_stat.st_ino and second_stat.st_ino:
         return os.path.samestat(first_stat, second_stat)
     return _resolved(first) == _resolved(second)
+
+
+def _same_folder(first: str, second: str) -> bool:
+    """True when the folders of the two paths are the same folder on disk
+    (Story 23.2); their resolved paths when one is missing or has no file
+    number."""
+    first_folder = os.path.dirname(first) or os.curdir
+    second_folder = os.path.dirname(second) or os.curdir
+    try:
+        first_stat = os.stat(first_folder)
+        second_stat = os.stat(second_folder)
+    except OSError:
+        return _resolved(first_folder) == _resolved(second_folder)
+    if first_stat.st_ino and second_stat.st_ino:
+        return os.path.samestat(first_stat, second_stat)
+    return _resolved(first_folder) == _resolved(second_folder)
+
+
+def _opened_name(path: str) -> str:
+    """The file name as the system opens it (Story 23.2): on Windows without
+    a stream name (``name::$DATA``) and without the trailing dots and spaces
+    Windows drops; its letter case normalised where the system ignores it.
+    Elsewhere a dot, a space or a colon is part of the name."""
+    name = os.path.basename(path)
+    if os.name == "nt":
+        name = name.split(":", 1)[0].rstrip(". ")
+    return os.path.normcase(name)
 
 
 def _resolved(path: str) -> str:

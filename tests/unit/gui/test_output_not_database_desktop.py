@@ -78,7 +78,6 @@ from tests.unit.test_output_not_database import (
     PERSON,
     WIN_SPELLINGS,
     WINDOWS,
-    XFAIL_SPELLING,
     YSALINE,
     FakeDetector,
     Lot,
@@ -522,7 +521,6 @@ class TestSaveAs:
         _save_refused(saved, str(saved.db), english=True)
 
     @WINDOWS
-    @XFAIL_SPELLING
     @pytest.mark.parametrize("kind", WIN_SPELLINGS)
     def test_s_wal_spelled(
         self,
