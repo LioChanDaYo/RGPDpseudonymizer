@@ -1063,27 +1063,11 @@ class TestDanglingLinks:
 
 # The database named with Windows' other spellings (--db)
 DB_SPELLINGS = ("dot", "space", "ext", "unc")
-XFAIL_DB = pytest.mark.xfail(
-    strict=True,
-    raises=AssertionError,
-    reason="Story 23.2 tests first: the side files follow the database name as given",
-)
-# dot and space fail on the head (the side files built from the name as
-# given); \\?\ and the admin share already lead to the same folder and name
-DB_KINDS = [
-    pytest.param("dot", marks=XFAIL_DB),
-    pytest.param("space", marks=XFAIL_DB),
-    "ext",
-    "unc",
-]
+DB_KINDS = list(DB_SPELLINGS)
 # --db with \\?\ cannot be opened by the database layer at all (« unable to
 # open database file »): not a database a user can work with, so not run
 # through the command line
-DB_KINDS_CLI = [
-    pytest.param("dot", marks=XFAIL_DB),
-    pytest.param("space", marks=XFAIL_DB),
-    "unc",
-]
+DB_KINDS_CLI = ["dot", "space", "unc"]
 
 
 @WINDOWS

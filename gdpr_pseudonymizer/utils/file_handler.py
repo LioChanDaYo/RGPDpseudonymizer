@@ -524,7 +524,8 @@ def check_not_database(file_path: str, db_path: str) -> None:
     exist, the same file on disk (``os.stat``: links, letter case on
     Windows, ``..``); otherwise, the same folder on disk and the same file
     name as the system opens it (``_opened_name``). A side file is compared
-    by its name next to the database: it exists only while the database is
+    by its name next to the database (named after the database as the
+    system opens it, ``_opened_path``): it exists only while the database is
     open, so at check time it is usually missing.
 
     Raises:
@@ -532,7 +533,13 @@ def check_not_database(file_path: str, db_path: str) -> None:
     """
     if not db_path:
         return
-    for target in (db_path, *(db_path + suffix for suffix in DATABASE_SIDE_SUFFIXES)):
+    # The side files SQLite opens are named after the database as the system
+    # opens it (on Windows, `mappings.db.` opens `mappings.db` and uses
+    # `mappings.db-wal`); the names after the database as given are kept
+    # too (Codex review 2)
+    bases = dict.fromkeys((db_path, _opened_path(db_path)))
+    sides = (base + suffix for base in bases for suffix in DATABASE_SIDE_SUFFIXES)
+    for target in (db_path, *sides):
         if _same_file(file_path, target):
             raise FileProcessingError(
                 f"Cannot write file {file_path}: it is part of the mapping "
@@ -605,8 +612,25 @@ def _opened_name(path: str) -> str:
     Elsewhere a dot, a space or a colon is part of the name."""
     name = os.path.basename(path)
     if os.name == "nt":
-        name = name.split(":", 1)[0].rstrip(". ")
+        name = _windows_name(name)
     return os.path.normcase(name)
+
+
+def _opened_path(path: str) -> str:
+    """``path`` with its file name as the system opens it (Story 23.2, Codex
+    review 2): on Windows without a stream name and without the trailing
+    dots and spaces Windows drops; elsewhere unchanged."""
+    if os.name != "nt":
+        return path
+    folder, name = os.path.split(path)
+    return os.path.join(folder, _windows_name(name)) if name else path
+
+
+def _windows_name(name: str) -> str:
+    """A file name as Windows opens it: cut at its first ``:`` (a stream,
+    ``name::$DATA`` or named) and without trailing dots and spaces
+    (Story 23.2)."""
+    return name.split(":", 1)[0].rstrip(". ")
 
 
 def _resolved(path: str) -> str:
