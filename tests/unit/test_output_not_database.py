@@ -828,3 +828,117 @@ class TestControls:
             f"{_pseudonym(after, YSALINE)} est venue.",
             f"{_pseudonym(after, CELIANE)} signe.",
         ]
+
+
+# ---------------------------------------------------------------------------
+# TestWindowsSpellings (W-, QA's REL-232-01) and TestPosixNames
+# ---------------------------------------------------------------------------
+
+POSIX = pytest.mark.skipif(
+    sys.platform == "win32",
+    reason="a trailing dot or space, or a colon, is part of a file name outside Windows",
+)
+# The spellings Windows takes as the same file when it opens it (QA's
+# REL-232-01): a trailing dot, a trailing space, the \\?\ prefix, the admin
+# share \\localhost\<drive>$, the default stream ::$DATA
+WIN_SPELLINGS = ("dot", "space", "ext", "unc", "ads")
+XFAIL_SPELLING = pytest.mark.xfail(
+    strict=True,
+    raises=AssertionError,
+    reason="Story 23.2 tests first: Windows spellings of a side file pass the check",
+)
+
+
+def _unc(path: str) -> str:
+    """``path`` through the admin share: ``\\\\localhost\\C$\\...``."""
+    drive, rest = os.path.splitdrive(path)
+    return "\\\\localhost\\" + drive[0] + "$" + rest
+
+
+def _spelled(kind: str, path: str) -> str:
+    """``path`` in one of Windows' other spellings of it."""
+    if kind == "dot":
+        return path + "."
+    if kind == "space":
+        return path + " "
+    if kind == "ext":
+        return "\\\\?\\" + path
+    if kind == "unc":
+        folder = _unc(os.path.dirname(path))
+        if not os.path.isdir(folder):
+            pytest.skip(f"the admin share is not reachable here: {folder}")
+        return _unc(path)
+    if kind == "ads":
+        return path + "::$DATA"
+    raise ValueError(kind)
+
+
+@WINDOWS
+class TestWindowsSpellings:
+    """Windows' other spellings of the database and of its side files."""
+
+    @XFAIL_SPELLING
+    @pytest.mark.parametrize("kind", WIN_SPELLINGS)
+    def test_w_process_wal(self, tmp_path: Path, kind: str) -> None:
+        case = _case(tmp_path)
+        _process_refused(case, _spelled(kind, str(case.db) + "-wal"))
+
+    @pytest.mark.parametrize("kind", WIN_SPELLINGS)
+    def test_w_process_db(self, tmp_path: Path, kind: str) -> None:
+        case = _case(tmp_path)
+        _process_refused(case, _spelled(kind, str(case.db)))
+
+    @XFAIL_SPELLING
+    @pytest.mark.parametrize("suffix", SIDE_FILES, ids=["wal", "shm", "journal"])
+    @pytest.mark.parametrize("kind", WIN_SPELLINGS)
+    def test_w_check_side_file(self, base: Path, kind: str, suffix: str) -> None:
+        output = _spelled(kind, str(base) + suffix)
+        _pre(not os.path.exists(str(base) + suffix), f"no {suffix} file")
+        assert _outcome(output, str(base)) == _refused_as(output)
+
+    @XFAIL_SPELLING
+    @pytest.mark.parametrize("kind", WIN_SPELLINGS)
+    def test_w_check_new_db(self, tmp_path: Path, kind: str) -> None:
+        # The database not there yet (--db neuve.db -o neuve.db)
+        folder = tmp_path / "cas"
+        folder.mkdir()
+        db = folder / "neuve.db"
+        output = _spelled(kind, str(db))
+        _pre(not db.exists(), "no database yet")
+        assert _outcome(output, str(db)) == _refused_as(output)
+
+    @pytest.mark.parametrize("kind", WIN_SPELLINGS)
+    def test_w_check_other_folder(self, base: Path, tmp_path: Path, kind: str) -> None:
+        # Control: the same spellings of another database's side file
+        other = tmp_path / "autre"
+        other.mkdir()
+        init_database(str(other / "mappings.db"), PASSPHRASE)
+        output = _spelled(kind, str(other / "mappings.db") + "-wal")
+        assert _outcome(output, str(base)) == "accepted"
+
+    @pytest.mark.parametrize(
+        "name",
+        [
+            "mappings.db-wal.txt",
+            "mappings.db-wal.x",
+            "mappings.db-walx ",
+            "lien.db-wal",
+        ],
+        ids=["wal-txt", "wal-dot-x", "walx-space", "other-stem"],
+    )
+    def test_w_check_near(self, base: Path, name: str) -> None:
+        # Control: names that stay other files once Windows has normalised them
+        assert _outcome(str(base.parent / name), str(base)) == "accepted"
+
+
+@POSIX
+class TestPosixNames:
+    """Outside Windows these names are other files: they are written."""
+
+    @pytest.mark.parametrize(
+        "name",
+        ["mappings.db-wal.", "mappings.db-wal ", "mappings.db-wal::$DATA"],
+        ids=["dot", "space", "ads"],
+    )
+    def test_x_check_other_file(self, base: Path, name: str) -> None:
+        assert _outcome(str(base.parent / name), str(base)) == "accepted"

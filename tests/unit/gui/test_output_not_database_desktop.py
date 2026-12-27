@@ -26,6 +26,8 @@ model.
 from __future__ import annotations
 
 import inspect
+import json
+import logging
 import os
 import random
 import secrets
@@ -44,6 +46,7 @@ from pytestqt.exceptions import TimeoutError as QtWaitTimeout
 
 from gdpr_pseudonymizer.core.document_processor import DocumentProcessor
 from gdpr_pseudonymizer.gui.main_window import MainWindow
+from gdpr_pseudonymizer.gui.screens import results as results_module
 from gdpr_pseudonymizer.gui.screens.results import ResultsScreen
 from gdpr_pseudonymizer.gui.widgets.confirm_dialog import ConfirmDialog
 from gdpr_pseudonymizer.gui.widgets.toast import Toast
@@ -73,7 +76,9 @@ from tests.unit.test_output_not_database import (
     CELIANE,
     LETTRE,
     PERSON,
+    WIN_SPELLINGS,
     WINDOWS,
+    XFAIL_SPELLING,
     YSALINE,
     FakeDetector,
     Lot,
@@ -81,6 +86,7 @@ from tests.unit.test_output_not_database import (
     _pre,
     _pseudonym,
     _seed,
+    _spelled,
     _state,
     _text1,
 )
@@ -418,6 +424,20 @@ def _save_refused(saved: Saved, target: str, *, english: bool = False) -> None:
     ) == ([(_success(english), 3000)], [str(second)], saved.temp_bytes)
 
 
+def _log_events(caplog: pytest.LogCaptureFixture) -> list[tuple[str, list[str]]]:
+    """(event, its other keys) of each JSON log line of the case, in order."""
+    found: list[tuple[str, list[str]]] = []
+    for record in caplog.records:
+        try:
+            data = json.loads(record.getMessage())
+        except ValueError:
+            continue
+        if isinstance(data, dict) and "event" in data:
+            others = set(data) - {"event", "logger", "level", "timestamp"}
+            found.append((str(data["event"]), sorted(others)))
+    return found
+
+
 class TestSaveAs:
     """« Enregistrer sous » to the database, another name of it, or its
     ``-wal`` file."""
@@ -500,6 +520,82 @@ class TestSaveAs:
         # The English app (en.qm): Text 2's English in the toast
         saved = Saved(qapp, qtbot, tmp_path, monkeypatch, gui_config, english=True)
         _save_refused(saved, str(saved.db), english=True)
+
+    @WINDOWS
+    @XFAIL_SPELLING
+    @pytest.mark.parametrize("kind", WIN_SPELLINGS)
+    def test_s_wal_spelled(
+        self,
+        qapp: Any,
+        qtbot: Any,
+        tmp_path: Path,
+        monkeypatch: pytest.MonkeyPatch,
+        gui_config: dict[str, Any],
+        kind: str,
+    ) -> None:
+        # QA's REL-232-01: Windows' other spellings of the -wal file
+        saved = Saved(qapp, qtbot, tmp_path, monkeypatch, gui_config)
+        _save_refused(saved, _spelled(kind, str(saved.db) + "-wal"))
+
+    def test_s_refusal_saves_no_config(
+        self,
+        qapp: Any,
+        qtbot: Any,
+        tmp_path: Path,
+        monkeypatch: pytest.MonkeyPatch,
+        gui_config: dict[str, Any],
+    ) -> None:
+        # QA's QM6: a refused « Enregistrer sous » saves no settings (a
+        # saved document does, once)
+        saved = Saved(qapp, qtbot, tmp_path, monkeypatch, gui_config)
+        calls: list[str] = []
+        monkeypatch.setattr(
+            results_module, "save_gui_config", lambda config: calls.append("saved")
+        )
+        saved.save(str(saved.db))
+        refused = list(calls)
+        saved.save(str(saved.folder / "lettre_sortie.txt"))
+
+        assert (refused, calls) == ([], ["saved"])
+
+    def test_s_refusal_logs_no_path(
+        self,
+        qapp: Any,
+        qtbot: Any,
+        tmp_path: Path,
+        monkeypatch: pytest.MonkeyPatch,
+        gui_config: dict[str, Any],
+        caplog: pytest.LogCaptureFixture,
+    ) -> None:
+        # QA's QM7: the refusal's log line holds no path
+        saved = Saved(qapp, qtbot, tmp_path, monkeypatch, gui_config)
+        caplog.set_level(logging.INFO, logger=results_module.__name__)
+        caplog.clear()
+        saved.save(str(saved.db))
+        saved.save(str(saved.folder / "lettre_sortie.txt"))
+        events = _log_events(caplog)
+        _pre(
+            [event for event, _ in events].count("document_saved") == 1,
+            f"the log reaches caplog: {events!r}",
+        )
+
+        assert [
+            (event, keys)
+            for event, keys in events
+            if event == "document_save_refused_database"
+        ] == [("document_save_refused_database", [])]
+        assert [
+            record.getMessage()
+            for record in caplog.records
+            if any(
+                spelling in record.getMessage()
+                for spelling in (
+                    str(saved.db),
+                    saved.db.as_posix(),
+                    json.dumps(str(saved.db))[1:-1],
+                )
+            )
+        ] == []
 
 
 # ---------------------------------------------------------------------------
