@@ -940,12 +940,6 @@ class TestPosixNames:
 # TestDanglingLinks (L-, Codex review 1's P1; Linux and macOS)
 # ---------------------------------------------------------------------------
 
-XFAIL_LINK = pytest.mark.xfail(
-    strict=True,
-    raises=AssertionError,
-    reason="Story 23.2 tests first: a link to a missing side file passes the check",
-)
-
 
 def _dangling(link: Path, target: str) -> None:
     """A symbolic link ``link`` to ``target`` (relative to the link's folder
@@ -964,7 +958,6 @@ class TestDanglingLinks:
 
     # The check itself
 
-    @XFAIL_LINK
     @pytest.mark.parametrize("suffix", SIDE_FILES, ids=["wal", "shm", "journal"])
     def test_l_check_side_file(self, base: Path, suffix: str) -> None:
         # Codex's example: ln -s mappings.db-wal output.txt
@@ -972,7 +965,6 @@ class TestDanglingLinks:
         _dangling(link, "mappings.db" + suffix)
         assert _outcome(str(link), str(base)) == _refused_as(str(link))
 
-    @XFAIL_LINK
     def test_l_check_new_db(self, tmp_path: Path) -> None:
         folder = tmp_path / "cas"
         folder.mkdir()
@@ -981,7 +973,6 @@ class TestDanglingLinks:
         _dangling(link, str(db))
         assert _outcome(str(link), str(db)) == _refused_as(str(link))
 
-    @XFAIL_LINK
     def test_l_check_chain(self, base: Path) -> None:
         # sortie.txt -> lien.txt -> mappings.db-wal
         _dangling(base.parent / "lien.txt", "mappings.db-wal")
@@ -989,13 +980,11 @@ class TestDanglingLinks:
         _dangling(link, "lien.txt")
         assert _outcome(str(link), str(base)) == _refused_as(str(link))
 
-    @XFAIL_LINK
     def test_l_check_absolute_target(self, base: Path) -> None:
         link = base.parent / "sortie.txt"
         _dangling(link, str(base) + "-wal")
         assert _outcome(str(link), str(base)) == _refused_as(str(link))
 
-    @XFAIL_LINK
     def test_l_check_relative_target_elsewhere(self, base: Path) -> None:
         # The target is relative to the link's own folder: sous/../
         (base.parent / "sous").mkdir()
@@ -1011,7 +1000,6 @@ class TestDanglingLinks:
 
     # The command line
 
-    @XFAIL_LINK
     @pytest.mark.parametrize("suffix", ["-wal", "-journal"], ids=["wal", "journal"])
     def test_l_process_side_file(self, tmp_path: Path, suffix: str) -> None:
         # -shm is left to the check: SQLite maps it into memory here
@@ -1020,7 +1008,6 @@ class TestDanglingLinks:
         _dangling(link, "mappings.db" + suffix)
         _process_refused(case, str(link))
 
-    @XFAIL_LINK
     def test_l_process_chain(self, tmp_path: Path) -> None:
         case = _case(tmp_path)
         _dangling(case.folder / "lien.txt", "mappings.db-wal")

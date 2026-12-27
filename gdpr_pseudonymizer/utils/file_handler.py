@@ -549,7 +549,9 @@ def _same_file(first: str, second: str) -> bool:
         # One is not there (a side file while the database is closed, a
         # database not made yet): the same folder and the same name, so
         # every spelling Windows opens as that file is caught (QA's
-        # REL-232-01: a trailing dot or space, \\?\, \\localhost\C$, ::$DATA)
+        # REL-232-01: a trailing dot or space, \\?\, \\localhost\C$, ::$DATA),
+        # a symbolic link compared by where it leads (Codex review 1)
+        first, second = _link_target(first), _link_target(second)
         return _same_folder(first, second) and (
             _opened_name(first) == _opened_name(second)
         )
@@ -558,6 +560,26 @@ def _same_file(first: str, second: str) -> bool:
     if first_stat.st_ino and second_stat.st_ino:
         return os.path.samestat(first_stat, second_stat)
     return _resolved(first) == _resolved(second)
+
+
+# Story 23.2: links followed before giving up (Linux's own limit, ELOOP)
+_MAX_LINKS = 40
+
+
+def _link_target(path: str) -> str:
+    """Where ``path`` leads when it is a symbolic link, through a chain of
+    links, the last target possibly missing (Story 23.2, Codex review 1); a
+    relative target is taken from the link's own folder. ``path`` itself
+    when it is no link."""
+    for _ in range(_MAX_LINKS):
+        if not os.path.islink(path):
+            return path
+        try:
+            target = os.readlink(path)
+        except OSError:
+            return path
+        path = os.path.join(os.path.dirname(path), target)
+    return path
 
 
 def _same_folder(first: str, second: str) -> bool:

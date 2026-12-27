@@ -79,7 +79,6 @@ from tests.unit.test_output_not_database import (
     SIDE_FILES,
     WIN_SPELLINGS,
     WINDOWS,
-    XFAIL_LINK,
     YSALINE,
     FakeDetector,
     Lot,
@@ -539,7 +538,6 @@ class TestSaveAs:
         _save_refused(saved, _spelled(kind, str(saved.db) + "-wal"))
 
     @POSIX_LINK
-    @XFAIL_LINK
     @pytest.mark.parametrize("suffix", SIDE_FILES, ids=["wal", "shm", "journal"])
     def test_s_link_side_file(
         self,
