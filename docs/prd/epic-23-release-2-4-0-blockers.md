@@ -7,6 +7,7 @@
 A read-only Codex release review of main `655e3c0` (everything since v2.3.2) returned NO-SHIP with these two P0s. QA then reproduced both with the real code.
 - **Story 23.1** maps positions between the desktop editor and the document text in both directions, so the name added is the one selected, and the highlights, clicks and tooltips land on their names.
 - **Story 23.2** refuses an output that is the mapping database. On the command line and in the desktop batch the refusal comes before the review and before anything is saved; in « Enregistrer sous » it comes before the copy.
+- **Story 23.3** (added by the orchestrator, 2026-12-20) refuses the mapping database in two other writers measured destroying it, `list-mappings --export` and the desktop « Exporter les entités », with Story 23.2's check (its entry below).
 
 **Target Release:** v2.4.0, the release under review (main `655e3c0` plus this epic). No tag and no PyPI release without Lionel's explicit go.
 
@@ -20,7 +21,7 @@ A read-only Codex release review of main `655e3c0` (everything since v2.3.2) ret
 
 ## Scope Rule
 
-Two stories, in this order.
+Two stories, in this order, then Story 23.3 (added by the orchestrator, 2026-12-20; its entry under Stories).
 
 **Story 23.1: a name added by hand in the desktop app is the one written.**
 - One mapping in the editor (`gui/widgets/entity_editor.py`) converts positions between Qt's document and the review's Python text, in both directions. It covers the three differences QA measured: a leading byte order mark (BOM), `\r\n` inside the text, and characters outside the Basic Multilingual Plane (BMP), such as emoji.
@@ -232,6 +233,21 @@ QA saw no change to a written file through these displays. `_selection_overlaps_
 - Story 19's singular rule: the new texts hold no count.
 - Story 18.1's output encoding: Proposal 1 holds no character outside cp1252.
 
+### Story 23.3: Other Writers Can Never Overwrite the Mapping Database
+
+**Why (the orchestrator, 2026-12-20, on Story 23.2's SM's Question 1):** two other writers were measured destroying the database. Those are real user steps with the same harm as fault 2, so they are fixed before v2.4.0, in this story. They stay out of Story 23.2.
+
+**Measured by Story 23.2's SM on `d4271a7`** (Windows, Python 3.11.9, PySide6 6.8.3; `C:\Users\devea\Documents\GitHub\rgpd-analysis\r232\sm\`, `logs\sig_base.txt` lines 30 to 32, `work\fin2_base\results.json`; each database valid before, with two mappings):
+- **`gdpr-pseudo list-mappings --export mappings.db`** (`cli/commands/list_mappings.py:161-162` → `:288`, `open("w")`; case `x_list_export`): the database is replaced by the CSV export, 381 bytes starting « entity_type,full », no longer a database. The command prints « ✓ Exported 2 mappings to …mappings.db » and exits 0.
+- **Desktop « Base de correspondances » › « Exporter les entités »** (`gui/screens/database.py:1037-1052` → `gui/workers/database_worker.py:455`, `open("w")`; case `x_desk_export`): measured at the worker, given the database's path, not through the save dialog. The database is replaced by the CSV, 211 bytes, no longer a database.
+- **`gdpr-pseudo export mappings.db`** (the audit log; `cli/commands/export.py:108-115`; case `x_export_audit`): refused by its extension check (« Output format '.db' is not supported. »), exit 1, the database intact.
+
+**Not measured yet; Story 23.3 measures them:**
+- the desktop batch « Exporter le rapport » (`gui/screens/batch.py:1333-1388`, `write_text`);
+- `gdpr-pseudo export` onto a database whose name ends in `.json` or `.csv`, which its extension check lets through.
+
+**Scope:** each writer that a user can point at the database refuses it before writing, with Story 23.2's `check_not_database` (`utils/file_handler.py`). Each refusal needs its own words (an export or a report, not "the document"), so new texts, each to Lionel word for word, French ones one at a time. Story 23.3 starts from main after Story 23.2's merge.
+
 ---
 
 ## Acceptance (epic level)
@@ -319,12 +335,13 @@ No other question goes to Lionel. The points with a conventional answer are take
 - **Story 23.1 touches** `gui/widgets/entity_editor.py`, possibly `gui/screens/validation.py`, and `CHANGELOG.md`.
 - **Story 23.2 touches** `utils/file_handler.py`, `core/document_processor.py`, `gui/workers/batch_worker.py`, `gui/screens/results.py`, the code that hands the results screen its database path (possibly `gui/screens/validation.py`), the `.ts`/`.qm` files and `CHANGELOG.md`.
 - **Files shared by the two stories:** possibly `gui/screens/validation.py`, and `CHANGELOG.md` `[Unreleased]`. Story 23.2 starts from main after Story 23.1's merge.
+- **Story 23.3** comes after Story 23.2 (the orchestrator, 2026-12-20). It reuses Story 23.2's check, so it starts from main after Story 23.2's merge.
 
 ---
 
 ## Release
 
-Both stories land on main with their CHANGELOG `[Unreleased]` entries, and v2.4.0 ships after them and after Lionel's hand checks: this epic's, and Story 22.1's, which is still open. No tag and no PyPI release without Lionel's explicit go.
+The epic's stories land on main with their CHANGELOG `[Unreleased]` entries, and v2.4.0 ships after them and after Lionel's hand checks: this epic's, and Story 22.1's, which is still open. No tag and no PyPI release without Lionel's explicit go.
 
 ---
 
@@ -357,6 +374,7 @@ Both stories land on main with their CHANGELOG `[Unreleased]` entries, and v2.4.
 
 - [ ] Story 23.1 merged: a name added by hand is the one written for a BOM, `\r\n` in a cell and characters outside the BMP; highlights, clicks, the right-click menu, tooltips and navigation on their names; the 11 controls unchanged; CHANGELOG `[Unreleased]` approved by Lionel
 - [ ] Story 23.2 merged: an output that is the database, a link to it or one of its side files refused on `process`, `batch`, the desktop batch and « Enregistrer sous », with Proposals 1 and 2 as Lionel approved them; the database intact; CHANGELOG `[Unreleased]` approved by Lionel
+- [ ] Story 23.3 merged (its entry under Stories), with its texts as Lionel approved them
 - [ ] Open Question 1 answered by Lionel and done as he chose
 - [ ] Each story: tests first, QA, read-only Codex review under the stopping rule (at most two), full CI green, no accuracy run
 - [ ] Before the release: Lionel's hand check of both stories passes

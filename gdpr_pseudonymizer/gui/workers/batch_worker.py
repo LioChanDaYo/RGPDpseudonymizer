@@ -417,6 +417,7 @@ class BatchWorker(QRunnable):
         from gdpr_pseudonymizer.core.document_processor import ProcessingResult
         from gdpr_pseudonymizer.utils.file_handler import (
             SPREADSHEET_SUFFIXES,
+            check_not_database,
             check_writable,
             read_file,
         )
@@ -459,6 +460,9 @@ class BatchWorker(QRunnable):
         # keeps « FileProcessingError: … » (after detection, so the failure
         # row names the model, as today)
         try:
+            # Story 23.2: the mapping database first (check_writable
+            # accepts it)
+            check_not_database(str(output_file), self._db_path)
             check_writable(str(output_file))
         except Exception as e:
             return processor._handle_processing_error(

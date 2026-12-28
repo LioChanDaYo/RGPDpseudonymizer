@@ -59,6 +59,7 @@ from gdpr_pseudonymizer.pseudonym.assignment_engine import (
 from gdpr_pseudonymizer.pseudonym.gender_detector import GenderDetector
 from gdpr_pseudonymizer.pseudonym.library_manager import LibraryBasedPseudonymManager
 from gdpr_pseudonymizer.utils.file_handler import (
+    check_not_database,
     check_writable,
     get_file_extension,
     read_file,
@@ -2306,6 +2307,9 @@ class DocumentProcessor:
             # Story 21.1: the output is checked before the review and before
             # anything is saved; a refusal ends here with the writer's message
             # (after detection, so the failure row names the model, as today)
+            # Story 23.2: an output that is the mapping database is refused
+            # first (check_writable accepts it)
+            check_not_database(output_path, self.db_path)
             check_writable(output_path)
             with open_database(self.db_path, self.passphrase) as db_session:
                 ctx = self._init_processing_context(db_session)
@@ -2394,6 +2398,9 @@ class DocumentProcessor:
             # detection, so the failure row names the model, as today)
             from gdpr_pseudonymizer.utils.tabular_writer import check_tabular_output
 
+            # Story 23.2: an output that is the mapping database is refused
+            # first (check_tabular_output accepts it)
+            check_not_database(output_path, self.db_path)
             check_tabular_output(output_path)
 
             # For tabular files, build a flat text representation for validation display

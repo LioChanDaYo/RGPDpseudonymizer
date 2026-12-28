@@ -510,6 +510,135 @@ def check_writable(
                     folder.rmdir()
 
 
+# Story 23.2: the SQLite files that hold the mapping database with it (the
+# database runs in WAL mode; data/database.py names them for its cleanup)
+DATABASE_SIDE_SUFFIXES = ("-wal", "-shm", "-journal")
+
+
+def check_not_database(file_path: str, db_path: str) -> None:
+    """Refuse an output that is the mapping database or one of its SQLite
+    side files (Story 23.2).
+
+    Called before ``check_writable``, which accepts the database (it opens
+    the existing file and closes it). "The same file": when both paths
+    exist, the same file on disk (``os.stat``: links, letter case on
+    Windows, ``..``); otherwise, the same folder on disk and the same file
+    name as the system opens it (``_opened_name``). A side file is compared
+    by its name next to the database (named after the database as the
+    system opens it, ``_opened_path``): it exists only while the database is
+    open, so at check time it is usually missing.
+
+    Raises:
+        FileProcessingError: if file_path is the database or a side file
+    """
+    if not db_path:
+        return
+    # The side files SQLite opens are named after the database as the system
+    # opens it (on Windows, `mappings.db.` opens `mappings.db` and uses
+    # `mappings.db-wal`); the names after the database as given are kept
+    # too (Codex review 2)
+    bases = dict.fromkeys((db_path, _opened_path(db_path)))
+    sides = (base + suffix for base in bases for suffix in DATABASE_SIDE_SUFFIXES)
+    for target in (db_path, *sides):
+        if _same_file(file_path, target):
+            raise FileProcessingError(
+                f"Cannot write file {file_path}: it is part of the mapping "
+                "database, and writing the document there would destroy it. "
+                "Choose another output file."
+            )
+
+
+def _same_file(first: str, second: str) -> bool:
+    """True when the two paths name the same file (Story 23.2)."""
+    try:
+        first_stat, second_stat = os.stat(first), os.stat(second)
+    except OSError:
+        # One is not there (a side file while the database is closed, a
+        # database not made yet): the same folder and the same name, so
+        # every spelling Windows opens as that file is caught (QA's
+        # REL-232-01: a trailing dot or space, \\?\, \\localhost\C$, ::$DATA),
+        # a symbolic link compared by where it leads (Codex review 1)
+        first, second = _link_target(first), _link_target(second)
+        return _same_folder(first, second) and (
+            _opened_name(first) == _opened_name(second)
+        )
+    # A file system without file numbers gives 0 for every file: compare
+    # the paths, never call every file the same
+    if first_stat.st_ino and second_stat.st_ino:
+        return os.path.samestat(first_stat, second_stat)
+    return _resolved(first) == _resolved(second)
+
+
+# Story 23.2: links followed before giving up (Linux's own limit, ELOOP)
+_MAX_LINKS = 40
+
+
+def _link_target(path: str) -> str:
+    """Where ``path`` leads when it is a symbolic link, through a chain of
+    links, the last target possibly missing (Story 23.2, Codex review 1); a
+    relative target is taken from the link's own folder. ``path`` itself
+    when it is no link."""
+    for _ in range(_MAX_LINKS):
+        if not os.path.islink(path):
+            return path
+        try:
+            target = os.readlink(path)
+        except OSError:
+            return path
+        path = os.path.join(os.path.dirname(path), target)
+    return path
+
+
+def _same_folder(first: str, second: str) -> bool:
+    """True when the folders of the two paths are the same folder on disk
+    (Story 23.2); their resolved paths when one is missing or has no file
+    number."""
+    first_folder = os.path.dirname(first) or os.curdir
+    second_folder = os.path.dirname(second) or os.curdir
+    try:
+        first_stat = os.stat(first_folder)
+        second_stat = os.stat(second_folder)
+    except OSError:
+        return _resolved(first_folder) == _resolved(second_folder)
+    if first_stat.st_ino and second_stat.st_ino:
+        return os.path.samestat(first_stat, second_stat)
+    return _resolved(first_folder) == _resolved(second_folder)
+
+
+def _opened_name(path: str) -> str:
+    """The file name as the system opens it (Story 23.2): on Windows without
+    a stream name (``name::$DATA``) and without the trailing dots and spaces
+    Windows drops; its letter case normalised where the system ignores it.
+    Elsewhere a dot, a space or a colon is part of the name."""
+    name = os.path.basename(path)
+    if os.name == "nt":
+        name = _windows_name(name)
+    return os.path.normcase(name)
+
+
+def _opened_path(path: str) -> str:
+    """``path`` with its file name as the system opens it (Story 23.2, Codex
+    review 2): on Windows without a stream name and without the trailing
+    dots and spaces Windows drops; elsewhere unchanged."""
+    if os.name != "nt":
+        return path
+    folder, name = os.path.split(path)
+    return os.path.join(folder, _windows_name(name)) if name else path
+
+
+def _windows_name(name: str) -> str:
+    """A file name as Windows opens it: cut at its first ``:`` (a stream,
+    ``name::$DATA`` or named) and without trailing dots and spaces
+    (Story 23.2)."""
+    return name.split(":", 1)[0].rstrip(". ")
+
+
+def _resolved(path: str) -> str:
+    """The path made absolute, its links and ``..`` resolved, and its letter
+    case normalised where the system ignores it (Windows)."""
+    return os.path.normcase(os.path.realpath(path))
+
+
 def _make_folders(
     folder: Path, made: list[tuple[Path, tuple[int, int]]], parents: bool = True
 ) -> None:
