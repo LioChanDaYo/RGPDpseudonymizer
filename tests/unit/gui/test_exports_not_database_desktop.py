@@ -404,6 +404,30 @@ def _entities_refused(
     )
 
 
+def _stale(entities: Entities) -> Path:
+    """After ``mappings.db``, a failed opening of ``autre.db`` (made with
+    another passphrase: « Phrase secrète incorrecte. »): the screen still
+    shows mappings.db's names, its database path names autre.db. Returns
+    autre.db."""
+    autre = entities.folder / "autre.db"
+    init_database(str(autre), OTHER_PASSPHRASE)
+    entities.window.cached_passphrase = None
+    entities.open(autre, PASSPHRASE, cached=False)
+    entities.wait(
+        lambda: entities.screen._current_worker is None, "the failed load ended"
+    )
+    _pre(
+        (
+            entities.screen._db_path,
+            len(entities.screen._entities),
+            entities.screen._export_btn.isEnabled(),
+        )
+        == (str(autre), 2, True),
+        "the screen shows mappings.db's names under autre.db's path",
+    )
+    return autre
+
+
 class TestEntitiesExport:
     """« Exporter les entités » onto the database, another name of it or
     one of its side files."""
@@ -462,23 +486,36 @@ class TestEntitiesExport:
         # the screen still shows mappings.db's names, and its database path
         # names autre.db: the export onto mappings.db is refused all the same
         entities = Entities(qapp, qtbot, tmp_path, monkeypatch, gui_config)
-        autre = entities.folder / "autre.db"
-        init_database(str(autre), OTHER_PASSPHRASE)
-        entities.window.cached_passphrase = None
-        entities.open(autre, PASSPHRASE, cached=False)
-        entities.wait(
-            lambda: entities.screen._current_worker is None, "the failed load ended"
-        )
-        _pre(
-            (
-                entities.screen._db_path,
-                len(entities.screen._entities),
-                entities.screen._export_btn.isEnabled(),
-            )
-            == (str(autre), 2, True),
-            "the screen shows mappings.db's names under autre.db's path",
-        )
+        _stale(entities)
         _entities_refused(entities, Target(str(entities.db), None))
+
+    def test_de_stale_other(
+        self,
+        qapp: Any,
+        qtbot: Any,
+        tmp_path: Path,
+        monkeypatch: pytest.MonkeyPatch,
+        gui_config: dict[str, Any],
+    ) -> None:
+        # TEST-233-01 (QA's d_stale_other): the same state, the export onto
+        # autre.db itself, the database last opened: refused, autre.db kept
+        entities = Entities(qapp, qtbot, tmp_path, monkeypatch, gui_config)
+        autre = _stale(entities)
+        autre_bytes = autre.read_bytes()
+        before = _state(entities.db)
+        db_bytes = entities.db.read_bytes()
+        toasts, started = entities.export(str(autre))
+
+        assert (toasts, started, _bytes(autre) == autre_bytes) == (
+            [(_text2(DATABASE, False), 8000)],
+            [],
+            True,
+        )
+        assert (entities.db.read_bytes() == db_bytes, _state(entities.db)) == (
+            True,
+            before,
+        )
+        assert entities.usable() == (True, True, True)
 
     def test_de_english(
         self,
