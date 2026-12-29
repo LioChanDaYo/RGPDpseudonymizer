@@ -65,7 +65,6 @@ from tests.unit.test_check_output_first import (  # noqa: F401 - _settings: auto
 from tests.unit.test_exports_not_database import (
     _ALL_LEGS,
     _WINDOWS_ONLY,
-    TESTS_FIRST,
     WINDOWS,
     Target,
     _bytes,
@@ -424,7 +423,6 @@ class TestEntitiesExport:
         target = _target(kind, entities.folder, entities.db, request)
         _entities_refused(entities, target)
 
-    @TESTS_FIRST
     def test_de_open(
         self,
         qapp: Any,
@@ -437,7 +435,6 @@ class TestEntitiesExport:
         entities = Entities(qapp, qtbot, tmp_path, monkeypatch, gui_config)
         _entities_refused(entities, Target(str(entities.db), None), hold=True)
 
-    @TESTS_FIRST
     @WINDOWS
     def test_de_open_wal(
         self,
@@ -453,7 +450,6 @@ class TestEntitiesExport:
             entities, Target(str(entities.db) + "-wal", "-wal"), hold=True
         )
 
-    @TESTS_FIRST
     def test_de_stale(
         self,
         qapp: Any,
@@ -484,7 +480,6 @@ class TestEntitiesExport:
         )
         _entities_refused(entities, Target(str(entities.db), None))
 
-    @TESTS_FIRST
     def test_de_english(
         self,
         qapp: Any,
@@ -539,7 +534,6 @@ class TestReportExport:
         target = _target(kind, report.folder, report.db, request)
         _report_refused(report, target)
 
-    @TESTS_FIRST
     @WINDOWS
     def test_br_open_wal(
         self,
@@ -553,7 +547,6 @@ class TestReportExport:
         report = Report(qapp, qtbot, tmp_path, monkeypatch, gui_config)
         _report_refused(report, Target(str(report.db) + "-wal", "-wal"), hold=True)
 
-    @TESTS_FIRST
     def test_br_english(
         self,
         qapp: Any,

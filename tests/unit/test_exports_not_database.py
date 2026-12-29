@@ -74,12 +74,6 @@ from tests.unit.test_output_not_database import (
     _text1,
 )
 
-# The marker of the cases that fail before the fix (removed with the fix)
-TESTS_FIRST = pytest.mark.xfail(
-    strict=True,
-    raises=AssertionError,
-    reason="Story 23.3 tests first: an export can overwrite the mapping database",
-)
 FILE_ERROR = "File Error"
 FORMAT_ERROR = "Invalid Output Format"
 
@@ -217,15 +211,12 @@ _WINDOWS_ONLY = (
 
 
 def _kinds(all_legs: Sequence[str], windows_only: Sequence[str]) -> list[Any]:
-    """``pytest.param`` per kind, each marked tests first; the symbolic link
-    on Linux and macOS only, the Windows ones on Windows only."""
+    """``pytest.param`` per kind: the symbolic link on Linux and macOS only,
+    the Windows ones on Windows only."""
     return [
-        *(pytest.param(kind, marks=TESTS_FIRST, id=kind) for kind in all_legs),
-        pytest.param("symlink", marks=[TESTS_FIRST, POSIX_LINK], id="symlink"),
-        *(
-            pytest.param(kind, marks=[TESTS_FIRST, WINDOWS], id=kind)
-            for kind in windows_only
-        ),
+        *(pytest.param(kind, id=kind) for kind in all_legs),
+        pytest.param("symlink", marks=POSIX_LINK, id="symlink"),
+        *(pytest.param(kind, marks=WINDOWS, id=kind) for kind in windows_only),
     ]
 
 
@@ -354,7 +345,6 @@ class TestListMappings:
         target = _target(kind, case.folder, case.db, request)
         _refused(case, target, _list_argv(case, target.path))
 
-    @TESTS_FIRST
     def test_l_default(self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
         # No --db: the database is the default mappings.db in the current
         # folder
@@ -367,7 +357,6 @@ class TestListMappings:
             ["list-mappings", "--export", "mappings.db"],
         )
 
-    @TESTS_FIRST
     def test_l_norows(self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
         # --search zzz matches no row: refused all the same (the refusal does
         # not depend on the rows)
@@ -413,7 +402,6 @@ class TestExport:
         target = _target(kind, case.folder, case.db, request)
         _refused(case, target, _export_argv(case, target.path))
 
-    @TESTS_FIRST
     def test_e_csvdb(self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
         # The database named audit.csv, the export audit.csv
         case = _case(tmp_path, "audit.csv")
@@ -421,7 +409,6 @@ class TestExport:
         target = Target(str(case.db), None)
         _refused(case, target, _export_argv(case, target.path))
 
-    @TESTS_FIRST
     def test_e_hardlink_mdb(
         self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
     ) -> None:
