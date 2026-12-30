@@ -947,6 +947,16 @@ Items found during a story, kept out of its scope, that are not test gaps. Each 
 **Pull trigger:** None before 3.0; recorded and not scheduled.
 **Decision:** The orchestrator, 2026-12-16, after Lionel's decision of the same day to withdraw spreadsheet support (KL-014).
 
+#### TD-016: The desktop app writes a spreadsheet cell's Windows line break twice ⏸️ Until spreadsheet input is removed in 3.0
+**Source:** QA's Epic 23 measurements, 2026-12-20 (`rgpd-analysis\r240\verify\f1_results.json`, the `written_bytes_repr` of `codex_csv_crlf_exact`, `xlsx_crlf_openpyxl`, `csv_python_writer_no_newline`); Epic 23, Open Question 1; Story 23.1, Known limitation 1
+**Description:** In the desktop single document's output for a spreadsheet, a cell that holds a Windows line break (`\r\n`) is written as `\r\r\n`. Some editors then show an empty line inside the cell's text. The review's text holds `\r\n` and the writer opens the file in text mode (Story 23.1, Known limitation 1). Older than Epic 23, and the same with Story 23.1's fix (the same bytes apart from the name).
+**Impact:** Display only: nothing is left in clear; only spreadsheets reach it.
+**Where:** the desktop single document's spreadsheet output (Story 23.1, Known limitation 1, with the cases measured).
+**Fix direction:** None planned: it goes away with the removal of spreadsheet input in 3.0 (Epic 22, Story 22.2).
+**Pull trigger:** None before 3.0; recorded and not scheduled.
+**Decision:** The orchestrator, 2026-12-20, on Epic 23's Open Question 1, as recorded in Story 23.1 (Decisions Recorded): a known limitation until spreadsheet input is removed in 3.0, the same treatment as TD-015, not fixed in Story 23.1; Lionel was told and can overrule it. Recorded here by the orchestrator's brief for the Stories 23.1 to 23.3 close, 2026-12-30.
+
+
 ---
 
 ## 🚀 Epic 2+ Planned Features
