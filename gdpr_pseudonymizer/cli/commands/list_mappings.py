@@ -22,6 +22,8 @@ from gdpr_pseudonymizer.data.models import Entity
 from gdpr_pseudonymizer.data.repositories.mapping_repository import (
     SQLiteMappingRepository,
 )
+from gdpr_pseudonymizer.exceptions import FileProcessingError
+from gdpr_pseudonymizer.utils.file_handler import check_not_database
 from gdpr_pseudonymizer.utils.logger import configure_logging, get_logger
 from gdpr_pseudonymizer.utils.text_form import composed
 
@@ -116,6 +118,16 @@ def list_mappings_command(
                 )
                 sys.exit(1)
             entity_type = entity_type_upper
+
+        # Story 23.3: an export never overwrites the mapping database or one
+        # of its SQLite side files; refused before the passphrase is asked
+        # and before the database is opened or anything is written
+        if export_path is not None:
+            try:
+                check_not_database(str(export_path), db_path)
+            except FileProcessingError as e:
+                format_error_message("File Error", str(e))
+                sys.exit(1)
 
         # Get passphrase
         resolved_passphrase = resolve_passphrase(

@@ -30,6 +30,7 @@ from PySide6.QtWidgets import (
     QWidget,
 )
 
+from gdpr_pseudonymizer.exceptions import FileProcessingError
 from gdpr_pseudonymizer.gui.accessibility.focus_manager import setup_focus_order_batch
 from gdpr_pseudonymizer.gui.i18n import qarg
 from gdpr_pseudonymizer.gui.widgets.step_indicator import StepMode
@@ -38,7 +39,10 @@ from gdpr_pseudonymizer.gui.workers.batch_worker import (
     BatchResult,
     collect_files,
 )
-from gdpr_pseudonymizer.utils.file_handler import SPREADSHEET_SUFFIXES
+from gdpr_pseudonymizer.utils.file_handler import (
+    SPREADSHEET_SUFFIXES,
+    check_not_database,
+)
 from gdpr_pseudonymizer.utils.logger import get_logger
 
 if TYPE_CHECKING:
@@ -61,6 +65,9 @@ class BatchScreen(QWidget):
 
         self._files: list[Path] = []
         self._worker: Any = None
+        # Story 23.3: the database of the last batch run, for the report's
+        # check (set when a run is launched)
+        self._db_path = ""
         self._batch_start_time: float = 0.0
         self._cumulative_validation_time: float = 0.0
         self._docs_completed: int = 0
@@ -1337,6 +1344,22 @@ class BatchScreen(QWidget):
             self.tr("Texte (*.txt);;Tous (*)"),
         )
         if not filepath:
+            return
+
+        # Story 23.3: never the mapping database of the batch, before writing
+        try:
+            check_not_database(filepath, self._db_path)
+        except FileProcessingError:
+            logger.warning("batch_report_refused_database")
+            Toast.show_message(
+                self.tr(
+                    "Ce fichier fait partie de votre base de correspondances : "
+                    "enregistrer le document à sa place la détruirait. "
+                    "Choisissez un autre nom de fichier."
+                ),
+                self._main_window,
+                duration_ms=8000,
+            )
             return
 
         result = self._batch_result

@@ -7,7 +7,7 @@
 A read-only Codex release review of main `655e3c0` (everything since v2.3.2) returned NO-SHIP with these two P0s. QA then reproduced both with the real code.
 - **Story 23.1** maps positions between the desktop editor and the document text in both directions, so the name added is the one selected, and the highlights, clicks and tooltips land on their names.
 - **Story 23.2** refuses an output that is the mapping database. On the command line and in the desktop batch the refusal comes before the review and before anything is saved; in « Enregistrer sous » it comes before the copy.
-- **Story 23.3** (added by the orchestrator, 2026-12-20) refuses the mapping database in two other writers measured destroying it, `list-mappings --export` and the desktop « Exporter les entités », with Story 23.2's check (its entry below).
+- **Story 23.3** (added by the orchestrator, 2026-12-20) refuses the mapping database in four other writers measured destroying it, `list-mappings --export`, the audit-log `export`, the desktop « Exporter les entités » and the desktop batch « Exporter le rapport », with Story 23.2's check (its entry below).
 
 **Target Release:** v2.4.0, the release under review (main `655e3c0` plus this epic). No tag and no PyPI release without Lionel's explicit go.
 
@@ -242,9 +242,9 @@ QA saw no change to a written file through these displays. `_selection_overlaps_
 - **Desktop « Base de correspondances » › « Exporter les entités »** (`gui/screens/database.py:1037-1052` → `gui/workers/database_worker.py:455`, `open("w")`; case `x_desk_export`): measured at the worker, given the database's path, not through the save dialog. The database is replaced by the CSV, 211 bytes, no longer a database.
 - **`gdpr-pseudo export mappings.db`** (the audit log; `cli/commands/export.py:108-115`; case `x_export_audit`): refused by its extension check (« Output format '.db' is not supported. »), exit 1, the database intact.
 
-**Not measured yet; Story 23.3 measures them:**
-- the desktop batch « Exporter le rapport » (`gui/screens/batch.py:1333-1388`, `write_text`);
-- `gdpr-pseudo export` onto a database whose name ends in `.json` or `.csv`, which its extension check lets through.
+**Measured by Story 23.3's SM on `ccf0678`** (`C:\Users\devea\Documents\GitHub\rgpd-analysis\r233\sm\`, `logs\sig_fin2_base.txt`, `work\fin2_base\results.json`): both destroy the database too, so Story 23.3 covers four writers:
+- the desktop batch « Exporter le rapport » (`gui/screens/batch.py:1333-1388`, `write_text`; case `r_db`): « Rapport exporté. », and the database is replaced by the report, 375 bytes starting « GDPR Pseudonymiz », no longer a database;
+- `gdpr-pseudo export` onto a database whose name ends in `.json` or `.csv`, which its extension check lets through (cases `e_db`, `e_csvdb`; also through a hard link so named, `e_hardlink_json`): the export is written over the database (789 and 391 bytes), then « Unexpected Error … database disk image is malformed », exit 2.
 
 **Scope:** each writer that a user can point at the database refuses it before writing, with Story 23.2's `check_not_database` (`utils/file_handler.py`). Each refusal needs its own words (an export or a report, not "the document"), so new texts, each to Lionel word for word, French ones one at a time. Story 23.3 starts from main after Story 23.2's merge.
 

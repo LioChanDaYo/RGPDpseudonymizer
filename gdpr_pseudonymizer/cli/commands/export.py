@@ -17,6 +17,8 @@ from gdpr_pseudonymizer.cli.formatters import format_error_message
 from gdpr_pseudonymizer.cli.passphrase import resolve_passphrase
 from gdpr_pseudonymizer.data.database import open_database
 from gdpr_pseudonymizer.data.repositories.audit_repository import AuditRepository
+from gdpr_pseudonymizer.exceptions import FileProcessingError
+from gdpr_pseudonymizer.utils.file_handler import check_not_database
 from gdpr_pseudonymizer.utils.logger import configure_logging, get_logger
 
 # Configure logging
@@ -112,6 +114,15 @@ def export_command(
                 f"Output format '{output_ext}' is not supported.",
                 "Use .json or .csv file extension.",
             )
+            sys.exit(1)
+
+        # Story 23.3: the export never overwrites the mapping database (a
+        # database named *.json or *.csv, or a link to it), after the format
+        # check and before the passphrase is asked
+        try:
+            check_not_database(str(output_path), db_path)
+        except FileProcessingError as e:
+            format_error_message("File Error", str(e))
             sys.exit(1)
 
         # Parse date filters

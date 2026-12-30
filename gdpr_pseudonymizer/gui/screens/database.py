@@ -29,6 +29,7 @@ from PySide6.QtWidgets import (
 )
 
 from gdpr_pseudonymizer.core.legacy_names import matches_search
+from gdpr_pseudonymizer.exceptions import FileProcessingError
 from gdpr_pseudonymizer.gui.accessibility.focus_manager import (
     setup_focus_order_database,
 )
@@ -38,6 +39,7 @@ from gdpr_pseudonymizer.gui.config import (
 )
 from gdpr_pseudonymizer.gui.i18n import qarg
 from gdpr_pseudonymizer.gui.widgets.toast import Toast
+from gdpr_pseudonymizer.utils.file_handler import check_not_database
 from gdpr_pseudonymizer.utils.logger import get_logger
 from gdpr_pseudonymizer.utils.text_form import composed
 
@@ -73,6 +75,9 @@ class DatabaseScreen(QWidget):
 
         self._entities: list[Entity] = []
         self._db_path = ""
+        # Story 23.3: the database whose entities are shown (after a failed
+        # opening of another one, _db_path names that other one)
+        self._entities_db_path = ""
         self._passphrase = ""
         self._selected_ids: set[str] = set()
         # Story 11.7: the rows whose pseudonym holds a word of their own name
@@ -545,6 +550,7 @@ class DatabaseScreen(QWidget):
             return
 
         self._entities = result.entities
+        self._entities_db_path = self._db_path
         # Story 11.7: found in the worker thread
         self._own_words = dict(getattr(result, "own_words", {}) or {})
         self._refresh_own_words()
@@ -1041,6 +1047,24 @@ class DatabaseScreen(QWidget):
             self.tr("CSV (*.csv);;Tous (*)"),
         )
         if not filepath:
+            return
+
+        # Story 23.3: never the mapping database, before the export starts:
+        # the database whose entities are shown and the one last opened
+        try:
+            for db_path in dict.fromkeys((self._entities_db_path, self._db_path)):
+                check_not_database(filepath, db_path)
+        except FileProcessingError:
+            logger.warning("entities_export_refused_database")
+            Toast.show_message(
+                self.tr(
+                    "Ce fichier fait partie de votre base de correspondances : "
+                    "enregistrer le document à sa place la détruirait. "
+                    "Choisissez un autre nom de fichier."
+                ),
+                self._main_window,
+                duration_ms=8000,
+            )
             return
 
         from gdpr_pseudonymizer.gui.workers.database_worker import DatabaseWorker

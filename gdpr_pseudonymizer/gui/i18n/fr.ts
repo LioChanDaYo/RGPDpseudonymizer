@@ -321,6 +321,11 @@
         <translation type="unfinished"></translation>
     </message>
     <message>
+        <location filename="../screens/batch.py" line="1355"/>
+        <source>Ce fichier fait partie de votre base de correspondances : enregistrer le document à sa place la détruirait. Choisissez un autre nom de fichier.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
         <location filename="../screens/batch.py" line="129"/>
         <source>Lot en cours</source>
         <translation type="unfinished"></translation>
@@ -726,6 +731,11 @@
     <message>
         <location filename="../screens/database.py" line="594"/>
         <source>Export CSV terminé.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../screens/database.py" line="1060"/>
+        <source>Ce fichier fait partie de votre base de correspondances : enregistrer le document à sa place la détruirait. Choisissez un autre nom de fichier.</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
