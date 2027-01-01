@@ -1870,6 +1870,33 @@ class TestOldRows:
         else:
             assert _search(seed, tmp_path) == ([seed.full], True, True)
 
+    def test_search_nfd(self, tmp_path: Path) -> None:
+        """O-search-nfd (QA's TEST-234-03, added after the fix): the cut row
+        saved with separate accents (« 'Bave » + U+0301 + « la ») is listed
+        by the searches for the name as written, « M'Bavéla »: the
+        repository's search, the desktop filter and ``list-mappings
+        --search``, compared composed (the row keeps its separate accents)."""
+        seed = SEEDS["s_nfd"]
+        db = _seeded_db(tmp_path / "db", seed)
+        with open_database(str(db), PASSPHRASE) as session:
+            repo = SQLiteMappingRepository(session)
+            listed = [
+                composed(row.full_name) for row in repo.search_entities(seed.name)
+            ]
+            rows = repo.find_all()
+            _pre(len(rows) == 1, "one row saved")
+            screen = matches_search(
+                composed(seed.name).lower(), rows[0].full_name, rows[0].entity_type
+            )
+        _code, shown = _command(
+            ["list-mappings", "--db", str(db), "--search", seed.name]
+        )
+        by_list = any(
+            composed(seed.full) in composed(line) and seed.entity_type in line
+            for line in shown.splitlines()
+        )
+        assert (listed, screen, by_list) == ([composed(seed.full)], True, True)
+
 
 @contextmanager
 def _seeded_rows(folder: Path, label: str) -> Iterator[list[Entity]]:
