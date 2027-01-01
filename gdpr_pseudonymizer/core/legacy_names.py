@@ -59,6 +59,8 @@ from collections.abc import Iterable, Iterator
 from gdpr_pseudonymizer.utils.french_patterns import (
     FRENCH_PREPOSITION_PATTERN,
     FRENCH_TITLE_PATTERN,
+    NAME_JOINERS,
+    joiner_signs,
 )
 from gdpr_pseudonymizer.utils.text_form import composed, is_mark, mark_class
 
@@ -661,6 +663,31 @@ def legacy_search_texts(
     return tuple(dict.fromkeys(texts))
 
 
+def _matches_joiner_cut(search_lower: str, full_name: str) -> bool:
+    """Whether a search lists a saved name the old title step cut in front
+    of an apostrophe or a hyphen (Story 23.4): the search is a part of the
+    saved name, composed and lowercased, with one title word put back
+    before one of its signs (``joiner_signs``), unless that part lies
+    wholly inside the title word and the sign (« m' » alone lists nothing)."""
+    text = composed(full_name).lower()
+    size = len(search_lower)
+    for at, char in enumerate(text):
+        if char not in NAME_JOINERS or not (
+            at == 0 or text[at - 1].isspace() or text[at - 1] in NAME_JOINERS
+        ):
+            continue
+        for title in title_words():
+            put_back = title.lower()
+            repaired = text[:at] + put_back + text[at:]
+            end = at + len(put_back) + 1
+            found = repaired.find(search_lower)
+            while found != -1:
+                if not (at <= found and found + size <= end):
+                    return True
+                found = repaired.find(search_lower, found + 1)
+    return False
+
+
 def matches_search(search_lower: str, full_name: str, entity_type: str) -> bool:
     """Whether a search lists a saved name: the search (composed and
     lowercased, as typed) is a part of the saved name as saved, composed and
@@ -678,7 +705,15 @@ def matches_search(search_lower: str, full_name: str, entity_type: str) -> bool:
     """
     if search_lower in composed(full_name).lower():
         return True
-    if not search_lower or not is_legacy(full_name, entity_type):
+    if not search_lower:
+        return False
+    # Story 23.4: a saved name the old title step cut in front of an
+    # apostrophe or a hyphen (« 'Bavéla » for « M'Bavéla »), with each title
+    # word put back at one sign; listed when the search holds more than the
+    # word put back and the sign
+    if joiner_signs(full_name) and _matches_joiner_cut(search_lower, full_name):
+        return True
+    if not is_legacy(full_name, entity_type):
         return False
     size = len(search_lower)
     for text, start, end in legacy_search_texts(full_name, entity_type):
