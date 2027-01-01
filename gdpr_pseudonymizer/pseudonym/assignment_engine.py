@@ -10,7 +10,7 @@ from typing import TYPE_CHECKING
 from gdpr_pseudonymizer.pseudonym.gender_detector import GenderDetector
 from gdpr_pseudonymizer.utils.french_patterns import (
     strip_french_prepositions,
-    strip_french_titles,
+    strip_name_titles,
 )
 from gdpr_pseudonymizer.utils.logger import get_logger
 
@@ -231,9 +231,10 @@ class CompositionalPseudonymEngine:
             text: Entity text potentially containing titles
 
         Returns:
-            Text with titles removed
+            Text with titles removed (Story 23.4: a title word followed by an
+            apostrophe or a hyphen is part of the name)
         """
-        return strip_french_titles(text)
+        return strip_name_titles(text)
 
     def strip_prepositions(self, text: str) -> str:
         """Remove French prepositions from location entity text.

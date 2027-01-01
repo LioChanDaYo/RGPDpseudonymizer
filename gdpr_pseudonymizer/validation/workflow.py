@@ -7,7 +7,6 @@ pseudonym assignment.
 
 from __future__ import annotations
 
-import re
 from collections import defaultdict
 from collections.abc import Callable, Mapping, Sequence
 from dataclasses import replace
@@ -22,7 +21,7 @@ from gdpr_pseudonymizer.core.mapping_key import mapping_key
 from gdpr_pseudonymizer.core.written_spans import NotWritten, written_parts
 from gdpr_pseudonymizer.exceptions import NoAnswerError
 from gdpr_pseudonymizer.nlp.entity_detector import DetectedEntity
-from gdpr_pseudonymizer.utils.french_patterns import FRENCH_TITLE_PATTERN
+from gdpr_pseudonymizer.utils.french_patterns import match_name_title
 from gdpr_pseudonymizer.utils.logger import get_logger
 from gdpr_pseudonymizer.utils.text_form import is_mark
 from gdpr_pseudonymizer.validation.context_precomputer import ContextPrecomputer
@@ -1136,7 +1135,7 @@ class ValidationWorkflow:
         """A person's pseudonym with the entity's title prefix in front, as
         ``_get_pseudonym`` shows a suggestion (Story 10.11, PO R9)."""
         if entity.entity_type == "PERSON":
-            title_match = re.match(FRENCH_TITLE_PATTERN, entity.text, re.IGNORECASE)
+            title_match = match_name_title(entity.text)
             if title_match:
                 return f"{title_match.group(0).rstrip()} {pseudonym}"
         return pseudonym
@@ -1163,7 +1162,7 @@ class ValidationWorkflow:
 
             # Preserve title prefix for PERSON entities
             if entity.entity_type == "PERSON":
-                title_match = re.match(FRENCH_TITLE_PATTERN, entity.text, re.IGNORECASE)
+                title_match = match_name_title(entity.text)
                 if title_match:
                     title_prefix = title_match.group(0).rstrip()
                     return f"{title_prefix} {base_pseudonym}"

@@ -16,7 +16,7 @@ from gdpr_pseudonymizer.core.written_spans import written_parts
 from gdpr_pseudonymizer.nlp.entity_detector import DetectedEntity
 from gdpr_pseudonymizer.utils.french_patterns import (
     strip_french_prepositions,
-    strip_french_titles,
+    strip_name_titles,
 )
 from gdpr_pseudonymizer.utils.text_form import not_after_word, not_before_word
 
@@ -67,10 +67,11 @@ def name_words(text: str, entity_type: str = "PERSON") -> list[str]:
     leading title off any other name (``strip_french_titles``); every type
     but LOCATION is read as a person's, as Story 10.20 reads its forms. So
     « Maître Barré » and « à Zorbaville » are names of one word, and « Du
-    Pré », a person, a name of two."""
+    Pré », a person, a name of two. Story 23.4: a title word followed by an
+    apostrophe or a hyphen is a word of the name (« Maître-Valorge »)."""
     if entity_type == "LOCATION":
         return strip_french_prepositions(text).split()
-    return strip_french_titles(text).split()
+    return strip_name_titles(text).split()
 
 
 def is_form(place: str, text: str, entity_type: str = "PERSON") -> bool:

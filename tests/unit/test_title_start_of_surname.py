@@ -9,18 +9,21 @@ saved, with only the real title the review shows in front; a row an earlier
 version saved in a cut form is still reused, erased and listed from the name
 as written.
 
-Written by the BMAD dev agent (Claude), tests first (the story's Test Plan).
+Written by the BMAD dev agent (Claude), tests first (the story's Test Plan). At
+the tests-first commit (ba2c4a2) the 84 cases of F-, C- and O- were marked
+``xfail(strict=True, raises=AssertionError)``, each failing at its compare;
+the fix removed the marks.
 Seven classes:
-- ``TestForms`` (F-, marked) and ``TestFormControls`` (FK-): each form through
+- ``TestForms`` (F-) and ``TestFormControls`` (FK-): each form through
   the real ``mapping_key``, ``CompositionalPseudonymEngine.strip_titles`` (the
   replacement prefix), both command-line previews and ``name_words``; the
   values are the SM's measured ones (``r234\\sm\\work\\fx_table`` for F-,
   ``bx_table`` for FK-, Context 1);
-- ``TestCli`` (C-, marked) and ``TestCliControls`` (CK-): a real
+- ``TestCli`` (C-) and ``TestCliControls`` (CK-): a real
   ``gdpr-pseudo process`` (Typer's runner), the stand-in detector finding the
   case's names, the keys and typed answers of the SM's probe (``sm234.py``,
   phases ``cli`` and ``more``);
-- ``TestOldRows`` (O-, marked) and ``TestOldRowControls`` (OK-): a row saved
+- ``TestOldRows`` (O-) and ``TestOldRowControls`` (OK-): a row saved
   in the cut form an earlier version wrote (``SQLiteMappingRepository.save``
   with the full name, first and last name of the SM's seeds), then a later
   document, ``delete-mapping``, the searches and the custom check;
@@ -86,12 +89,6 @@ from tests.unit.test_check_output_first import (  # noqa: F401 - _settings: auto
     Answers,
     Keys,
     _settings,
-)
-
-TESTS_FIRST = pytest.mark.xfail(
-    strict=True,
-    raises=AssertionError,
-    reason="Story 23.4 tests first: a surname that starts like a title loses that start",
 )
 
 PERSON = "PERSON"
@@ -1239,7 +1236,7 @@ class TestForms:
     @pytest.mark.parametrize(
         ("form", "expected"),
         [
-            pytest.param(form, expected, marks=TESTS_FIRST, id=f"F{i:02d}")
+            pytest.param(form, expected, id=f"F{i:02d}")
             for i, (form, expected) in enumerate(FORMS_CHANGED, 1)
         ],
     )
@@ -1615,10 +1612,7 @@ class TestCli:
 
     @pytest.mark.parametrize(
         "case",
-        [
-            pytest.param(case, marks=TESTS_FIRST, id=f"C-{case.label}")
-            for case in CLI_CASES
-        ],
+        [pytest.param(case, id=f"C-{case.label}") for case in CLI_CASES],
     )
     def test_cli(self, case: CliCase, tmp_path: Path) -> None:
         outcome, expected = _cli_outcome(case, tmp_path)
@@ -1848,19 +1842,14 @@ def _search(seed: Seed, tmp_path: Path) -> tuple[list[str], bool, bool]:
 
 def _o_params() -> list[Any]:
     params = [
-        pytest.param("reuse", "s_nfd", marks=TESTS_FIRST, id="O-reuse-nfd"),
+        pytest.param("reuse", "s_nfd", id="O-reuse-nfd"),
     ]
     params += [
-        pytest.param("reuse", label, marks=TESTS_FIRST, id=f"O-reuse-{label}")
-        for label in REUSE_LEAKS
+        pytest.param("reuse", label, id=f"O-reuse-{label}") for label in REUSE_LEAKS
     ]
+    params += [pytest.param("del", label, id=f"O-del-{label}") for label in DAMAGED]
     params += [
-        pytest.param("del", label, marks=TESTS_FIRST, id=f"O-del-{label}")
-        for label in DAMAGED
-    ]
-    params += [
-        pytest.param("search", label, marks=TESTS_FIRST, id=f"O-search-{label}")
-        for label in DAMAGED
+        pytest.param("search", label, id=f"O-search-{label}") for label in DAMAGED
     ]
     return params
 

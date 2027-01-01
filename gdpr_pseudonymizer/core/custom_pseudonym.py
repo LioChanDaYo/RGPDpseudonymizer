@@ -56,6 +56,7 @@ from gdpr_pseudonymizer.core.mapping_key import (
     mapping_key,
     saved_name_forms,
 )
+from gdpr_pseudonymizer.utils.french_patterns import joiner_signs
 from gdpr_pseudonymizer.utils.text_form import word_pattern
 
 if TYPE_CHECKING:
@@ -784,7 +785,12 @@ def check_custom_pseudonym(
     stored_names = {fold(row.full_name) for row in rows} | {
         fold(lookup_key(full_name, entity_type)) for full_name, entity_type in legacy
     }
-    legacy_texts = {_saved_text(full_name) for full_name, _ in legacy}
+    # Story 23.4: and each saved name the old title step cut in front of an
+    # apostrophe or a hyphen (« 'Bavéla »), which a lookup of the run
+    # reaches (« M'Bavéla »)
+    legacy_texts = {_saved_text(full_name) for full_name, _ in legacy} | {
+        _saved_text(row.full_name) for row in rows if joiner_signs(row.full_name)
+    }
     for run in _word_runs(pseudonym, entity_type):
         # v1.25 (the fifth Codex review): the two repairs compare a run of at
         # most MAX_REPAIR_WORDS words; a longer one, the saved names folded
@@ -808,8 +814,9 @@ def _is_saved_form(run: str, legacy_texts: set[str]) -> bool:
     """Whether a form a lookup of the run tries, as a person's or a place's
     name (``saved_name_forms``), is one of the saved names that may stand
     for another text, compared as stored (Story 10.20, v1.18). Every form
-    but the run itself holds an accent mark, so it can only equal a saved
-    name that holds one; the run itself is compared folded."""
+    but the run itself holds an accent mark, or a word starting with an
+    apostrophe or a hyphen (Story 23.4), so it can only equal a saved name
+    that holds one; the run itself is compared folded."""
     return bool(legacy_texts) and any(
         _saved_text(form) in legacy_texts
         for kind in ("PERSON", "LOCATION")

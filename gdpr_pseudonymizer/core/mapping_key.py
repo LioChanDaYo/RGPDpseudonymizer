@@ -18,8 +18,10 @@ import itertools
 import unicodedata
 
 from gdpr_pseudonymizer.utils.french_patterns import (
+    joiner_signs,
     strip_french_prepositions,
     strip_french_titles,
+    strip_name_titles,
 )
 from gdpr_pseudonymizer.utils.text_form import composed, is_mark
 
@@ -35,8 +37,10 @@ FORMER_PREPOSITION_WORDS = ("à", "À")
 
 def _key_steps(entity_text: str, entity_type: str) -> str:
     """The key's steps on the text as given: titles stripped for every type,
-    then leading prepositions for LOCATION, then whitespace collapsed."""
-    text = strip_french_titles(entity_text)
+    then leading prepositions for LOCATION, then whitespace collapsed.
+    Story 23.4: a title word followed by an apostrophe or a hyphen is part
+    of the name (``strip_name_titles``)."""
+    text = strip_name_titles(entity_text)
     if entity_type == "LOCATION":
         text = strip_french_prepositions(text)
     return " ".join(text.split())
@@ -85,10 +89,10 @@ def lookup_key(entity_text: str, entity_type: str) -> str:
     given = " ".join(entity_text.split())
     if (
         entity_type == "LOCATION"
-        and " ".join(strip_french_titles(given).split()) == given
+        and " ".join(strip_name_titles(given).split()) == given
         and strip_french_prepositions(given) != given
     ):
-        return " ".join(strip_french_titles(composed(given)).split())
+        return " ".join(strip_name_titles(composed(given)).split())
     return mapping_key(entity_text, entity_type)
 
 
@@ -154,24 +158,30 @@ def _former(entity_text: str, entity_type: str) -> list[tuple[str, str]]:
     key = lookup_key(entity_text, entity_type)
     found: dict[str, str] = {}
     for text, inserted in _key_texts(key, entity_type):
-        if text == key:
-            # v1.19 (row c6): every word composed, what an earlier version
-            # saved is today's key itself; the steps again on a place's key
-            # that still starts with a preposition (« de Zórbaville ») would
-            # give a key no version saved
-            continue
         # v1.23: the old title and space steps only. Today's key went
         # through the preposition step already; the one preposition the old
         # step could not see is the decomposed « à » ``_key_texts`` puts in
         # front, which it never takes off. So no preposition today's key
         # kept is taken off, and no word is lost to a preposition step
         old = " ".join(strip_french_titles(text).split())
+        if text == key:
+            # v1.19 (row c6): every word composed, what an earlier version
+            # saved is today's key itself; the steps again on a place's key
+            # that still starts with a preposition (« de Zórbaville ») would
+            # give a key no version saved. Story 23.4: unless the old title
+            # step took off a title word in front of an apostrophe or a
+            # hyphen (« 'Bavéla » for « M'Bavéla »): kept with that sign only
+            if old and old != key and joiner_signs(old) > joiner_signs(text):
+                found.setdefault(old, _SIGN)
+            continue
         if not old or old == key or old in found:
             continue
         if old == text:
             found[old] = _TITLED if inserted else _WHOLE
-        elif any(is_mark(word[0]) for word in old.split()) or len(old.split()) < len(
-            text.split()
+        elif (
+            any(is_mark(word[0]) for word in old.split())
+            or len(old.split()) < len(text.split())
+            or joiner_signs(old) > joiner_signs(text)
         ):
             found[old] = _SIGN
         else:
@@ -211,7 +221,8 @@ def saved_name_forms(entity_text: str, entity_type: str) -> list[str]:
     text as given. Without duplicates; the composed text first (rule A).
 
     Every form but the composed text and the text as given holds an accent
-    mark: each text the replay tries, but the all-composed one, holds a
+    mark, or a word starting with an apostrophe or a hyphen (Story 23.4):
+    each text the replay tries, but the all-composed one, holds a
     decomposed letter, « Maître » or « à », and no old step takes a mark
     off. So no form is a name today's code saves. v1.18 (the third Codex
     review, P0-b): an old key is no longer tried in its composed form. It

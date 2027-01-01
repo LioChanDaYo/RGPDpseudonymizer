@@ -2,7 +2,9 @@
 the desktop app.
 
 Written by the BMAD dev agent (Claude), tests first (the story's Test Plan:
-DS-, DB-, DQ-, DK-). The method is the SM's probe (``r234\\sm\\sm234.py``,
+DS-, DB-, DQ-, DK-). At the tests-first commit (ba2c4a2) the 20 cases of
+DS-, DB- and DQ- were marked ``xfail(strict=True, raises=AssertionError)``;
+the fix removed the marks. The method is the SM's probe (``r234\\sm\\sm234.py``,
 phases ``desktop``, ``batch``, ``more`` and ``acts``), itself QA's
 (``r240\\verify2\\p0_title.py``):
 
@@ -71,12 +73,6 @@ from tests.unit.gui.test_manual_add_position import _labels, add_selection, find
 # filter, not a skip.
 pytestmark = pytest.mark.filterwarnings(
     r"ignore:Failed to disconnect \(<bound method BatchScreen\.(_on_validation_complete|_do_cancel) :RuntimeWarning"
-)
-
-TESTS_FIRST = pytest.mark.xfail(
-    strict=True,
-    raises=AssertionError,
-    reason="Story 23.4 tests first: a surname that starts like a title loses that start",
 )
 
 PASSPHRASE = "zorbalia_pass_A_234!"
@@ -442,10 +438,7 @@ class TestDesktopSingle:
 
     @pytest.mark.parametrize(
         "case",
-        [
-            pytest.param(case, marks=TESTS_FIRST, id=f"DS-{case.label}")
-            for case in DESK_CASES
-        ],
+        [pytest.param(case, id=f"DS-{case.label}") for case in DESK_CASES],
     )
     def test_single(  # type: ignore[no-untyped-def]
         self, qtbot, main_window, tmp_path, monkeypatch, env, case: DeskCase
@@ -455,7 +448,6 @@ class TestDesktopSingle:
         )
         assert outcome == expected
 
-    @TESTS_FIRST
     def test_reuse_alone(  # type: ignore[no-untyped-def]
         self, qtbot, main_window, tmp_path, monkeypatch, env
     ) -> None:
@@ -640,10 +632,7 @@ class TestDesktopBatch:
 
     @pytest.mark.parametrize(
         "case",
-        [
-            pytest.param(case, marks=TESTS_FIRST, id=f"DB-{case.label}")
-            for case in BATCH_CASES
-        ],
+        [pytest.param(case, id=f"DB-{case.label}") for case in BATCH_CASES],
     )
     def test_batch(  # type: ignore[no-untyped-def]
         self, qtbot, main_window, tmp_path, env, case: BatchCase
@@ -652,7 +641,6 @@ class TestDesktopBatch:
         outcome, expected = _batch_outcome(case, batch)
         assert outcome == expected
 
-    @TESTS_FIRST
     def test_batch_reuse(  # type: ignore[no-untyped-def]
         self, qtbot, main_window, tmp_path, env
     ) -> None:
@@ -697,7 +685,7 @@ class TestDesktopSearch:
     @pytest.mark.parametrize(
         ("term", "saved"),
         [
-            pytest.param(term, saved, marks=TESTS_FIRST, id=f"DQ-{i}")
+            pytest.param(term, saved, id=f"DQ-{i}")
             for i, (term, saved) in enumerate(SEARCHES, 1)
         ],
     )
