@@ -2240,21 +2240,22 @@ def test_guard_old_row_with_a_sign_still_reached(
 # « Maître » glued to letters or after a mark kept (G23, G24)
 # ---------------------------------------------------------------------------
 
+# Story 23.4: today's key keeps « Maître- » before the hyphen (the whole name)
 JOINED = {
     "zorbome": (
         "Zorbôme Maître-Zorbal",
         nfd("Zorbô") + nfd("Maître") + "-Zorbal",
-        "Zorbôme -Zorbal",
+        "Zorbôme Maître-Zorbal",
     ),
     "quovome": (
         "Quovôme Maître-Zorbal",
         nfd("Quovô") + nfd("Maître") + "-Zorbal",
-        "Quovôme -Zorbal",
+        "Quovôme Maître-Zorbal",
     ),
     "zorbal_quovome": (
         "Zorbal Maître-Quovôme",
         "Zorbal " + nfd("Maître") + "-" + nfd("Quovô"),
-        "Zorbal -Quovôme",
+        "Zorbal Maître-Quovôme",
     ),
 }
 DIFFERENCES = {

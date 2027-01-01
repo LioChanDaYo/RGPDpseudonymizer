@@ -956,6 +956,15 @@ Items found during a story, kept out of its scope, that are not test gaps. Each 
 **Pull trigger:** None before 3.0; recorded and not scheduled.
 **Decision:** The orchestrator, 2026-12-20, on Epic 23's Open Question 1, as recorded in Story 23.1 (Decisions Recorded): a known limitation until spreadsheet input is removed in 3.0, the same treatment as TD-015, not fixed in Story 23.1; Lionel was told and can overrule it. Recorded here by the orchestrator's brief for the Stories 23.1 to 23.3 close, 2026-12-30.
 
+#### TD-017: A title before hyphenated initials is left out of the file while the review shows it ⏸️ Until a user reports it or the title handling changes
+**Source:** Story 23.4 QA, REQ-234-05 (QA Results; `docs/qa/gates/23.4-title-start-of-surname.yml`), 2027-01-01; the orchestrator, 2027-01-01
+**Description:** A real title before hyphenated initials (« Mme A.-M. Vaupré », « M. J.-M. Vaupré », « Mme M.-M. Vaupré ») is dropped from the written file: the file reads « Eytan Marin » while the review shows « Mme Eytan Marin ». Measured by QA: the command line with a stand-in detector, all three names; the command line with real detection, « M. J.-M. Vaupré » and « Mme M.-M. Vaupré » (real detection splits « Mme A.-M. Vaupré » into two people there); the desktop with a stand-in, « Mme A.-M. Vaupré ». The same on the code before Story 23.4 (`c90264f`) and with it (`7ae6dd3`): older than Story 23.4 and outside it. Story 23.4's Known limitation 2 covers the same initials without a title in front.
+**Impact:** Nothing is left in clear: the title is dropped, not a letter of the name. The review list and the file differ (Story 11.5's rule is that the list shows what the file writes). These are the likeliest spellings of such initials in real French letters.
+**Where:** the replacement prefix of a person (`core/document_processor.py`, `_compute_replacement_prefix`) for a name whose initials hold a title word after a hyphen (« -M. »), against the review's title (`validation/workflow.py`, `_with_title` and `_get_pseudonym`; `build_pseudonym_previews` in the desktop). Not traced further.
+**Fix direction:** A new story if Lionel wants it: keep the real title in front of the pseudonym, as the review shows it.
+**Pull trigger:** A user report, or the next change to the title handling.
+**Decision:** The orchestrator, 2027-01-01, on Story 23.4 QA's REQ-234-05: pre-existing and the same on the base, so out of Story 23.4; recorded as an Observation for Lionel in the story and here. Lionel's word on this line is not recorded here.
+
 
 ---
 

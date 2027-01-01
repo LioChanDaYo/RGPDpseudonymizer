@@ -2161,9 +2161,7 @@ class DocumentProcessor:
             Dict mapping each candidate's key (text, start_pos, entity_type),
             from ``candidate_key``, to its pseudonym preview string
         """
-        import re
-
-        from gdpr_pseudonymizer.utils.french_patterns import FRENCH_TITLE_PATTERN
+        from gdpr_pseudonymizer.utils.french_patterns import match_name_title
 
         with open_database(self.db_path, self.passphrase) as db_session:
             ctx = self._init_processing_context(db_session)
@@ -2189,9 +2187,7 @@ class DocumentProcessor:
 
                 # Preserve title prefix for PERSON entities (same logic as CLI)
                 if entity.entity_type == "PERSON":
-                    title_match = re.match(
-                        FRENCH_TITLE_PATTERN, entity.text, re.IGNORECASE
-                    )
+                    title_match = match_name_title(entity.text)
                     if title_match:
                         title_prefix = title_match.group(0).rstrip()
                         previews[key] = f"{title_prefix} {base_pseudonym}"
