@@ -1906,6 +1906,64 @@ def _seeded_rows(folder: Path, label: str) -> Iterator[list[Entity]]:
         yield list(SQLiteMappingRepository(session).find_all())
 
 
+def _custom_reason(rows: list[Entity], pseudonym: str) -> Any:
+    """Why ``pseudonym`` is refused as « Orlane Quistrel »'s custom
+    pseudonym beside ``rows`` (None: accepted)."""
+    refusal = check_custom_pseudonym(
+        rows,
+        mapping_key("Orlane Quistrel", PERSON),
+        PERSON,
+        normalize_custom_pseudonym(pseudonym, PERSON),
+        "",
+        {},
+    )
+    return None if refusal is None else refusal.reason
+
+
+CODEX_P1_FIRST = pytest.mark.xfail(
+    strict=True,
+    raises=AssertionError,
+    reason="Story 23.4 tests first (Codex review 1, P1): a cut-row name without its accents is accepted",
+)
+
+# (seed, the pseudonym chosen, refused on the base): a cut row's name as
+# written with an accent left out or changed, refused by the base (marked:
+# accepted at 0c355f0); a different name sharing only letters, accepted
+# (measured on both with the dev's probe cust.py, logs\cu_base.log and
+# logs\cu_head.log)
+CUSTOM_ACCENTS = [
+    pytest.param(
+        label, pseudonym, True, marks=CODEX_P1_FIRST, id=f"OK-custom-accent-{i}"
+    )
+    for i, (label, pseudonym) in enumerate(
+        [
+            ("s_alone", "M'Bavela"),
+            ("s_alone", "M'Bavèla"),
+            ("s_alone", "M'BAVELA"),
+            ("s_nfd", "M'Bavela"),
+            ("s_first_last", "Awa M'Bavela"),
+            ("s_curly", "M\u2019Késsilo"),
+            ("s_maitre", "Maître-Valörge"),
+            ("s_initials", "M.-C. Vaupre"),
+            ("s_compound", "Awa Vaupre-M'Bavela"),
+            ("s_org", "Me'Lùdor Conseil"),
+        ],
+        1,
+    )
+] + [
+    pytest.param(label, pseudonym, False, id=f"OK-custom-other-{i}")
+    for i, (label, pseudonym) in enumerate(
+        [
+            ("s_alone", "M'Bavelo"),
+            ("s_alone", "N'Bavela"),
+            ("s_alone", "Bavela"),
+            ("s_maitre", "Maitre-Valorge"),
+        ],
+        1,
+    )
+]
+
+
 class TestOldRowControls:
     """OK-: what stays as on the base around the cut rows."""
 
@@ -1963,6 +2021,24 @@ class TestOldRowControls:
                 )
                 reasons.append(None if refusal is None else refusal.reason)
         assert reasons == [CustomPseudonymRefusal.REAL_NAME] * 2
+
+    @pytest.mark.parametrize(("label", "pseudonym", "refused"), CUSTOM_ACCENTS)
+    def test_custom_refused_accents(
+        self, label: str, pseudonym: str, refused: bool, tmp_path: Path
+    ) -> None:
+        """OK-custom-accent (Codex review 1's P1, after the fix of
+        ``7ae6dd3``): while the cut row is saved, the name as written with an
+        accent left out or changed is refused as another person's custom
+        pseudonym, as the base refuses it; a different name that shares only
+        letters is still accepted, as on the base."""
+        seed = SEEDS[label]
+        with _seeded_rows(tmp_path, label) as rows:
+            _pre(
+                _custom_reason(rows, seed.name) is CustomPseudonymRefusal.REAL_NAME,
+                f"the name as written, {seed.name!r}, is refused",
+            )
+            reason = _custom_reason(rows, pseudonym)
+        assert reason == (CustomPseudonymRefusal.REAL_NAME if refused else None)
 
     @pytest.mark.parametrize(
         ("label", "other"),
