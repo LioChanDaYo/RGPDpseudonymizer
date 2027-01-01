@@ -1,35 +1,51 @@
 schema: 1
 story: '23.4'
 story_title: 'A Surname That Starts Like a Title Is Pseudonymised Whole'
-scope: 'Round 2 (2027-01-01, Lionel''s decision: this check replaces a third Codex review): the head ce8a30b (base c90264f), on git archive copies under rgpd-analysis/r234/qa (h2 = ce8a30b, base = c90264f, mut2/* one mutant each); the custom check over QA''s own generated rows and pseudonyms (qa_cust.py 195,669 cases, qa_cust2.py 476,857 cases with each row''s origin names, qa_mk.py 14,931 targeted cases), QA''s round-1 probe re-run on h2, the mutants, the CHANGELOG line. Round 1 (7ae6dd3) is kept below: its fields are marked round 1 in history and in review_2.issue_status. Round 1 scope: Review of the pushed head 7ae6dd3 only (base c90264f). Worked only on git archive copies under rgpd-analysis/r234/qa: head = git archive 7ae6dd3, base = git archive c90264f (gdpr_pseudonymizer, scripts, pyproject.toml, poetry.lock, pytest.ini, tests/conftest.py, tests/unit, tests/integration), the dev''s two test files copied into base to reuse their drivers; mut/QM1..QM7 = head with one QA mutant each. QA''s own probe (test_qa234_cli.py, test_qa234_gui.py, qa_diff.py, qa_par.py, qa_mutcheck.py), not the SM''s sm234.py: QA''s cases and oracle, the dev''s drivers reused (_process, FakeDetector, _Single, _Batch, the context-menu add). Paths: the real gdpr-pseudo process, batch --workers 1 (review), batch --workers 2 (in process, and with real child processes and real detection), delete-mapping, list-mappings --search (Typer''s runner); the real DetectionWorker, ValidationScreen, context menu, _handle_entity_action, FinalizationWorker and « Enregistrer sous »; the real BatchScreen with « Valider les entités par document »; the real DatabaseScreen. Replaced: detection (a stand-in, except in the real-detection runs), the draws (seeded), keys and typed answers, the save dialog. Old rows seeded by base''s own real process (not by repository writes). 74 guard lines, all yaml=ok, diff_vs_baseline=none, head=same.'
-gate: CONCERNS
-status_reason: 'Round 2 (ce8a30b): the saved-real-name check equals the base on every row an earlier version could save with a sign (0 NEW differences in 6,155 differing cases for an unrelated person; Codex''s three cases measured as the base), the round-1 probe gives the same records as at 7ae6dd3, and the CHANGELOG line is Lionel''s approved text. One medium finding, confirmed through the real review workflow on base-written data and present since 7ae6dd3: for a family member of a row saved cut (« Binta M''Bavéla » with « Awa ''Bavéla » saved), the custom check no longer binds the saved last name: it accepts a pseudonym without it and refuses the consistent one as taken, the opposite of the base (REQ-234-R2-01). Outside the Codex stopping rule''s fix categories; the orchestrator decides.'
+scope: 'Round 3 (2027-01-01): the head 40c53f9 (base c90264f), git archive copies h3 and base under rgpd-analysis/r234/qa, mut3/* one mutant each; QA''s custom-check differentials (qa_cust.py, qa_cust2.py, qa_mk.py, qa_bound.py, qa_bound2.py) and the review workflow probe on base-written data, QA''s path probe (command line, desktop, batch, old rows), three mutants, the CHANGELOG line. Rounds 1 and 2 are kept below (history, review_2, the fields marked round 1 and round 2). Round 2 scope: Round 2 (2027-01-01, Lionel''s decision: this check replaces a third Codex review): the head ce8a30b (base c90264f), on git archive copies under rgpd-analysis/r234/qa (h2 = ce8a30b, base = c90264f, mut2/* one mutant each); the custom check over QA''s own generated rows and pseudonyms (qa_cust.py 195,669 cases, qa_cust2.py 476,857 cases with each row''s origin names, qa_mk.py 14,931 targeted cases), QA''s round-1 probe re-run on h2, the mutants, the CHANGELOG line. Round 1 (7ae6dd3) is kept below: its fields are marked round 1 in history and in review_2.issue_status. Round 1 scope: Review of the pushed head 7ae6dd3 only (base c90264f). Worked only on git archive copies under rgpd-analysis/r234/qa: head = git archive 7ae6dd3, base = git archive c90264f (gdpr_pseudonymizer, scripts, pyproject.toml, poetry.lock, pytest.ini, tests/conftest.py, tests/unit, tests/integration), the dev''s two test files copied into base to reuse their drivers; mut/QM1..QM7 = head with one QA mutant each. QA''s own probe (test_qa234_cli.py, test_qa234_gui.py, qa_diff.py, qa_par.py, qa_mutcheck.py), not the SM''s sm234.py: QA''s cases and oracle, the dev''s drivers reused (_process, FakeDetector, _Single, _Batch, the context-menu add). Paths: the real gdpr-pseudo process, batch --workers 1 (review), batch --workers 2 (in process, and with real child processes and real detection), delete-mapping, list-mappings --search (Typer''s runner); the real DetectionWorker, ValidationScreen, context menu, _handle_entity_action, FinalizationWorker and « Enregistrer sous »; the real BatchScreen with « Valider les entités par document »; the real DatabaseScreen. Replaced: detection (a stand-in, except in the real-detection runs), the draws (seeded), keys and typed answers, the save dialog. Old rows seeded by base''s own real process (not by repository writes). 74 guard lines, all yaml=ok, diff_vs_baseline=none, head=same.'
+gate: PASS
+status_reason: 'Round 3 (40c53f9): REQ-234-R2-01 is fixed: through the review workflow on base-written data, « Binta M''Bavéla » with « Awa ''Bavéla » saved is refused « Isaline Verne » (the last name must keep « Marin ») and gets « Isaline Marin », as on the base; qa_cust2.py has 0 differences left on rows with a sign; R2-02 is back to the base; the round-1 probe gives the same records as at 7ae6dd3; the CHANGELOG line is still exact. Two low test gaps: QA mutants QR1 and QR2 change verdicts the base gives and survive the tests.'
+status_reason_round_2: 'Round 2 (ce8a30b): the saved-real-name check equals the base on every row an earlier version could save with a sign (0 NEW differences in 6,155 differing cases for an unrelated person; Codex''s three cases measured as the base), the round-1 probe gives the same records as at 7ae6dd3, and the CHANGELOG line is Lionel''s approved text. One medium finding, confirmed through the real review workflow on base-written data and present since 7ae6dd3: for a family member of a row saved cut (« Binta M''Bavéla » with « Awa ''Bavéla » saved), the custom check no longer binds the saved last name: it accepts a pseudonym without it and refuses the consistent one as taken, the opposite of the base (REQ-234-R2-01). Outside the Codex stopping rule''s fix categories; the orchestrator decides.'
 status_reason_round_1: 'Every form the brief names (M'' straight and curly, m'', Maître-, Dr-, Me'', Mme-, Pr-, M.-C., Mme Awa M''Bavéla, and titles in front) is written whole with only the real title in front, the review equal to the file wherever it shows the name''s value, and the whole name saved, on all four paths and CLI batch, for accept, add, [E] and [T] (230 stand-in cases and every real-detection case where the detector found the name); base-saved cut rows are reused, erased and listed from the name as written; controls, detection and normal rows are byte for byte as on base. Seven low findings (wrong Known-limitation sentences, a custom-check change on a sign-less old row, search gaps for rare rows, a pre-existing title loss, three surviving QA mutants); none breaks the guarantee.'
 reviewer: 'Quinn (Test Architect)'
-updated: '2027-01-01T19:50:00+01:00'
+updated: '2027-01-01T21:30:00+01:00'
 
 top_issues:
+  - id: 'TEST-234-R3-01'
+    severity: low
+    finding: 'QA mutant QR1 (_has_sign reads only the saved name, not the stored pseudonym) passes all tests QA ran and brings R2-02 back: with another person''s custom pseudonym stored cut by the base (« ''Bavéla », « Isaline -Valorge »), « M''Bavéla », « Me''Bavéla », « Isaline M''Bavéla », « Maître-Valorge », « Tessaly Maître-Valorge » are accepted (base and head: PSEUDONYM_TAKEN). No test holds R2-02.'
+    suggested_action: 'If wanted: an OK-custom control with a stored custom pseudonym « ''Bavéla » and the pseudonym « M''Bavéla » (PSEUDONYM_TAKEN).'
+    suggested_owner: dev
+  - id: 'TEST-234-R3-02'
+    severity: low
+    finding: 'QA mutant QR2 (_stored_bound_as_base binds only the last name, not the first) passes all tests QA ran and changes base verdicts: with « ''Bavéla Vaupré » saved (first name cut), « M''Bavéla Ostrane » with « Isaline Verne » is accepted and « Isaline Quorvane » refused as taken (base and head: PART_BOUND both); likewise « -Valorge Vaupré » / « Maître-Valorge Ostrane ». A first name cut by an earlier version is rarer than a last name; no test holds it.'
+    suggested_action: 'If wanted: an OK-bound control with a first name saved cut.'
+    suggested_owner: dev
   - id: 'REQ-234-R2-01'
+    status: 'closed in round 3 (fixed at 40c53f9, measured)'
     severity: medium
     finding: 'A family member of a row saved cut, and the custom check''s part rules (Q-D, Q2). With « Awa ''Bavéla » saved by an earlier version (pseudonym « Tessaly Quorvane »), a custom pseudonym for « Binta M''Bavéla »: base refuses « Isaline Verne » (PART_BOUND: the saved last name ''Bavéla keeps « Quorvane ») and accepts « Isaline Quorvane »; head accepts « Isaline Verne » and refuses « Isaline Quorvane » (PSEUDONYM_TAKEN, « Awa ''Bavéla »). The same with « Awa -Valorge » and « Binta Maître-Valorge », and with the row saved with separate accents. Control: « Awa Bavéla » / « Binta Bavéla » and head-saved « Awa M''Bavéla » / « Binta M''Bavéla » behave as the base rule intends on head. The automatic assignment keeps the saved last name (round 1: « Binta M''Bavéla » gets « … Marin » after « Awa ''Bavéla »), so the custom check now disagrees with it. Confirmed through the real review workflow (process_document with the review''s actions scripted, as test_custom_pseudonym_cli.py does) on the database base''s own process wrote for « Awa M''Bavéla » (« Awa ''Bavéla », « Reine Marin »): base refuses « Isaline Verne » ("The last name ''''Bavéla'' is already replaced by ''Marin''…") and writes « Isaline Marin »; head writes « Isaline Verne » and refuses « Isaline Marin » ("''Isaline Marin'' (or a part of it) is already used for another name: ''Awa ''Bavéla''"); the control « Awa Vaupré » / « Binta Vaupré » is the same on both. The same at 7ae6dd3: it came with the original fix, and round 1 missed it. In qa_cust2.py, 3,180 cases on rows with a sign differ: 1,236 accepted on head where the base refused PART_BOUND, 1,944 still refused but as REAL_NAME. It does not meet item 1 of the story''s Overfitting Check (no letter in clear, no damaged row lost, no saved real name accepted), so the story''s own rule does not force a fix, and no Codex review is left to cover it. Real steps: an earlier version processed « Awa M''Bavéla »; today a custom pseudonym is set for « Binta M''Bavéla » in the review. Plausibility low. No letter of a name in clear; a wrong refusal text and a lost family link. Not in the stopping rule''s list (no saved real name accepted).'
     suggested_action: 'Orchestrator: fix (the bound-part and taken-pseudonym checks reading rows with a sign through the old title step, as _cut_row_run does) or record it as a known limitation with Lionel''s word.'
     suggested_owner: po
   - id: 'REQ-234-R2-05'
+    status: 'recorded as Known limitation 10 (the orchestrator, 2027-01-01)'
     severity: low
     finding: 'A custom pseudonym holding the person''s own surname behind another title word and a joiner. For « Binta M''Bavéla »: « Isaline Me''Bavéla », « Isaline Dr-Bavéla », « Isaline Maître-Bavéla »; for « M''Bavéla »: « Me''Bavéla », « Dr-Bavéla »; for « Binta Vaupré »: « Isaline Dr-Vaupré », « Isaline M''Vaupré »; for « Maître-Valorge »: « Me-Valorge »: refused on base (its old title step cut the pseudonym to the real word, REAL_NAME) and accepted on head (the document''s text given, as the review gives it). The written file would then hold the real surname inside that word. The product already accepts a compound holding the real word (« Isaline Vaupré-Ostrane » for « Binta Vaupré », on base and head), so head treats these the same way. 8,705 of qa_cust2.py''s renamed-person cases are of this kind. Plausibility very low (the user types the real surname with a title glued to it).'
     suggested_action: 'Orchestrator: record it with R2-01''s decision, or leave it with the compound rule.'
     suggested_owner: po
   - id: 'REQ-234-R2-02'
+    status: 'closed in round 3 (base verdict at 40c53f9, measured)'
     severity: low
     finding: 'Another person''s custom pseudonym stored cut by the base: base stored a custom « M''Bavéla » as « ''Bavéla »; choosing « M''Bavéla », « M''Bavela » or « Me''Bavéla » (« Maître-Valorge » beside a stored « -Valorge ») for someone else gives PSEUDONYM_TAKEN on base and is accepted on head (4 cases). The two written texts differ (« ''Bavéla », « M''Bavéla »); nothing leaks. Same family as R2-01.'
     suggested_action: 'With R2-01.'
     suggested_owner: po
   - id: 'DOC-234-R2-03'
+    status: 'closed in round 3'
     severity: low
     finding: 'Known limitation 7''s custom-check sentence names « .''Bavéla » only; the same holds for « (''Bavéla » (and « Awa (''Bavéla »), measured. Known limitations are numbered 1 to 7, 9, 8 in the story.'
     suggested_action: 'Name both shapes; reorder 8 and 9.'
     suggested_owner: sm
   - id: 'TEST-234-R2-04'
+    status: 'closed in round 3 (MK caught)'
     severity: low
     finding: 'MK (the dev''s mutant: folded forms inside _cut_row_run) is not equivalent. It refuses a pseudonym whose first name is « Mé » + « awa », then « M''Bavéla » or « M''Bavela », as a custom pseudonym beside « Awa ''Bavéla », which base and head accept: the decomposed « Mé » loses « Me » to the old step and folds to « awa ». 306 such cases in qa_cust2.py; no test catches it (the Codex P2 class: a false refusal of a different first name). QA''s QC4 (names without the keyed-again saved names) also survives; it changes verdicts only on rows with more than 24 accent marks (54 targeted cases, where head equals base).'
     suggested_action: 'If wanted: an OK-custom control, « Mé » + « awa » then « M''Bavéla », beside « Awa ''Bavéla » (accepted).'
@@ -72,9 +88,9 @@ top_issues:
 
 waiver: { active: false }
 
-quality_score: 90
+quality_score: 100
 
-expires: '2027-01-15T19:50:00+01:00'
+expires: '2027-01-15T21:30:00+01:00'
 
 evidence:
   tests_reviewed: 210
@@ -120,7 +136,10 @@ recommendations:
       refs: ['CHANGELOG.md']
 
 merge_blockers:
-  - 'REQ-234-R2-01: the orchestrator''s decision (fix, or a known limitation with Lionel''s word).'
+  - 'CI''s four test legs on 40c53f9 (running when read; lint, quality, CodeQL and performance.yaml already green).'
+  - 'AC6: Lionel''s hand check before the release (not a merge gate).'
+merge_blockers_round_2:
+  - 'REQ-234-R2-01: the orchestrator''s decision (fix, or a known limitation with Lionel''s word). Fixed at 40c53f9 (round 3).'
   - 'AC6: Lionel''s hand check before the release (not a merge gate).'
 merge_blockers_round_1:
   - 'performance.yaml on the head (Task 3.1; no performance check on PR #162). Done at ce8a30b (round 2).'
@@ -150,6 +169,23 @@ review_2:
   limits: 'The custom check was called directly, not through the review screens; the renamed-person cases use the copy''s mapping_key as the callers do. Linux and macOS not run here (CI). The desktop file was not run on round-2 mutants.'
   rule_breaks: 'Scratch comparison files in WSL /tmp again (qa_cl_*.txt). Otherwise none found this round: no cd, no Python in WSL, every git command over tests/ with a pathspec, no work in the checkout, no process stopped. Read only: the dev''s mk234d.sh (MK''s definition) and Codex''s review2_final.txt; gh pr checks, gh run view, gh run list, gh pr view. 88 guard lines, all yaml=ok, diff_vs_baseline=none, head=same.'
 
+
+review_3:
+  head: '40c53f9'
+  base: 'c90264f'
+  reviewer: 'Quinn (Test Architect)'
+  at: '2027-01-01T21:30:00+01:00'
+  reason: 'The orchestrator''s decisions of 2027-01-01 (story): R2-01 fixed under Lionel''s decision that the custom check gives the old version''s verdict on rows with a sign; R2-05 recorded as Known limitation 10; R2-02 back to the base with the same change; DOC-R2-03 fixed; TEST-R2-04 fixed (MK caught). ef7460b adds the tests first; 40c53f9 changes only core/custom_pseudonym.py (_old_step, _has_sign, _stored_bound_as_base; the taken check reads a row with a sign through the old title step; custom_entity_fields binds the same way).'
+  r2_01: 'Fixed, measured. Through the review workflow (process_document, the review''s actions scripted) on the database base''s own process wrote for « Awa M''Bavéla »: « Binta M''Bavéla » with « Isaline Verne » is refused ("The last name ''M''Bavéla'' is already replaced by ''Marin''…") and gets a drawn « … Marin »; « Isaline Marin » is written and stored; the control « Awa Vaupré » / « Binta Vaupré » as before. qa_bound.py: every verdict equals the base''s; the refusal now names the last name as written (« M''Bavéla », « Maître-Valorge ») where the base named its cut (« ''Bavéla », « -Valorge »), the same message. qa_cust2.py: the 3,180 differences on rows with a sign are gone.'
+  differential_table: 'Base c90264f against 40c53f9. qa_cust2.py (476,857 cases; logs/cust3_diffs_base_head.tsv): 29,679 differ. Unrelated person: 2,967 story fix (head refuses a name it saves whole), 1,674 artefact (no version saves the row), 896 KL7 (sign-less), 618 title word differs (decomposed « Maître- » rows), 0 new. Renamed « M''Bavéla » / « Binta M''Bavéla »: 3,342 KL7, 7,148 artefact, 8,705 Known limitation 10 (the person''s own surname behind another title word), 4,329 the person''s own whole row now binds (head-saved rows: ALREADY_STORED, PART_BOUND), 0 on rows with a sign. qa_cust.py (195,669): against round 2, only the 4 R2-02 cases change, now PSEUDONYM_TAKEN as on the base; against the base, the rest as in round 2 (head-saved rows, decomposed rows with a title kept, 684 KL7, 2 head-stored whole custom pseudonyms). qa_mk.py (14,931): base = head. qa_bound2.py (12 targeted cases: a first name saved cut; a custom pseudonym the base stored cut): base = head.'
+  paths: 'On h3, QA''s probe gives records identical to round 1''s head: command line matrix 167 (process, batch --workers 1, batch --workers 2 in process), old rows 120 (reuse, delete-mapping, list-mappings --search, custom checks), follow-ups 11, detection 51, partial detection 12; desktop matrix 112 (single document and batch with review), desktop old rows 24 (database screen, reuse). Round 1 had compared those with c90264f.'
+  tests: 'On h3: test_title_start_of_surname.py, test_title_stripping.py, test_french_patterns.py, test_accents_one_form_cli.py (-m "not spacy and not slow"): 422 passed; the five custom-pseudonym CLI files: 92 passed; the desktop file: 22 passed.'
+  mutants: 'Each on a fresh copy of h3, one line changed, run on those command-line files and the custom-pseudonym files (desktop file not run on mutants). MK (the dev''s, folded forms in _cut_row_run): caught by OK-custom-same-7 and -8. QR1 (_has_sign without the stored pseudonym): survives, changes 6 of 12 base verdicts in qa_bound2.py (TEST-234-R3-01). QR2 (_stored_bound_as_base binds the last name only): survives, changes 3 of 12 (TEST-234-R3-02).'
+  changelog: 'CHANGELOG.md unchanged since ce8a30b: the approved line byte for byte, the last entry of ## [Unreleased] → ### Fixed.'
+  ac_and_ci: 'PR #162 head 40c53f9: lint, quality, CodeQL green; performance.yaml success on 40c53f9; the four test legs were running when read (no reading). With this PASS, AC4 is met once those legs are green. AC5 met; AC6 pending. Known limitation 7 names « (''Bavéla »; limitations numbered 1 to 10.'
+  issue_status: 'R2-01, R2-02, DOC-R2-03, TEST-R2-04 closed (measured); R2-05 recorded as Known limitation 10. Round 1''s items as in review_2.'
+  rule_breaks: 'None found: no cd, no Python in WSL, every git command over tests/ with a pathspec, no work in the checkout, no process stopped. Scratch files in rgpd-analysis/r234/qa only this round. 35 guard lines in round 3, all yaml=ok, diff_vs_baseline=none, head=same. gh read only.'
+
 history:
   - at: '2027-01-01T15:30:00+01:00'
     gate: PASS
@@ -161,3 +197,8 @@ history:
     head: 'ce8a30b'
     reviewer: 'Quinn (Test Architect)'
     note: 'Round 2, in place of a third Codex review: REQ-234-R2-01 medium; R2-02, R2-03, R2-04, R2-05 low. Quality score 90.'
+  - at: '2027-01-01T21:30:00+01:00'
+    gate: PASS
+    head: '40c53f9'
+    reviewer: 'Quinn (Test Architect)'
+    note: 'Round 3: R2-01, R2-02, R2-03, R2-04 closed, R2-05 as Known limitation 10; TEST-234-R3-01 and -R3-02 low. Quality score 100.'
