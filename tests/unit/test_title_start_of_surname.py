@@ -1773,6 +1773,27 @@ SEEDS = {
             None,
             "M'Bavéla-M'Kessilo",
         ),
+        # QA round 2 (REQ-234-R2-01): a first and last name, the last cut (composed
+        # and decomposed), and a control with no cut; « Brindel Quorvane »
+        _seed(
+            "s_first_last_nfd",
+            "Awa 'Bave\u0301la",
+            "Awa",
+            "'Bave\u0301la",
+            "Awa M'Bavéla",
+            pseudonym=TWO,
+        ),
+        _seed(
+            "s_awa_maitre",
+            "Awa -Valorge",
+            "Awa",
+            "-Valorge",
+            "Awa Maître-Valorge",
+            pseudonym=TWO,
+        ),
+        _seed(
+            "s_awa_plain", "Awa Vaupré", "Awa", "Vaupré", "Awa Vaupré", pseudonym=TWO
+        ),
     )
 }
 # The 11 damaged rows of Context 4
@@ -2019,10 +2040,122 @@ CUSTOM_AS_BASE = [
             ("s_eline", "Meline M'Bavela", False),
             ("s_double", "M'Bavéla-M'Kessilo", True),
             ("s_double", "M'Bavela-M'Kessilo", True),
+            # QA round 2 (TEST-234-R2-04): a first name « Mé » + « awa » beside
+            # « Awa 'Bavéla », accepted on the base and the head
+            ("s_first_last", "Méawa M'Bavéla", False),
+            ("s_first_last_nfd", "Méawa M'Bavéla", False),
         ],
         1,
     )
 ]
+
+
+CODEX_R3_FIRST = pytest.mark.xfail(
+    strict=True,
+    raises=AssertionError,
+    reason="Story 23.4 tests first (QA round 2): a saved last name an earlier version cut binds no part",
+)
+
+# (seed, the person the custom pseudonym is for, the pseudonym chosen, the
+# refusal on the base, the part it requires): QA round 2's REQ-234-R2-01. A
+# renamed person whose last name an earlier version saved cut keeps that
+# last name's pseudonym, as on the base (marked: at ce8a30b « Isaline Verne »
+# is accepted and « Isaline Quorvane » refused as taken); a last name never
+# cut, the same on both (unmarked)
+CUSTOM_BOUND = [
+    pytest.param(*case, marks=CODEX_R3_FIRST, id=f"OK-custom-bound-{i}")
+    for i, case in enumerate(
+        [
+            (
+                "s_first_last",
+                "Binta M'Bavéla",
+                "Isaline Verne",
+                "PART_BOUND",
+                "Quorvane",
+            ),
+            ("s_first_last", "Binta M'Bavéla", "Isaline Quorvane", None, None),
+            (
+                "s_first_last_nfd",
+                "Binta M'Bavéla",
+                "Isaline Verne",
+                "PART_BOUND",
+                "Quorvane",
+            ),
+            ("s_first_last_nfd", "Binta M'Bavéla", "Isaline Quorvane", None, None),
+            (
+                "s_awa_maitre",
+                "Binta Maître-Valorge",
+                "Isaline Verne",
+                "PART_BOUND",
+                "Quorvane",
+            ),
+            ("s_awa_maitre", "Binta Maître-Valorge", "Isaline Quorvane", None, None),
+        ],
+        1,
+    )
+] + [
+    pytest.param(*case, id=f"OK-custom-bound-same-{i}")
+    for i, case in enumerate(
+        [
+            ("s_awa_plain", "Binta Vaupré", "Isaline Verne", "PART_BOUND", "Quorvane"),
+            ("s_awa_plain", "Binta Vaupré", "Isaline Quorvane", None, None),
+        ],
+        1,
+    )
+]
+
+
+def _bound_cli(
+    tmp_path: Path, db: Path, name: str, custom: str
+) -> tuple[str | None, list[str]]:
+    """The real review workflow (``process_document``, as
+    ``test_custom_pseudonym_cli.py`` drives it): « Contact : <name> signe le
+    contrat. », [C] with ``custom`` typed, then every row confirmed. The
+    written text (None if it failed) and the warning lines shown."""
+    text = f"Contact : {name} signe le contrat.\n"
+    source = tmp_path / "lettre.txt"
+    source.write_text(text, encoding="utf-8")
+    output = tmp_path / "sortie.txt"
+    start = text.find(name)
+    entity = DetectedEntity(
+        text=name,
+        entity_type=PERSON,
+        start_pos=start,
+        end_pos=start + len(name),
+        confidence=0.9,
+        source="spacy",
+    )
+    warnings: list[str] = []
+    with (
+        patch.object(
+            DocumentProcessor,
+            "_detect_and_filter_entities",
+            side_effect=lambda *a, **k: [DetectedEntity(**vars(entity))],
+        ),
+        patch("gdpr_pseudonymizer.validation.ui.readchar.readkey", return_value="\r"),
+        patch(
+            "gdpr_pseudonymizer.validation.workflow.get_user_action",
+            side_effect=["change_pseudonym", "confirm", "confirm", "confirm"],
+        ),
+        patch(
+            "gdpr_pseudonymizer.validation.workflow.get_text_input",
+            side_effect=[custom, "", "", ""],
+        ),
+        patch(
+            "gdpr_pseudonymizer.validation.workflow.get_confirmation", return_value=True
+        ),
+        patch(
+            "gdpr_pseudonymizer.validation.workflow.display_warning_message",
+            side_effect=lambda message: warnings.append(str(message)),
+        ),
+        patch.object(secrets, "choice", new=random.Random(SEED).choice),
+    ):
+        result = DocumentProcessor(
+            db_path=str(db), passphrase=PASSPHRASE
+        ).process_document(str(source), str(output))
+    if not result.success:
+        return None, warnings
+    return output.read_text(encoding="utf-8"), warnings
 
 
 class TestOldRowControls:
@@ -2115,6 +2248,91 @@ class TestOldRowControls:
             _pre(len(rows) == 1, f"one row saved: {rows!r}")
             reason = _custom_reason(rows, pseudonym)
         assert reason == (CustomPseudonymRefusal.REAL_NAME if refused else None)
+
+    @pytest.mark.parametrize(
+        ("label", "person", "pseudonym", "reason", "required"), CUSTOM_BOUND
+    )
+    def test_custom_bound(
+        self,
+        label: str,
+        person: str,
+        pseudonym: str,
+        reason: str | None,
+        required: str | None,
+        tmp_path: Path,
+    ) -> None:
+        """OK-custom-bound (QA round 2's REQ-234-R2-01, after ``ce8a30b``):
+        a person renamed in a later document (« Binta M'Bavéla ») whose last
+        name an earlier version saved cut (« Awa 'Bavéla », its last name
+        « 'Bavéla » with the pseudonym « Quorvane ») keeps that last name's
+        pseudonym, as on the base: « Isaline Verne » is refused, the part
+        « Quorvane » required, and « Isaline Quorvane » is accepted."""
+        with _seeded_rows(tmp_path, label) as rows:
+            _pre(len(rows) == 1, f"one row saved: {rows!r}")
+            refusal = check_custom_pseudonym(
+                rows,
+                mapping_key(person, PERSON),
+                PERSON,
+                normalize_custom_pseudonym(pseudonym, PERSON),
+                "",
+                {},
+            )
+        outcome = (
+            (None, None)
+            if refusal is None
+            else (refusal.reason.name, getattr(refusal, "required", None))
+        )
+        assert outcome == (reason, required)
+
+    @pytest.mark.parametrize(
+        ("label", "person", "custom"),
+        [
+            pytest.param(
+                "s_first_last",
+                "Binta M'Bavéla",
+                "Isaline Verne",
+                marks=CODEX_R3_FIRST,
+                id="OK-custom-bound-cli-refused",
+            ),
+            pytest.param(
+                "s_first_last",
+                "Binta M'Bavéla",
+                "Isaline Quorvane",
+                marks=CODEX_R3_FIRST,
+                id="OK-custom-bound-cli-written",
+            ),
+            pytest.param(
+                "s_awa_plain",
+                "Binta Vaupré",
+                "Isaline Verne",
+                id="OK-custom-bound-cli-same-1",
+            ),
+            pytest.param(
+                "s_awa_plain",
+                "Binta Vaupré",
+                "Isaline Quorvane",
+                id="OK-custom-bound-cli-same-2",
+            ),
+        ],
+    )
+    def test_custom_bound_cli(
+        self, label: str, person: str, custom: str, tmp_path: Path
+    ) -> None:
+        """OK-custom-bound-cli (REQ-234-R2-01 through the real review
+        workflow, QA's ``test_qa234_bound_cli.py``): with « Awa 'Bavéla »
+        saved as « Brindel Quorvane », [C] « Isaline Verne » for « Binta
+        M'Bavéla » is refused with one warning and the last name keeps
+        « Quorvane » in the file; [C] « Isaline Quorvane » is written, as on
+        the base. The same for « Binta Vaupré » beside « Awa Vaupré »."""
+        db = _seeded_db(tmp_path / "db", SEEDS[label])
+        written, warnings = _bound_cli(tmp_path, db, person, custom)
+        _pre(written is not None, f"the run wrote a file: {warnings!r}")
+        refused = custom == "Isaline Verne"
+        assert (custom in written, "Quorvane" in written, len(warnings)) == (
+            not refused,
+            True,
+            1 if refused else 0,
+        )
 
     @pytest.mark.parametrize(
         ("label", "other"),
