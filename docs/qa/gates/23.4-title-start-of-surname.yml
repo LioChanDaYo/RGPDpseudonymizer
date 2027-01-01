@@ -1,0 +1,103 @@
+schema: 1
+story: '23.4'
+story_title: 'A Surname That Starts Like a Title Is Pseudonymised Whole'
+scope: 'Review of the pushed head 7ae6dd3 only (base c90264f). Worked only on git archive copies under rgpd-analysis/r234/qa: head = git archive 7ae6dd3, base = git archive c90264f (gdpr_pseudonymizer, scripts, pyproject.toml, poetry.lock, pytest.ini, tests/conftest.py, tests/unit, tests/integration), the dev''s two test files copied into base to reuse their drivers; mut/QM1..QM7 = head with one QA mutant each. QA''s own probe (test_qa234_cli.py, test_qa234_gui.py, qa_diff.py, qa_par.py, qa_mutcheck.py), not the SM''s sm234.py: QA''s cases and oracle, the dev''s drivers reused (_process, FakeDetector, _Single, _Batch, the context-menu add). Paths: the real gdpr-pseudo process, batch --workers 1 (review), batch --workers 2 (in process, and with real child processes and real detection), delete-mapping, list-mappings --search (Typer''s runner); the real DetectionWorker, ValidationScreen, context menu, _handle_entity_action, FinalizationWorker and « Enregistrer sous »; the real BatchScreen with « Valider les entités par document »; the real DatabaseScreen. Replaced: detection (a stand-in, except in the real-detection runs), the draws (seeded), keys and typed answers, the save dialog. Old rows seeded by base''s own real process (not by repository writes). 74 guard lines, all yaml=ok, diff_vs_baseline=none, head=same.'
+gate: PASS
+status_reason: 'Every form the brief names (M'' straight and curly, m'', Maître-, Dr-, Me'', Mme-, Pr-, M.-C., Mme Awa M''Bavéla, and titles in front) is written whole with only the real title in front, the review equal to the file wherever it shows the name''s value, and the whole name saved, on all four paths and CLI batch, for accept, add, [E] and [T] (230 stand-in cases and every real-detection case where the detector found the name); base-saved cut rows are reused, erased and listed from the name as written; controls, detection and normal rows are byte for byte as on base. Seven low findings (wrong Known-limitation sentences, a custom-check change on a sign-less old row, search gaps for rare rows, a pre-existing title loss, three surviving QA mutants); none breaks the guarantee.'
+reviewer: 'Quinn (Test Architect)'
+updated: '2027-01-01T15:30:00+01:00'
+
+top_issues:
+  - id: 'DOC-234-01'
+    severity: low
+    finding: 'Known limitation 3 says names that differ only in the title word share one old key "for reuse and erasure, on the base and with the design". Reuse: true on both. Erasure: false for the base. With the row « -Corvaline » saved by base''s process for « Mme-Corvaline », `delete-mapping "Mlle-Corvaline"` exits 1 on base (not found, row kept) and deletes the row on head (exit 0); the same for `delete-mapping "Me''Bavéla"` on the row « ''Bavéla » saved for « M''Bavéla ». The prompt shows only « Name: -Corvaline »; with --force nothing is shown. Real steps: an earlier version processed « Mme-Corvaline »; the user later erases « Mlle-Corvaline »; the other person''s mapping goes. Plausibility very low (two people whose names differ only by the glued title word, and an old cut row). The guarantee is not broken (both reuse that row already on base).'
+    suggested_action: 'Correct KL3: erasure by the other title word is new with the design (base finds nothing).'
+    suggested_owner: sm
+  - id: 'REQ-234-02'
+    severity: low
+    finding: 'A sign-less old row (KL7) and the saved-real-name check. With « .''Bavéla » saved by base''s process for « Dr.M''Bavéla », check_custom_pseudonym refuses « Dr.M''Bavéla » as another person''s custom pseudonym on base (REAL_NAME) and accepts it on head. This is a category the story''s own Codex stopping rule lists ("a saved real name accepted as a custom pseudonym where the base refused it"), but it follows Lionel''s sign rule (Story 10.20, "A: Only with a sign") that KL7 applies; KL7 speaks of reuse and erasure only. Also for this form KL7/KL8 read "written whole" and "the same as today": base writes « Eytan Marin », head writes « Dr » glued to the pseudonym (« DrCyriaque Favre ») and saves a new row « .M''Bavéla ». No letter of the name is in clear. Read literally, AC10''s last bullet ("the saved-real-name check still refuses the name as written … while a damaged row of it is saved") is missed for this sign-less row; it holds for the rows with a sign. Plausibility extremely low (a title glued with a dot to an M'' surname in an old document, and that exact text chosen as a custom pseudonym).'
+    suggested_action: 'Orchestrator''s call: record it in KL7 (custom check included, and the « Dr » glued write) or ask Lionel.'
+    suggested_owner: po
+  - id: 'TEST-234-03'
+    severity: low
+    finding: 'QA mutant QM2 (_matches_joiner_cut without composed()) passes both new files, test_title_stripping.py, test_french_patterns.py and test_accents_one_form_cli.py, and breaks a real step: `list-mappings --search "M''Bavéla"` no longer lists the cut row saved with separate accents (« ''Bave » + U+0301 + « la », the SM''s nfd row; head lists it, measured). No test searches that row (O-search and DQ- use composed rows).'
+    suggested_action: 'If wanted: O-search-nfd (list-mappings --search and matches_search on the nfd row).'
+    suggested_owner: dev
+  - id: 'TEST-234-04'
+    severity: low
+    finding: 'A name cut twice. « M''Bavéla-M''Kessilo » (base saved « ''Bavéla-''Kessilo »; « Awa M''Bavéla-M''Kessilo », « Maître-Valorge-Me''Ludor » likewise): reused and deleted by the name as written on head, but `list-mappings --search` with the whole name lists nothing (one title word is put back at one sign per try); each part lists it. QA mutant QM3 (_matches_joiner_cut tries only the first sign) survives the same test files and stops « M''Kessilo » from listing the row. Plausibility low (double-barrelled surnames both starting with M''). Outside the story''s 11 damaged forms.'
+    suggested_action: 'If wanted: note it with KL4, and a two-sign O-search test.'
+    suggested_owner: dev
+  - id: 'REQ-234-05'
+    severity: low
+    finding: 'Pre-existing, the same on base: a real title before hyphenated initials (« Mme A.-M. Vaupré », « M. J.-M. Vaupré », « Mme M.-M. Vaupré ») is written « Eytan Marin »: the file drops « Mme » / « M. » while the review shows « Mme Eytan Marin ». Measured: CLI stand-in, all three; CLI real detection, « M. J.-M. Vaupré » and « Mme M.-M. Vaupré » (« Mme A.-M. Vaupré » is split there into two people, « Mme … M. … », the same on base); desktop stand-in, « Mme A.-M. Vaupré ». Nothing is in clear. KL2 covers only the form without a title and says "the file is right". The likeliest spelling of these in real French letters.'
+    suggested_action: 'Observation for Lionel (Story 11.5''s list equals file); a new story if wanted.'
+    suggested_owner: po
+  - id: 'TEST-234-06'
+    severity: low
+    finding: 'QA mutant QM1 (lookup_key''s return line on the old strip, its test line kept) survives the same test files; it changes lookup_key("De M''Zorbaville", LOCATION) from « De M''Zorbaville » to « De ''Zorbaville », so a place whose key keeps a preposition and holds M'' would not find its own row. Plausibility very low (contrived place name).'
+    suggested_action: 'None needed; listed for completeness.'
+    suggested_owner: dev
+  - id: 'DOC-234-07'
+    severity: low
+    finding: 'The CHANGELOG draft (STOP B) is broader than measured in two phrases: "The whole name is now replaced" holds when the name is found or added whole (a part found alone, « Bavéla » in « m''Bavéla » by real detection, leaves « m'' » on base and head, as for « N''Bavéla »); "the searches find them by the name as written" fails for a name cut twice (TEST-234-04).'
+    suggested_action: 'Let Lionel weigh the wording while approving AC5.'
+    suggested_owner: po
+
+waiver: { active: false }
+
+quality_score: 100
+
+expires: '2027-01-15T15:30:00+01:00'
+
+evidence:
+  tests_reviewed: 210
+  risks_identified: 7
+  trace:
+    ac_covered: [1, 2, 3, 7, 8, 9, 10]
+    ac_gaps: []
+    ac_pending: [4, 5, 6]
+  ac_commands: 'With explicit c90264f and 7ae6dd3 and pathspecs: AC1 git grep of the marker over the two new files at 7ae6dd3 prints nothing; AC2 tests/unit and tests/integration list the two new files and test_accents_one_form_cli.py (T58''s three key literals and one comment); AC3 gdpr_pseudonymizer lists exactly the eight paths, the --exit-code diff over nlp, resources, data, gui, cli and pseudonym/library_manager.py exits 0, french_patterns.py removes no line; AC7/AC8 0 CR in the story diff, the added lines are comments, docstrings, the joiner constant and the pattern. AC9: head''s package equals the SM''s fix copy but the two named docstrings (diff -r). CI: PR #162 run 53145341314 on 7ae6dd3, all 9 checks success (gh, read only). Not yet: performance.yaml (no performance check on the PR, Task 3.1), the CHANGELOG (AC5), Codex, Lionel''s hand check. The story''s Status reads Approved, not Review.'
+  dev_tests: 'On head''s copy: test_title_start_of_surname.py 188 passed (the 52 spaCy D- included); the desktop file 22 passed (run alone); with title_stripping, french_patterns and accents_one_form_cli, -m "not spacy and not slow": 383 passed; the five custom-pseudonym CLI files 92 passed. The two files run unchanged on base''s copy (the tests-first case without markers): 104 failed, every one at an assertion (0 Failed: PRE, 0 other exception), 54 passed.'
+  guarantee_cli: 'gdpr-pseudo process and batch --workers 1, 14 forms (M''Bavéla, M’Bavéla, Maître-Valorge, Dr-Ostrane, Me''Ludor, Mme-Corvaline, Pr-Halvane, m''Bavéla, M.-C. Vaupré, Mme Awa M''Bavéla, M. M''Doubrané, Monsieur M’Kessilo, Maître M''Bavéla, Dr Me''Ludor), each accept, [A] after nothing found, [E] from the part and [T] from LOCATION: 112 cases, plus batch --workers 2 in process (14): all 126 written with the pseudonym alone or after the real title, the whole name saved; the « → Pseudonym: » line equals the file for accept and [E] (56); [T] shows the place value before the change and [A] none, as on base. On base 122 of the 126 differ (a letter or title word glued to the pseudonym, or « Mme » lost); the other 4 (« Awa M''Bavéla » added or corrected) are written whole but saved cut.'
+  guarantee_desktop: 'Desktop single document and batch with review, 13 forms x accept, add by hand, « Modifier le texte... » from the part, « Changer le type › Personne »: 104 cases, all whole, the whole name saved, every list value shown (78) equal to the file; rows added by hand show no value right after the add, as on base. On base 100 of the 104 differ (a glued letter or title word, or « Mme » lost); the other 4 (« Awa M''Bavéla » added or corrected, single and batch) are written whole but saved cut.'
+  real_detection: 'Real spaCy, accept only: CLI process (33 names), desktop single (20), desktop batch (20 documents), and batch --workers 2 with child processes (17 documents): wherever the detector found the name whole, head writes it whole; where it found a part (« Bavéla » in « m''Bavéla », « Kessilo » in « Monsieur M’Kessilo », both ORG) the leftover is the same on base and as for « N''Bavéla » / « N’Kessilo »; the remedy then ([A] the whole name, or « Modifier le texte... » and « Changer le type », CLI and desktop) writes it whole on head, as for the N'' controls, and glued on base. Missed places: with two places in the text, real detection found « M''Bavéla » (as a place) and « M. M''Doubrané » only at the second one, so the first stays wholly in clear (command line, desktop and --workers 2; on the command line QA''s scripted review said no to Story 10.18''s question); the same on base and for the control « Dr Ostrane », so detection, out of scope. Detection: the same entities on base and head for 51 QA texts (spans, types, sources); the dev''s 52 D- pass on head; nlp/ imports only FRENCH_TITLE_PATTERN, strip_french_titles and strip_french_prepositions, unchanged.'
+  old_rows: 'Seeded by base''s real process (22 databases, plus 3 names cut twice). On head: each damaged row (M''Bavéla, M’Kessilo, Maître-Valorge, Dr-Ostrane, Me''Ludor, Mme-Corvaline, Pr-Halvane, m''Bavéla, M.-C. Vaupré, Mme Awa M''Bavéla, M. M''Doubrané, M''Zorbaville as a place, Me''Ludor Conseil as an organisation) reused by a later document (its pseudonym, whole, no new row), erased by delete-mapping with the name as written (exit 0, row gone; base exit 1, row kept), listed by list-mappings --search (the 11 without a title in front; « Mme Awa M''Bavéla » and « M. M''Doubrané » with the title list nothing on either copy, like « M. Vaupré »); desktop: « Base de correspondances » lists and deletes 8 damaged rows from the name as written (base lists nothing); the desktop single document and batch reuse the 4 damaged rows QA ran there (« M''Bavéla », « Maître-Valorge », « M.-C. Vaupré », « Mme-Corvaline ») with their pseudonym, whole, list equal to file, no new row (base writes the leftover). Custom check (check_custom_pseudonym on base-seeded rows): « M''Bavéla », « M''BAVÉLA », « Maître-Valorge », « Awa M''Bavéla » refused (REAL_NAME) on both, and « Me''Bavéla » (KL3); other people''s names (« Bavéla », « N''Bavéla », « Awa Bavéla », « Valorge », « Maître Valorge ») accepted on both. Normal rows (M. Vaupré, Maître Valorge, Dr Ostrane, Awa Vaupré, Bavéla, N''Bavéla) reused, erased and searched exactly as on base.'
+  known_limitations: 'KL5: delete-mapping "-Valorge" exit 2 on both, with -- exit 0, and the name as written now deletes. KL6: « Mme-Corvaline … Mlle-Corvaline », « M.-C. Vaupré … M-C. Vaupré », « M''Bavéla … m''Bavéla » and « Me''Ludor … M''Ludor »: one review value, two pseudonyms in the file, nothing in clear (base: one row, letters in clear). KL7: « Dr.M''Bavéla » with « .''Bavéla »: not reused, not erased by the name as written (exit 1 both), erased by the saved text, listed by « Bavéla » (as stated; see REQ-234-02). KL8: « M.Vaupré » written « MEytan Marin » on both. « J.-M. Vaupré »: row « J.-Vaupré » on both, delete-mapping "J.-M. Vaupré" exit 1 on both, "J.-Vaupré" deletes, « Vaupré » lists it. KL3: see DOC-234-01.'
+  unchanged: 'Byte for byte with seeded draws, head = base: 15 controls (M. Vaupré, Mme Vaupré, Dr Ostrane, Maître Valorge, Monsieur Doubrané, N''Bavéla, N’Kessilo, Awa Vaupré, Claire Ostrane, Binta Vaupré-Ostrane, M. Claire Ostrane, Dr. Ostrane, Mme la Présidente Céliane Vaupré, M.Vaupré, Dr.Ostrane) through process and batch (30 written files, reviews and rows), 8 desktop control records (single and batch), titles before a non-breaking space. Generated differential (14,580 texts x 3 types = 43,740: key, lookup_key, former_keys, saved_name_forms, name_words, prefix, _with_title, parse_full_name): 26,100 change, every one holding a title word followed by an optional « . » and a joiner, but 360 « X..- » shapes (a doubled dot, generator artefacts). Old keys base reached and head does not: only shapes with no sign (« Docteur.-X », « X..-X », KL7''s class) and « Maître- »/« Maître'' » with a composed « î » before a decomposed name (« -Bave » + U+0301 + « la »), a mixed form no fully decomposed document gives (base''s own strip keeps « Mai » + U+0302 + « tre-… » whole), Story 10.20''s replay rules. Searches: nothing base listed is lost; 122 new listings, all cut rows found from the name, plus nonsense searches such as « m- o ».'
+  false_merge: 'Fresh database, one document, two people: « M''Bavéla » / « Bavéla », « Mme-Corvaline » / « Mlle-Corvaline », « M''Bavéla » / « N''Bavéla », « Maître-Valorge » / « Maître Valorge », « M.-C. Vaupré » / « M-C. Vaupré », « M''Bavéla » / « m''Bavéla », « Me''Ludor » / « M''Ludor »: two rows, two pseudonyms each on head (base merged four of the seven into one cut row). Old rows: « Bavéla », « N''Bavéla », « Awa M''Bavéla », « Corvaline », « Valorge », « Maître Valorge », « C. Vaupré », « J.-C. Vaupré », « Zorbaville » never reach a cut row; « M''Bavéla » never reaches « Bavéla » or « N''Bavéla ». With « ''Bavéla » and « Bavéla » both saved, delete-mapping "M''Bavéla" deletes only the first, "Bavéla" only the second. Shared: « Me''Bavéla » → « ''Bavéla » and « Mlle-Corvaline » → « -Corvaline » (KL3, reuse on both; erasure new on head, DOC-234-01).'
+  mutants: 'QA''s own, one change each on a copy of the head, run on test_title_start_of_surname.py, test_title_stripping.py, test_french_patterns.py, test_accents_one_form_cli.py (-m "not spacy and not slow"; + the five custom-pseudonym files for QM6), and the survivors QM1, QM2, QM3, QM4, QM6 also on the desktop file (22 passed each); QM5 and QM7 were caught by the command-line files, the desktop file not run on them. QM1 lookup_key''s return on the old strip: survives (TEST-234-06). QM2 _matches_joiner_cut without composed(): survives (TEST-234-03). QM3 _matches_joiner_cut only at the first sign: survives (TEST-234-04). QM4 strip_name_titles one pass (edited in place after a first, broken version that returned the text unchanged, which is not counted): survives, no difference found on the 43,740 generated values (likely equivalent). QM5 the guard without re.escape (a range of characters): caught (30). QM6 the custom check keeps every saved name, not only those with a sign: survives, no difference found in QA''s custom cases (likely equivalent). QM7 match_name_title case-sensitive: caught (FK21, « MME … »). The story''s M01 to M20 not re-run (the dev''s evidence).'
+  not_measured: 'Linux and macOS (CI); the app window and a real console (offscreen and Typer''s runner); v2.3.2; PDF, DOCX and other formats (text files only); performance.'
+
+nfr_validation:
+  security:
+    status: PASS
+    notes: 'No letter of a name or glued title word left at any place where the name was found or added whole, for any in-scope form on any path (missed places: real_detection); the saved-real-name check refuses every damaged name QA tried (3 seeded rows; the dev''s OK-custom covers the 11); REQ-234-02 low, a sign-less row only.'
+  performance:
+    status: PASS
+    notes: 'joiner_signs and the search repair are linear in the name; not measured separately.'
+  reliability:
+    status: PASS
+    notes: 'Controls, detection and normal rows unchanged; no false merge beyond KL3.'
+  maintainability:
+    status: PASS
+    notes: 'One pattern built from the old one; each changed reader commented; three surviving mutants on rare paths (low).'
+
+recommendations:
+  immediate: []
+  future:
+    - action: 'DOC-234-01, REQ-234-02, REQ-234-05: correct KL3 and KL7 (custom check; the « Dr » glued write), add the titled-initials title loss as an Observation.'
+      refs: ['docs/stories/23.4.title-start-of-surname.story.md']
+    - action: 'TEST-234-03, TEST-234-04: an O-search test on the row saved with separate accents and on a name cut twice.'
+      refs: ['tests/unit/test_title_start_of_surname.py']
+    - action: 'DOC-234-07: the CHANGELOG wording, for Lionel at AC5.'
+      refs: ['CHANGELOG.md']
+
+merge_blockers:
+  - 'performance.yaml on the head (Task 3.1; no performance check on PR #162).'
+  - 'AC5: the CHANGELOG entry in Lionel''s words (Task 2.6).'
+  - 'Codex''s read-only review under the stopping rule.'
+  - 'AC6: Lionel''s hand check before the release (not a merge gate).'
+
+merge_notes:
+  - 'Rule breaks this review: two cd in WSL commands (a grep of my head copy; cd /tmp before the first seed run); one python3 call in WSL with empty stdin (it ran nothing); one git diff --name-only c90264f 7ae6dd3 without a pathspec (covers tests/ whole); the persona''s activation steps not followed (no core-config, no greeting, no *help) and no refactoring (no work in the checkout); two taskkill /T /F of my own runners, command lines checked first (a head desktop run with a harness defect; a base desktop run whose pytest had ended but whose process did not exit and held its log); comparison scratch files in WSL /tmp; QM3 and QM4 corrected in place, not on fresh copies. gh pr checks, gh run view, gh pr view read only. No rm, no stash, reset, clean or checkout, nothing staged or committed, no work in the checkout, no held_out, final_exam or accuracy path.'
