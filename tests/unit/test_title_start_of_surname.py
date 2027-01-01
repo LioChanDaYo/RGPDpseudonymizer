@@ -61,6 +61,7 @@ from typer.testing import CliRunner
 
 from gdpr_pseudonymizer.cli.main import app
 from gdpr_pseudonymizer.core.custom_pseudonym import (
+    CUSTOM_THEME,
     CustomPseudonymRefusal,
     check_custom_pseudonym,
     normalize_custom_pseudonym,
@@ -1794,6 +1795,23 @@ SEEDS = {
         _seed(
             "s_awa_plain", "Awa Vaupré", "Awa", "Vaupré", "Awa Vaupré", pseudonym=TWO
         ),
+        # QA round 3 (TEST-234-R3-02): a first name saved cut
+        _seed(
+            "s_cut_first",
+            "'Bavéla Vaupré",
+            "'Bavéla",
+            "Vaupré",
+            "M'Bavéla Vaupré",
+            pseudonym=TWO,
+        ),
+        _seed(
+            "s_cut_first_maitre",
+            "-Valorge Vaupré",
+            "-Valorge",
+            "Vaupré",
+            "Maître-Valorge Vaupré",
+            pseudonym=TWO,
+        ),
     )
 }
 # The 11 damaged rows of Context 4
@@ -2094,6 +2112,54 @@ CUSTOM_BOUND = [
         [
             ("s_awa_plain", "Binta Vaupré", "Isaline Verne", "PART_BOUND", "Quorvane"),
             ("s_awa_plain", "Binta Vaupré", "Isaline Quorvane", None, None),
+            # QA round 3 (TEST-234-R3-02): a first name an earlier version saved cut
+            # binds its pseudonym « Brindel », as on the base (added after the fix)
+            (
+                "s_cut_first",
+                "M'Bavéla Ostrane",
+                "Isaline Verne",
+                "PART_BOUND",
+                "Brindel",
+            ),
+            (
+                "s_cut_first",
+                "M'Bavéla Ostrane",
+                "Isaline Quorvane",
+                "PART_BOUND",
+                "Brindel",
+            ),
+            (
+                "s_cut_first_maitre",
+                "Maître-Valorge Ostrane",
+                "Isaline Verne",
+                "PART_BOUND",
+                "Brindel",
+            ),
+            (
+                "s_cut_first_maitre",
+                "Maître-Valorge Ostrane",
+                "Isaline Quorvane",
+                "PART_BOUND",
+                "Brindel",
+            ),
+        ],
+        1,
+    )
+]
+
+
+# QA round 3 (TEST-234-R3-01): another person's custom pseudonym the base
+# stored cut (the base's key of « M'Bavéla », « Isaline Maître-Valorge »),
+# and the pseudonyms the base refuses as taken beside it (added after the
+# fix; the same on the base and the head)
+CUSTOM_TAKEN = [
+    pytest.param(stored, pseudonym, id=f"OK-custom-taken-{i}")
+    for i, (stored, pseudonym) in enumerate(
+        [
+            (("'Bavéla", None, None), "M'Bavéla"),
+            (("'Bavéla", None, None), "Me'Bavéla"),
+            (("'Bavéla", None, None), "Isaline M'Bavéla"),
+            (("Isaline -Valorge", "Isaline", "-Valorge"), "Maître-Valorge"),
         ],
         1,
     )
@@ -2326,6 +2392,44 @@ class TestOldRowControls:
             True,
             1 if refused else 0,
         )
+
+    @pytest.mark.parametrize(("stored", "pseudonym"), CUSTOM_TAKEN)
+    def test_custom_taken_cut(
+        self,
+        stored: tuple[str, str | None, str | None],
+        pseudonym: str,
+        tmp_path: Path,
+    ) -> None:
+        """OK-custom-taken (QA round 3's TEST-234-R3-01; REQ-234-R2-02 pinned):
+        with another person's (« Orsane Pivel ») custom pseudonym stored cut
+        by the base (« 'Bavéla », « Isaline -Valorge »), « M'Bavéla »,
+        « Me'Bavéla », « Isaline M'Bavéla » or « Maître-Valorge » chosen for
+        « Orlane Quistrel » is refused as taken, as on the base."""
+        db = tmp_path / "mappings.db"
+        init_database(str(db), PASSPHRASE)
+        pseudonym_full, pseudonym_first, pseudonym_last = stored
+        with open_database(str(db), PASSPHRASE) as session:
+            SQLiteMappingRepository(session).save(
+                Entity(
+                    entity_type=PERSON,
+                    first_name="Orsane",
+                    last_name="Pivel",
+                    full_name="Orsane Pivel",
+                    pseudonym_first=pseudonym_first,
+                    pseudonym_last=pseudonym_last,
+                    pseudonym_full=pseudonym_full,
+                    theme=CUSTOM_THEME,
+                )
+            )
+        with open_database(str(db), PASSPHRASE) as session:
+            rows = list(SQLiteMappingRepository(session).find_all())
+            _pre(
+                [(r.full_name, r.pseudonym_full, r.theme) for r in rows]
+                == [("Orsane Pivel", pseudonym_full, CUSTOM_THEME)],
+                f"the custom row is saved: {rows!r}",
+            )
+            reason = _custom_reason(rows, pseudonym)
+        assert reason == CustomPseudonymRefusal.PSEUDONYM_TAKEN
 
     @pytest.mark.parametrize(
         ("label", "other"),
