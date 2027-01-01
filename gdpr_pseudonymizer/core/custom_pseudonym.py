@@ -785,12 +785,12 @@ def check_custom_pseudonym(
     stored_names = {fold(row.full_name) for row in rows} | {
         fold(lookup_key(full_name, entity_type)) for full_name, entity_type in legacy
     }
+    legacy_texts = {_saved_text(full_name) for full_name, _ in legacy}
     # Story 23.4: and each saved name the old title step cut in front of an
     # apostrophe or a hyphen (« 'Bavéla »), which a lookup of the run
-    # reaches (« M'Bavéla »)
-    legacy_texts = {_saved_text(full_name) for full_name, _ in legacy} | {
-        _saved_text(row.full_name) for row in rows if joiner_signs(row.full_name)
-    }
+    # reaches (« M'Bavéla »), compared folded (Codex review 1's P1: « M'Bavela »
+    # reaches it too, as on the base)
+    cut_texts = {fold(row.full_name) for row in rows if joiner_signs(row.full_name)}
     for run in _word_runs(pseudonym, entity_type):
         # v1.25 (the fifth Codex review): the two repairs compare a run of at
         # most MAX_REPAIR_WORDS words; a longer one, the saved names folded
@@ -799,6 +799,7 @@ def check_custom_pseudonym(
             fold(run) in stored_names
             or (repaired and is_saved_real_name(run, legacy))
             or (repaired and _is_saved_form(run, legacy_texts))
+            or (repaired and _is_cut_form(run, cut_texts))
         ):
             return Refusal(CustomPseudonymRefusal.REAL_NAME, pseudonym, run)
     return None
@@ -819,6 +820,20 @@ def _is_saved_form(run: str, legacy_texts: set[str]) -> bool:
     that holds one; the run itself is compared folded."""
     return bool(legacy_texts) and any(
         _saved_text(form) in legacy_texts
+        for kind in ("PERSON", "LOCATION")
+        for form in saved_name_forms(run, kind)
+    )
+
+
+def _is_cut_form(run: str, cut_texts: set[str]) -> bool:
+    """Whether a form a lookup of the run tries, as a person's or a place's
+    name (``saved_name_forms``), is one of the saved names the old title
+    step cut in front of an apostrophe or a hyphen, both folded (Story 23.4;
+    Codex review 1's P1): « M'Bavela » reaches « 'Bavéla » through its form
+    « 'Bavela ». Such a saved name holds a sign (``joiner_signs``) no
+    correct name has, so only a form with that sign can equal it."""
+    return bool(cut_texts) and any(
+        fold(form) in cut_texts
         for kind in ("PERSON", "LOCATION")
         for form in saved_name_forms(run, kind)
     )

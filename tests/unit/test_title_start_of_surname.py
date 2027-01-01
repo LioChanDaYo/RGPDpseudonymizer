@@ -1920,21 +1920,13 @@ def _custom_reason(rows: list[Entity], pseudonym: str) -> Any:
     return None if refusal is None else refusal.reason
 
 
-CODEX_P1_FIRST = pytest.mark.xfail(
-    strict=True,
-    raises=AssertionError,
-    reason="Story 23.4 tests first (Codex review 1, P1): a cut-row name without its accents is accepted",
-)
-
 # (seed, the pseudonym chosen, refused on the base): a cut row's name as
-# written with an accent left out or changed, refused by the base (marked:
-# accepted at 0c355f0); a different name sharing only letters, accepted
+# written with an accent left out or changed, refused by the base (marked
+# at the tests-first commit 17b1d4d: accepted at 0c355f0); a different name sharing only letters, accepted
 # (measured on both with the dev's probe cust.py, logs\cu_base.log and
 # logs\cu_head.log)
 CUSTOM_ACCENTS = [
-    pytest.param(
-        label, pseudonym, True, marks=CODEX_P1_FIRST, id=f"OK-custom-accent-{i}"
-    )
+    pytest.param(label, pseudonym, True, id=f"OK-custom-accent-{i}")
     for i, (label, pseudonym) in enumerate(
         [
             ("s_alone", "M'Bavela"),
