@@ -1990,23 +1990,16 @@ CUSTOM_ACCENTS = [
 ]
 
 
-CODEX_R2_FIRST = pytest.mark.xfail(
-    strict=True,
-    raises=AssertionError,
-    reason="Story 23.4 tests first (Codex review 2): the custom check differs from the old version on rows cut twice",
-)
-
 # (seed, the pseudonym chosen, refused on the base) for the rows of Codex
 # review 2 (measured on the base and the head with the dev's probe cust2.py,
 # logs\c2_base.log and logs\c2_head.log; re-read with the rows saved as the
 # base saves them, first and last name apart): a row cut beside an accent cut,
-# refused by the base and accepted at 19e023c (marked); « Éméline » beside
+# refused by the base and accepted at 19e023c (marked at the tests-first commit
+# 0365d6d); « Éméline » beside
 # « Éline », accepted by the base and refused at 19e023c (marked); the same
 # rows' other verdicts and a name cut twice, the same on both (unmarked)
 CUSTOM_AS_BASE = [
-    pytest.param(
-        label, pseudonym, refused, marks=CODEX_R2_FIRST, id=f"OK-custom-base-{i}"
-    )
+    pytest.param(label, pseudonym, refused, id=f"OK-custom-base-{i}")
     for i, (label, pseudonym, refused) in enumerate(
         [
             ("s_cut_accent", "Emeline M'Bavela", True),

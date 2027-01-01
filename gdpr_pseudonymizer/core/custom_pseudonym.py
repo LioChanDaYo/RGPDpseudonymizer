@@ -56,7 +56,7 @@ from gdpr_pseudonymizer.core.mapping_key import (
     mapping_key,
     saved_name_forms,
 )
-from gdpr_pseudonymizer.utils.french_patterns import joiner_signs
+from gdpr_pseudonymizer.utils.french_patterns import joiner_signs, strip_french_titles
 from gdpr_pseudonymizer.utils.text_form import word_pattern
 
 if TYPE_CHECKING:
@@ -786,11 +786,6 @@ def check_custom_pseudonym(
         fold(lookup_key(full_name, entity_type)) for full_name, entity_type in legacy
     }
     legacy_texts = {_saved_text(full_name) for full_name, _ in legacy}
-    # Story 23.4: and each saved name the old title step cut in front of an
-    # apostrophe or a hyphen (« 'Bavéla »), which a lookup of the run
-    # reaches (« M'Bavéla »), compared folded (Codex review 1's P1: « M'Bavela »
-    # reaches it too, as on the base)
-    cut_texts = {fold(row.full_name) for row in rows if joiner_signs(row.full_name)}
     for run in _word_runs(pseudonym, entity_type):
         # v1.25 (the fifth Codex review): the two repairs compare a run of at
         # most MAX_REPAIR_WORDS words; a longer one, the saved names folded
@@ -799,9 +794,17 @@ def check_custom_pseudonym(
             fold(run) in stored_names
             or (repaired and is_saved_real_name(run, legacy))
             or (repaired and _is_saved_form(run, legacy_texts))
-            or (repaired and _is_cut_form(run, cut_texts))
         ):
             return Refusal(CustomPseudonymRefusal.REAL_NAME, pseudonym, run)
+    # Story 23.4 (Codex reviews 1 and 2): a saved name the old title step cut
+    # in front of an apostrophe or a hyphen (« 'Bavéla ») is also compared as
+    # the base compared it, with the pseudonym read by the old title step
+    # (« M'Bavela » gives « 'Bavela »)
+    cut_rows = [row for row in rows if joiner_signs(row.full_name)]
+    if cut_rows:
+        cut_run = _cut_row_run(pseudonym, entity_type, cut_rows)
+        if cut_run is not None:
+            return Refusal(CustomPseudonymRefusal.REAL_NAME, pseudonym, cut_run)
     return None
 
 
@@ -825,18 +828,43 @@ def _is_saved_form(run: str, legacy_texts: set[str]) -> bool:
     )
 
 
-def _is_cut_form(run: str, cut_texts: set[str]) -> bool:
-    """Whether a form a lookup of the run tries, as a person's or a place's
-    name (``saved_name_forms``), is one of the saved names the old title
-    step cut in front of an apostrophe or a hyphen, both folded (Story 23.4;
-    Codex review 1's P1): « M'Bavela » reaches « 'Bavéla » through its form
-    « 'Bavela ». Such a saved name holds a sign (``joiner_signs``) no
-    correct name has, so only a form with that sign can equal it."""
-    return bool(cut_texts) and any(
-        fold(form) in cut_texts
-        for kind in ("PERSON", "LOCATION")
-        for form in saved_name_forms(run, kind)
-    )
+def _cut_row_run(
+    pseudonym: str, entity_type: str, cut_rows: Sequence[Entity]
+) -> str | None:
+    """The run of the pseudonym the base refused beside a saved name the old
+    title step cut in front of an apostrophe or a hyphen, or None (Story
+    23.4; Codex reviews 1 and 2).
+
+    The base keyed the pseudonym with the old title step (« M'Bavela » gave
+    « 'Bavela »), so each of its runs is read that way here and put through
+    the base's own three comparisons, with those saved names only: folded,
+    as saved or keyed again (« 'Bavela » and « 'Bavéla »); by the backward
+    repair (``is_saved_real_name``: « Emeline 'Bavela » and the row an
+    earlier version cut twice, « E » + U+0301 + U+0301 + « line
+    'Bave » + U+0301 + « la »); and each form a lookup of the run tries, as
+    saved, accent marks kept (``_is_saved_form``: « Éméline 'Bavéla » never
+    reaches « Éline 'Bavéla »). The run returned is the pseudonym's own at
+    that place."""
+    legacy = [
+        (row.full_name, row.entity_type)
+        for row in cut_rows
+        if is_legacy(row.full_name, row.entity_type)
+    ]
+    names = {fold(row.full_name) for row in cut_rows} | {
+        fold(lookup_key(full_name, kind)) for full_name, kind in legacy
+    }
+    texts = {_saved_text(full_name) for full_name, _ in legacy}
+    runs = _word_runs(pseudonym, entity_type)
+    old_runs = _word_runs(" ".join(strip_french_titles(pseudonym).split()), entity_type)
+    for index, run in enumerate(old_runs):
+        repaired = len(run.split()) <= MAX_REPAIR_WORDS
+        if (
+            fold(run) in names
+            or (repaired and is_saved_real_name(run, legacy))
+            or (repaired and _is_saved_form(run, texts))
+        ):
+            return runs[index] if len(runs) == len(old_runs) else run
+    return None
 
 
 def _engine_ambiguity(name: str, entity_type: str) -> tuple[bool, str | None]:
