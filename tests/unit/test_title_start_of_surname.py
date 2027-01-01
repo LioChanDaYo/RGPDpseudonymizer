@@ -2050,20 +2050,15 @@ CUSTOM_AS_BASE = [
 ]
 
 
-CODEX_R3_FIRST = pytest.mark.xfail(
-    strict=True,
-    raises=AssertionError,
-    reason="Story 23.4 tests first (QA round 2): a saved last name an earlier version cut binds no part",
-)
-
 # (seed, the person the custom pseudonym is for, the pseudonym chosen, the
 # refusal on the base, the part it requires): QA round 2's REQ-234-R2-01. A
 # renamed person whose last name an earlier version saved cut keeps that
-# last name's pseudonym, as on the base (marked: at ce8a30b « Isaline Verne »
+# last name's pseudonym, as on the base (marked at the tests-first commit
+# ef7460b: at ce8a30b « Isaline Verne »
 # is accepted and « Isaline Quorvane » refused as taken); a last name never
 # cut, the same on both (unmarked)
 CUSTOM_BOUND = [
-    pytest.param(*case, marks=CODEX_R3_FIRST, id=f"OK-custom-bound-{i}")
+    pytest.param(*case, id=f"OK-custom-bound-{i}")
     for i, case in enumerate(
         [
             (
@@ -2291,14 +2286,12 @@ class TestOldRowControls:
                 "s_first_last",
                 "Binta M'Bavéla",
                 "Isaline Verne",
-                marks=CODEX_R3_FIRST,
                 id="OK-custom-bound-cli-refused",
             ),
             pytest.param(
                 "s_first_last",
                 "Binta M'Bavéla",
                 "Isaline Quorvane",
-                marks=CODEX_R3_FIRST,
                 id="OK-custom-bound-cli-written",
             ),
             pytest.param(

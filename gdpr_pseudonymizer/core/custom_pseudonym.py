@@ -582,6 +582,43 @@ def _stored_bound(rows: list[Entity]) -> _Bound:
     return bound
 
 
+def _old_step(text: str) -> str:
+    """``text`` read by the old title step, as the base keyed a name and a
+    custom pseudonym (Story 23.4): « M'Bavela » gives « 'Bavela »."""
+    return " ".join(strip_french_titles(text).split())
+
+
+def _has_sign(row: Entity) -> bool:
+    """Whether a stored row holds the sign the old title step left (Story
+    23.4, ``joiner_signs``), in its name or, for a custom pseudonym the base
+    stored cut, in its pseudonym."""
+    return bool(joiner_signs(row.full_name) or joiner_signs(row.pseudonym_full))
+
+
+def _stored_bound_as_base(rows: list[Entity], names: Iterable[str]) -> _Bound:
+    """The stored parts (``_stored_bound``), and for each name a part of
+    which the base read through the old title step (« Binta M'Bavéla »:
+    « 'Bavéla »), the part a row an earlier version saved cut gives that
+    reading, when the name's own part has none (Story 23.4; QA round 2,
+    REQ-234-R2-01): a renamed person keeps the last name's pseudonym, as on
+    the base. Only a part with a sign can equal such a reading."""
+    stored = _stored_bound(rows)
+    bound = dict(stored)
+    for name in names:
+        old = _old_step(name)
+        if old == name:
+            continue
+        for part, old_part, side in zip(
+            person_parts(name), person_parts(old), ("first", "last"), strict=True
+        ):
+            if not part or not old_part:
+                continue
+            key, old_key = (fold(part), side), (fold(old_part), side)
+            if key not in stored and old_key in stored:
+                bound.setdefault(key, stored[old_key])
+    return bound
+
+
 def _bound_of(bound: _Bound, name: str) -> tuple[str | None, str | None]:
     """The parts a name's real first and last name already have."""
     real_first, real_last = person_parts(name)
@@ -733,13 +770,21 @@ def check_custom_pseudonym(
     others = {
         key: value for key, value in other_customs.items() if key != (name, entity_type)
     }
-    bound = _bound_parts(_stored_bound(rows), others, (name, entity_type, pseudonym))
+    bound = _bound_parts(
+        _stored_bound_as_base(rows, [name, *(key for key, _ in others)]),
+        others,
+        (name, entity_type, pseudonym),
+    )
     part_refusal = _part_refusal(bound, name, entity_type, pseudonym)
     if part_refusal is not None:  # Q-D
         return part_refusal
     mine = _custom_values(name, entity_type, pseudonym)
+    # Story 23.4 (QA round 2, REQ-234-R2-01): a row with a sign is compared
+    # as the base compared it, the name and the pseudonym read by the old
+    # title step
+    mine_old = _custom_values(_old_step(name), entity_type, _old_step(pseudonym))
     for row in rows:  # Q2: another stored name's pseudonym, or a part of it
-        if _clash(mine, _row_values(row)):
+        if _clash(mine_old if _has_sign(row) else mine, _row_values(row)):
             return Refusal(
                 CustomPseudonymRefusal.PSEUDONYM_TAKEN, pseudonym, row.full_name
             )
@@ -855,7 +900,7 @@ def _cut_row_run(
     }
     texts = {_saved_text(full_name) for full_name, _ in legacy}
     runs = _word_runs(pseudonym, entity_type)
-    old_runs = _word_runs(" ".join(strip_french_titles(pseudonym).split()), entity_type)
+    old_runs = _word_runs(_old_step(pseudonym), entity_type)
     for index, run in enumerate(old_runs):
         repaired = len(run.split()) <= MAX_REPAIR_WORDS
         if (
@@ -910,7 +955,9 @@ def custom_entity_fields(
         if key != (name, entity_type)
     }
     bound = _bound_parts(
-        _stored_bound(list(stored_rows)), others, (name, entity_type, pseudonym)
+        _stored_bound_as_base(list(stored_rows), [name, *(key for key, _ in others)]),
+        others,
+        (name, entity_type, pseudonym),
     )
     first, last = split_custom_pseudonym(
         pseudonym, entity_type, *_bound_of(bound, name)
