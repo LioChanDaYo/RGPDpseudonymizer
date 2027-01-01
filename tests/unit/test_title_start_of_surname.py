@@ -1739,6 +1739,40 @@ SEEDS = {
             None,
             "M'Bavéla",
         ),
+        # Codex review 2: the rows the old steps saved for « Éméline
+        # M'Bavéla », « Méline M'Bavéla » and « Éline M'Bavéla » read from a
+        # decomposed document (« me » of « Éméline », « Mé » of « Méline »
+        # cut as a title too, beside the cut « M' »), and for « Éline
+        # M'Bavéla » composed; a name cut twice
+        _seed(
+            "s_cut_accent",
+            unicodedata.normalize("NFD", "É") + "\u0301line 'Bave\u0301la",
+            unicodedata.normalize("NFD", "É") + "\u0301line",
+            "'Bave\u0301la",
+            "Emeline M'Bavela",
+        ),
+        _seed(
+            "s_cut_accent_m",
+            "\u0301line 'Bave\u0301la",
+            "\u0301line",
+            "'Bave\u0301la",
+            "Meline M'Bavela",
+        ),
+        _seed("s_eline", "Éline 'Bavéla", "Éline", "'Bavéla", "Éline M'Bavéla"),
+        _seed(
+            "s_eline_nfd",
+            unicodedata.normalize("NFD", "Éline 'Bavéla"),
+            unicodedata.normalize("NFD", "Éline"),
+            unicodedata.normalize("NFD", "'Bavéla"),
+            "Éline M'Bavéla",
+        ),
+        _seed(
+            "s_double",
+            "'Bavéla-'Kessilo",
+            "'Bavéla-'Kessilo",
+            None,
+            "M'Bavéla-M'Kessilo",
+        ),
     )
 }
 # The 11 damaged rows of Context 4
@@ -1956,6 +1990,48 @@ CUSTOM_ACCENTS = [
 ]
 
 
+CODEX_R2_FIRST = pytest.mark.xfail(
+    strict=True,
+    raises=AssertionError,
+    reason="Story 23.4 tests first (Codex review 2): the custom check differs from the old version on rows cut twice",
+)
+
+# (seed, the pseudonym chosen, refused on the base) for the rows of Codex
+# review 2 (measured on the base and the head with the dev's probe cust2.py,
+# logs\c2_base.log and logs\c2_head.log; re-read with the rows saved as the
+# base saves them, first and last name apart): a row cut beside an accent cut,
+# refused by the base and accepted at 19e023c (marked); « Éméline » beside
+# « Éline », accepted by the base and refused at 19e023c (marked); the same
+# rows' other verdicts and a name cut twice, the same on both (unmarked)
+CUSTOM_AS_BASE = [
+    pytest.param(
+        label, pseudonym, refused, marks=CODEX_R2_FIRST, id=f"OK-custom-base-{i}"
+    )
+    for i, (label, pseudonym, refused) in enumerate(
+        [
+            ("s_cut_accent", "Emeline M'Bavela", True),
+            ("s_cut_accent_m", "Meline M'Bavela", True),
+            ("s_eline", "Éméline M'Bavéla", False),
+            ("s_eline_nfd", "Éméline M'Bavéla", False),
+        ],
+        1,
+    )
+] + [
+    pytest.param(label, pseudonym, refused, id=f"OK-custom-same-{i}")
+    for i, (label, pseudonym, refused) in enumerate(
+        [
+            ("s_cut_accent", "Éméline M'Bavéla", True),
+            ("s_eline", "Éline M'Bavéla", True),
+            ("s_eline", "Eline M'Bavela", True),
+            ("s_eline", "Meline M'Bavela", False),
+            ("s_double", "M'Bavéla-M'Kessilo", True),
+            ("s_double", "M'Bavela-M'Kessilo", True),
+        ],
+        1,
+    )
+]
+
+
 class TestOldRowControls:
     """OK-: what stays as on the base around the cut rows."""
 
@@ -2029,6 +2105,21 @@ class TestOldRowControls:
                 _custom_reason(rows, seed.name) is CustomPseudonymRefusal.REAL_NAME,
                 f"the name as written, {seed.name!r}, is refused",
             )
+            reason = _custom_reason(rows, pseudonym)
+        assert reason == (CustomPseudonymRefusal.REAL_NAME if refused else None)
+
+    @pytest.mark.parametrize(("label", "pseudonym", "refused"), CUSTOM_AS_BASE)
+    def test_custom_as_base(
+        self, label: str, pseudonym: str, refused: bool, tmp_path: Path
+    ) -> None:
+        """OK-custom-base and OK-custom-same (Codex review 2, after the fix of
+        ``19e023c``): beside a row cut twice (« M' » and an accent cut, or two
+        « M' »), the custom check gives the base's verdict: « Emeline
+        M'Bavela » is refused beside the row saved for a decomposed « Éméline
+        M'Bavéla », and « Éméline M'Bavéla » is accepted beside « Éline
+        'Bavéla », whose first name differs in letters."""
+        with _seeded_rows(tmp_path, label) as rows:
+            _pre(len(rows) == 1, f"one row saved: {rows!r}")
             reason = _custom_reason(rows, pseudonym)
         assert reason == (CustomPseudonymRefusal.REAL_NAME if refused else None)
 
