@@ -6,12 +6,15 @@ document the processing screen's header names shows its summary, reaches
 « Continuer », the review and the saved file; no message of the earlier
 analysis sends the user away; no model download of the earlier analysis
 starts a detection; a remembered passphrase the database refuses is forgotten
-(Story 11.4) even when the earlier analysis's refusal is handled first.
+(Story 11.4) even when the earlier analysis's refusal is handled first, or
+arrives after « Annuler »; the screen holds a dropped analysis's worker until
+its last signal is handled, and no longer (QA's REL-235-01 and REQ-235-02).
 
 Written by the BMAD dev agent (Claude), before the fix. Classes
 ``TestQAOrders`` (Q-), ``TestLateSignals`` (S-), ``TestDownload`` (D-),
-``TestOtherRoutes`` (M-, R-), ``TestClearedResult`` (X-) and
-``TestControls`` (C-), as the story's Test Plan names them.
+``TestOtherRoutes`` (M-, R-), ``TestClearedResult`` (X-), ``TestControls``
+(C-) and ``TestDroppedWorkers`` (W-, after QA's FAIL), as the story's Test
+Plan names them.
 
 The harness (the SM's probe ``sm235.py``, with the stand-in detector):
 
@@ -29,15 +32,16 @@ The harness (the SM's probe ``sm235.py``, with the stand-in detector):
   stand-in held per call (the real ``spacy download`` never runs);
 - every detection and download worker is a recording subclass that keeps its
   ``signals`` object alive until the test ends (except in C-normal,
-  C-download and C-download-error), so a late signal of an earlier analysis
-  really reaches the screen. Its recorders are connected in ``run()``, after
-  the screen's own connections, directly (in the worker's thread): a signal
-  is recorded only once the screen's event for it is queued;
+  C-download, C-download-error, the W- cases, and B in S-held-passphrase),
+  so a late signal of an earlier analysis really reaches the screen. Its
+  recorders are connected in ``run()``, after the screen's own connections,
+  directly (in the worker's thread): a signal is recorded only once the
+  screen's event for it is queued;
 - ``ConfirmDialog.informational`` is recorded (title, message), every other
   ``ConfirmDialog`` answers yes, toasts are recorded, the file dialogs return
   the case's path, the passphrase window answers per test.
 
-Each case outside ``TestControls`` (marked xfail at the tests-first commit)
+Each case outside ``TestControls`` (marked xfail at a tests-first commit)
 waits only on what the base and the fix both reach, then compares one value
 per step, the run's own outcome first, so it failed at an ``AssertionError``
 on the base. Preconditions call ``pytest.fail("PRE: ...")``
@@ -1121,22 +1125,22 @@ class TestLateSignals:
                 "A's worker ended with no event handled",
             )
             h.cancel()
+            # B is held by nothing but the screen (QA, REL-235-01; mutant M10)
+            h.keep = False
             h.open_home(h.b)
             h.spin(lambda: calls[0] >= 2, "B inside its passphrase check")
             pre(
-                calls[0] == 2 and not h.detections[1]["obj"].is_passphrase_error,
+                calls[0] == 2 and h.error_of(1) is None,
                 "B held in its check, not refused yet",
             )
             h.wait(lambda: h.worker_done(0), "A's refusal")
             h.settle()
-            # 1. At A's refusal: no message, the passphrase still remembered
-            assert (h.messages, h.mw.cached_passphrase) == (
-                [],
-                (str(h.db), WRONG),
-            )
+            # 1. At A's refusal: no message; the refused passphrase forgotten,
+            # silently (QA, REQ-235-02)
+            assert (h.messages, h.mw.cached_passphrase) == ([], None)
             gate.set()
-            h.wait(lambda: h.worker_done(1), "B's refusal")
-            h.settle()
+            h.released_by_pool()
+            pre(h.worker_done(1), "B's worker sent its refusal")
             # 2. One message in all (B's); the passphrase forgotten
             assert ([m for _, m in h.messages], h.mw.cached_passphrase) == (
                 [h.error_of(1)],
@@ -1163,11 +1167,6 @@ class TestLateSignals:
         h.cancel()
         h.settle()
 
-    @pytest.mark.xfail(
-        strict=True,
-        raises=AssertionError,
-        reason="Story 23.5 tests first: a dropped analysis's refusal keeps the passphrase",
-    )
     def test_s_cancel_passphrase(self, h: Harness) -> None:
         """S-cancel-passphrase (QA k4): « Annuler » before A's refusal is
         handled, no other document: the refused passphrase is forgotten,
@@ -1187,11 +1186,6 @@ class TestLateSignals:
         finally:
             h.drain()
 
-    @pytest.mark.xfail(
-        strict=True,
-        raises=AssertionError,
-        reason="Story 23.5 tests first: a dropped analysis's refusal keeps the passphrase",
-    )
     def test_s_cancel_passphrase_batch(self, h: Harness) -> None:
         """S-cancel-passphrase-batch (QA k5): the same, then a batch: it asks
         for a passphrase instead of running with the refused one."""
@@ -1491,11 +1485,6 @@ class TestDroppedWorkers:
         # 1. Held until its last signal is handled, then let go
         assert (held, let_go) == (True, True)
 
-    @pytest.mark.xfail(
-        strict=True,
-        raises=AssertionError,
-        reason="Story 23.5 tests first: a dropped analysis's worker is not held",
-    )
     def test_w_cancel(self, h: Harness) -> None:
         """W-cancel: A held; « Annuler »; A ends."""
         try:
@@ -1509,11 +1498,6 @@ class TestDroppedWorkers:
         finally:
             h.drain()
 
-    @pytest.mark.xfail(
-        strict=True,
-        raises=AssertionError,
-        reason="Story 23.5 tests first: a dropped analysis's worker is not held",
-    )
     def test_w_open(self, h: Harness) -> None:
         """W-open: A held; B from the File menu (held); A ends."""
         try:
@@ -1531,11 +1515,6 @@ class TestDroppedWorkers:
         finally:
             h.drain()
 
-    @pytest.mark.xfail(
-        strict=True,
-        raises=AssertionError,
-        reason="Story 23.5 tests first: a dropped analysis's worker is not held",
-    )
     def test_w_download(self, h: Harness) -> None:
         """W-download: A's model download held; « Annuler »; it ends."""
         try:
@@ -1549,11 +1528,6 @@ class TestDroppedWorkers:
         finally:
             h.drain()
 
-    @pytest.mark.xfail(
-        strict=True,
-        raises=AssertionError,
-        reason="Story 23.5 tests first: a dropped analysis's worker is not held",
-    )
     def test_w_late_summary(self, h: Harness) -> None:
         """W-late-summary: A held; « Annuler »; B ends; A ends on B's
         summary. A's late signals reach the screen and change nothing."""

@@ -39,6 +39,9 @@ if TYPE_CHECKING:
 
 logger = get_logger(__name__)
 
+# Story 23.5 (QA, REL-235-01): the signals after which a worker sends nothing
+_LAST_SIGNALS = ("finished", "error", "model_downloaded", "model_download_error")
+
 
 class ProcessingScreen(QWidget):
     """Screen showing document processing progress and entity summary."""
@@ -62,6 +65,13 @@ class ProcessingScreen(QWidget):
         # Story 23.5: the model download of the analysis, kept so that its
         # signals, bound to the analysis's number, reach the screen
         self._download_worker: ModelDownloadWorker | None = None
+        # Story 23.5 (QA, REL-235-01): the running worker of each dropped
+        # analysis, by its number, with its database, kept until its last
+        # signal has been handled (_end_dropped): its signals are delivered
+        # through the worker, so the worker must outlive them
+        self._dropped_workers: dict[
+            int, tuple[DetectionWorker | ModelDownloadWorker, str]
+        ] = {}
 
         self._build_ui()
 
@@ -275,7 +285,16 @@ class ProcessingScreen(QWidget):
 
     def _drop_analysis(self) -> None:
         """Story 23.5: end the current analysis for this screen. Its later
-        signals carry an older number and are ignored; its result is dropped."""
+        signals carry an older number and are ignored; its result is dropped.
+        Its running worker is kept until its last signal has been handled
+        (_end_dropped; QA, REL-235-01)."""
+        worker = (
+            self._current_worker
+            if self._current_worker is not None
+            else self._download_worker
+        )
+        if worker is not None:
+            self._dropped_workers[self._run_id] = (worker, self._db_path)
         self._run_id += 1
         self._detection_result = None
         self._current_worker = None
@@ -297,7 +316,28 @@ class ProcessingScreen(QWidget):
             run_id=run_id,
             current_run_id=self._run_id,
         )
+        if signal in _LAST_SIGNALS:
+            self._end_dropped(run_id, signal)
         return True
+
+    def _end_dropped(self, run_id: int, signal: str) -> None:
+        """Story 23.5 (QA, REL-235-01 and REQ-235-02): the last signal of a
+        dropped analysis's worker has been handed to the screen, so the
+        worker is let go. A refusal of its passphrase still forgets the
+        remembered passphrase, silently, as it did before the analysis was
+        dropped."""
+        dropped = self._dropped_workers.pop(run_id, None)
+        if dropped is None:
+            return
+        worker, db_path = dropped
+        cached = self._main_window.cached_passphrase
+        if (
+            signal == "error"
+            and getattr(worker, "is_passphrase_error", False)
+            and cached is not None
+            and cached[0] == db_path
+        ):
+            self._main_window.cached_passphrase = None
 
     def _check_model_and_process(self) -> None:
         """Check if spaCy model is installed, download if needed, then process."""
