@@ -6,6 +6,7 @@ if needed, entity summary after completion, and navigation to results.
 
 from __future__ import annotations
 
+import functools
 import os
 from typing import TYPE_CHECKING
 
@@ -33,9 +34,13 @@ if TYPE_CHECKING:
         DetectionResult,
         DetectionWorker,
     )
+    from gdpr_pseudonymizer.gui.workers.model_manager import ModelDownloadWorker
     from gdpr_pseudonymizer.gui.workers.processing_worker import GUIProcessingResult
 
 logger = get_logger(__name__)
+
+# Story 23.5 (QA, REL-235-01): the signals after which a worker sends nothing
+_LAST_SIGNALS = ("finished", "error", "model_downloaded", "model_download_error")
 
 
 class ProcessingScreen(QWidget):
@@ -53,6 +58,20 @@ class ProcessingScreen(QWidget):
         self._db_path = ""
         self._passphrase = ""
         self._is_processing = False
+        # Story 23.5: the number of the analysis the screen shows. Each signal
+        # carries the number of its analysis; one of an earlier analysis
+        # (cancelled, or replaced by another document) is ignored.
+        self._run_id = 0
+        # Story 23.5: the model download of the analysis, kept so that its
+        # signals, bound to the analysis's number, reach the screen
+        self._download_worker: ModelDownloadWorker | None = None
+        # Story 23.5 (QA, REL-235-01): the running worker of each dropped
+        # analysis, by its number, with its database, kept until its last
+        # signal has been handled (_end_dropped): its signals are delivered
+        # through the worker, so the worker must outlive them
+        self._dropped_workers: dict[
+            int, tuple[DetectionWorker | ModelDownloadWorker, str]
+        ] = {}
 
         self._build_ui()
 
@@ -221,6 +240,8 @@ class ProcessingScreen(QWidget):
             db_path: Path to mapping database.
             passphrase: Database passphrase.
         """
+        # Story 23.5: a new analysis; the earlier one changes nothing from now on
+        self._drop_analysis()
         self._file_path = file_path
         self._db_path = db_path
         self._passphrase = passphrase
@@ -262,6 +283,62 @@ class ProcessingScreen(QWidget):
         # Check spaCy model and start processing
         self._check_model_and_process()
 
+    def _drop_analysis(self) -> None:
+        """Story 23.5: end the current analysis for this screen. Its later
+        signals carry an older number and are ignored; its result is dropped.
+        Its running worker is kept until its last signal has been handled
+        (_end_dropped; QA, REL-235-01)."""
+        worker = (
+            self._current_worker
+            if self._current_worker is not None
+            else self._download_worker
+        )
+        if worker is not None:
+            self._dropped_workers[self._run_id] = (worker, self._db_path)
+        self._run_id += 1
+        self._detection_result = None
+        self._current_worker = None
+        self._download_worker = None
+        self._is_processing = False
+
+    def _is_stale(self, run_id: int | None, signal: str) -> bool:
+        """Whether a signal comes from an analysis that is not the current one.
+
+        ``None`` is a direct call and counts as the current analysis. A stale
+        signal is logged with the numbers only (Story 23.5, as Story 10.14's
+        batch does).
+        """
+        if run_id is None or run_id == self._run_id:
+            return False
+        logger.warning(
+            "processing_stale_signal_ignored",
+            signal=signal,
+            run_id=run_id,
+            current_run_id=self._run_id,
+        )
+        if signal in _LAST_SIGNALS:
+            self._end_dropped(run_id, signal)
+        return True
+
+    def _end_dropped(self, run_id: int, signal: str) -> None:
+        """Story 23.5 (QA, REL-235-01 and REQ-235-02): the last signal of a
+        dropped analysis's worker has been handed to the screen, so the
+        worker is let go. A refusal of its passphrase still forgets the
+        remembered passphrase, silently, as it did before the analysis was
+        dropped."""
+        dropped = self._dropped_workers.pop(run_id, None)
+        if dropped is None:
+            return
+        worker, db_path = dropped
+        cached = self._main_window.cached_passphrase
+        if (
+            signal == "error"
+            and getattr(worker, "is_passphrase_error", False)
+            and cached is not None
+            and cached[0] == db_path
+        ):
+            self._main_window.cached_passphrase = None
+
     def _check_model_and_process(self) -> None:
         """Check if spaCy model is installed, download if needed, then process."""
         from gdpr_pseudonymizer.gui.workers.model_manager import ModelManager
@@ -275,19 +352,36 @@ class ProcessingScreen(QWidget):
         """Download spaCy model, then start processing on success."""
         from gdpr_pseudonymizer.gui.workers.model_manager import ModelDownloadWorker
 
+        # Story 23.5: every signal carries the number of its analysis
+        run_id = self._run_id
         worker = ModelDownloadWorker()
-        worker.signals.progress.connect(self._on_progress)
-        worker.signals.finished.connect(self._on_model_downloaded)
-        worker.signals.error.connect(self._on_model_download_error)
+        worker.signals.progress.connect(
+            functools.partial(self._on_progress, run_id=run_id)
+        )
+        worker.signals.finished.connect(
+            functools.partial(self._on_model_downloaded, run_id=run_id)
+        )
+        worker.signals.error.connect(
+            functools.partial(self._on_model_download_error, run_id=run_id)
+        )
 
+        self._download_worker = worker
         QThreadPool.globalInstance().start(worker)
 
-    def _on_model_downloaded(self, _result: object) -> None:
+    def _on_model_downloaded(self, _result: object, run_id: int | None = None) -> None:
         """Model downloaded successfully — start processing."""
+        if self._is_stale(run_id, "model_downloaded"):
+            return
+        self._download_worker = None
         self._start_processing_worker()
 
-    def _on_model_download_error(self, error_msg: str) -> None:
+    def _on_model_download_error(
+        self, error_msg: str, run_id: int | None = None
+    ) -> None:
         """Model download failed — show error and return to home."""
+        if self._is_stale(run_id, "model_download_error"):
+            return
+        self._download_worker = None
         self._is_processing = False
         from gdpr_pseudonymizer.gui.widgets.confirm_dialog import ConfirmDialog
 
@@ -309,15 +403,23 @@ class ProcessingScreen(QWidget):
             passphrase=self._passphrase,
             theme=theme,
         )
-        worker.signals.progress.connect(self._on_progress)
-        worker.signals.finished.connect(self._on_finished)
-        worker.signals.error.connect(self._on_error)
+        # Story 23.5: every signal carries the number of its analysis
+        run_id = self._run_id
+        worker.signals.progress.connect(
+            functools.partial(self._on_progress, run_id=run_id)
+        )
+        worker.signals.finished.connect(
+            functools.partial(self._on_finished, run_id=run_id)
+        )
+        worker.signals.error.connect(functools.partial(self._on_error, run_id=run_id))
 
         self._current_worker = worker
         QThreadPool.globalInstance().start(worker)
 
-    def _on_progress(self, percent: int, phase: str) -> None:
+    def _on_progress(self, percent: int, phase: str, run_id: int | None = None) -> None:
         """Update progress bar and phase label."""
+        if self._is_stale(run_id, "progress"):
+            return
         if percent >= 0:
             self._progress_bar.setMaximum(100)
             self._progress_bar.setValue(percent)
@@ -326,10 +428,12 @@ class ProcessingScreen(QWidget):
             self._progress_bar.setMaximum(0)
         self._phase_label.setText(phase)
 
-    def _on_finished(self, result: object) -> None:
+    def _on_finished(self, result: object, run_id: int | None = None) -> None:
         """Detection completed successfully."""
         from gdpr_pseudonymizer.gui.workers.detection_worker import DetectionResult
 
+        if self._is_stale(run_id, "finished"):
+            return
         if not isinstance(result, DetectionResult):
             return
 
@@ -382,8 +486,10 @@ class ProcessingScreen(QWidget):
         self._continue_btn.setVisible(True)
         self._cancel_btn.setEnabled(True)
 
-    def _on_error(self, error_msg: str) -> None:
+    def _on_error(self, error_msg: str, run_id: int | None = None) -> None:
         """Processing failed — show error and return to home."""
+        if self._is_stale(run_id, "error"):
+            return
         self._is_processing = False
         # Story 11.4: forget a refused cached passphrase (flag-based, as the
         # database screen does), so the next document asks again
@@ -410,7 +516,9 @@ class ProcessingScreen(QWidget):
 
     def _on_cancel(self) -> None:
         """Cancel processing and return to home."""
-        self._is_processing = False
+        # Story 23.5: the analysis is dropped; its later signals are ignored
+        # and its result cleared, so nothing of it reaches the review
+        self._drop_analysis()
         self._main_window.navigate_to("home")
         self._main_window.step_indicator.set_step(0)
 

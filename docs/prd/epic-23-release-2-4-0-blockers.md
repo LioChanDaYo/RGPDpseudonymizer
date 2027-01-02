@@ -353,17 +353,17 @@ QA saw no change to a written file through these displays. `_selection_overlaps_
 **Read in the code, not measured by QA** (the SM measures each):
 - a late error of A (`_on_error`, `:385-409`) shows A's error and sends the user home while B is being analysed;
 - a late progress of A moves B's progress bar (`_on_progress`, `:319-327`);
-- when the language model is missing, the end of A's download starts a detection of the current document (`_on_model_downloaded`, `:285-287`), so B can be analysed twice;
+- when the language model is missing, the end of A's download starts a detection of the current document (`_on_model_downloaded`, `:285-287`), so B can be analysed twice; A's download failure is a route the epic did not name: it shows « Erreur de téléchargement » and sends the user home while B's download runs (measured by Story 23.5's SM, `d_error_B`; in scope, the orchestrator, 2026-12-31);
 - the File menu's open action and its recent files are refused only while a batch runs (`gui/main_window.py:417-442`), so B can be opened while A is still being analysed, without « Annuler »;
 - `DetectionWorker.cancel()` exists (`gui/workers/detection_worker.py:81-83`), and « Annuler » never calls it. Calling it is not enough alone: a result may already be on its way.
 
 **What changes:**
-- After « Annuler », and when another document is opened, every signal of the earlier analysis (progress, result, error, the model download's end) is ignored, and its result is cleared. How an analysis is identified is the SM's choice; the batch ties each signal to its run (Story 10.14).
+- After « Annuler », and when another document is opened, every signal of the earlier analysis (progress, result, error, the model download's end and its failure) is ignored before it touches anything, and its result is cleared. How an analysis is identified is the SM's choice; the batch ties each signal to its run (Story 10.14). This also covers a remembered passphrase the database refuses: on the base, when the earlier analysis's refusal is handled while the next document's own check runs, the next document's refusal leaves the refused passphrase remembered, against Story 11.4's guarantee (Story 23.5's `k_passphrase_held`; in scope, the orchestrator, 2026-12-31).
 - Only the analysis of the document the header names can show its summary and reach « Continuer », the review and the write.
-- This holds in QA's four orders, in the runs with a long A and no stand-in, and on the routes read in the code above.
+- This holds in QA's four orders, in the runs with a long A and no stand-in, and on the routes read in the code above. It does not hold when the user leaves the analysis through a menu without « Annuler » (« Ouvrir un dossier », Paramètres): if that analysis then fails, its message still appears and sends the user home; nothing reaches the review or a file (Story 23.5's Known limitation 1, accepted by the orchestrator, 2026-12-31).
 - Whether the cancelled analysis is also told to stop is the SM's choice; the guarantee holds either way.
 
-**The batch, by the PM's reading (read, not run; QA did not measure it):** it does not have this flaw. Each signal of a batch run carries its run number, and a signal of another run is ignored (`gui/screens/batch.py:808-818`, `_is_stale` `:852`; Story 10.14 AC3). A second batch is refused while one runs (`:739-742`). « Annuler le lot » cancels the worker, which ends with its own result (`:1045-1048`). Story 23.5 does not change the batch.
+**The batch, by the PM's reading (read, not run; QA did not measure it), measured as read by Story 23.5's SM (`b_stale`, the same on the base and with the fix):** it does not have this flaw. Each signal of a batch run carries its run number, and a signal of another run is ignored (`gui/screens/batch.py:808-818`, `_is_stale` `:852`; Story 10.14 AC3). A second batch is refused while one runs (`:739-742`). « Annuler le lot » cancels the worker, which ends with its own result (`:1045-1048`). Story 23.5 does not change the batch.
 
 **Not changed:**
 - every analysis that is not cancelled or replaced: the same screens, results and files as on the base;
@@ -373,7 +373,7 @@ QA saw no change to a written file through these displays. `_selection_overlaps_
 **No new user-facing text** apart from the CHANGELOG entry (Proposal 6). Cancelling shows no new message.
 
 **Scope (the SM writes the detailed story):**
-- `gui/screens/processing.py`, and `gui/workers/detection_worker.py` or `gui/screens/home.py` only if the SM shows why.
+- `gui/screens/processing.py`, and `gui/workers/detection_worker.py` or `gui/screens/home.py` only if the SM shows why. Story 23.5's SM changes `processing.py` only (2026-12-31).
 - Tests in a new test file (pytest-qt, the real screens, detection held back as in `p1_cancel.py`); `CHANGELOG.md` `[Unreleased]`.
 - The SM re-measures on its base with its own probe: QA's four orders, a long A with no stand-in, a late error, the end of a model download (the download stood in), and B opened from the File menu while A is analysed.
 
@@ -407,7 +407,7 @@ QA saw no change to a written file through these displays. `_selection_overlaps_
    - **Story 23.4, controls,** passing on the base and after: QA's controls, Story 11.5's 14 title forms, « J.-M. Vaupré », and Story 10.20's old-key tests.
    - **Story 23.5, through the real screens** (Qt offscreen, detection held back as in `p1_cancel.py`):
      - QA's four orders: after « Annuler », A's late result changes nothing; the summary, « Continuer », the review and the file are B's, and nothing is written for A;
-     - a late error and a late progress of A change nothing on B's screen;
+     - a late error, a late progress and a late model download failure of A change nothing on B's screen, and a remembered passphrase the database refuses is forgotten even when A's refusal is handled first;
      - B opened from the File menu while A is analysed, without « Annuler »: only B reaches the review;
      - the end of a model download after « Annuler » starts no detection.
    - **Story 23.5, controls,** passing on the base and after: an analysis that is not cancelled reaches its review and its file as on the base.
@@ -435,7 +435,7 @@ QA saw no change to a written file through these displays. `_selection_overlaps_
      - **Story 23.2:** an output that is the database, a link to it or one of its side files still written on a path a user can reach;
      - **Story 23.2:** an output that is not the database refused, or Story 21.1's messages changed;
      - **Story 23.4:** a letter of a name or a leftover title written in clear for a form a user can process; a damaged row not found for reuse or erasure; a detection span that differs from the base; a control's key, review list or written text that differs from the base;
-     - **Story 23.5:** a cancelled or replaced analysis whose result, error or progress still reaches the screen, the review or the write;
+     - **Story 23.5:** a cancelled or replaced analysis whose result, error, progress or model download (its end or its failure) still reaches the screen, the review or the write, or leaves a refused passphrase remembered;
      - a text other than the approved ones;
      - a change outside the files of Acceptance 2;
    - and it passes the Overfitting Check: real user steps reach it.
@@ -454,7 +454,7 @@ These are the PM's drafts. The SM shortens each to the final behaviour.
 3. **Story 23.1**, under « ### Fixed »: "**A name added by hand in the desktop review is the one written (Story 23.1).** In a file starting with a UTF-8 byte order mark (BOM), with an emoji before the name, or with Windows line breaks inside a spreadsheet cell, the selected name was added a few characters off: some of its letters stayed in clear in the saved file, and in some of these files the characters next to it were replaced. The highlights, clicks and tooltips of the review were shifted the same way."
 4. **Story 23.2**, under « ### Fixed »: "**The output can no longer be the mapping database (Story 23.2).** An output path naming the mapping database, such as `process -o mappings.db` or the database chosen in the desktop « Enregistrer sous », overwrote the database with the document and lost every mapping. Such an output is now refused, links included. On the command line and in the desktop batch the refusal comes before the review, and nothing is saved. In « Enregistrer sous » nothing is copied, and the document can be saved under another name."
 5. **Story 23.4** (the PM, 2026-12-30), under « ### Fixed »: "**A surname that starts like a title is pseudonymised whole (Story 23.4).** A name starting with a title abbreviation followed by an apostrophe or a hyphen, such as « M'Doubrané », « Maître-Valorge » or the initials « M.-C. », lost that start as if it were a title: it stayed in clear in front of the pseudonym (« M. MSacha Pagès »), while the review showed « M. Sacha Pagès ». The whole name is now replaced. Mappings an earlier version saved in the cut form are still found, for reuse and by `delete-mapping` with the name as written."
-6. **Story 23.5** (the PM, 2026-12-30), under « ### Fixed »: "**Cancelling an analysis drops its result (Story 23.5).** In the desktop app, after « Annuler » during the analysis of one document and the opening of another, the cancelled document's result could replace the new one's: « Continuer » then opened the cancelled document's review and saved it, and the new document was never processed. A cancelled analysis now changes nothing."
+6. **Story 23.5** (the PM, 2026-12-30; as Story 23.5's SM shortened it, 2026-12-31, to what was measured: the PM's last sentence, "A cancelled analysis now changes nothing", dropped by the orchestrator, 2026-12-31, because the cancelled analysis still runs to its end; the refused passphrase in one clause), under « ### Fixed »: "**Cancelling an analysis drops its result (Story 23.5).** In the desktop app, an analysis cancelled with « Annuler », or left running when another document was opened, could still reach the screen: its result could replace the new document's, so « Continuer » opened the earlier document's review and saved it, and its error message could appear later and send the user to the home screen, even from the new document's review, and a passphrase the database refused could stay remembered. Now only the analysis of the document the screen names reaches the summary, the review and the saved file."
 
 ---
 
@@ -491,7 +491,7 @@ No other question goes to Lionel. The points with a conventional answer are take
 - **The damaged rows are found by the sign rule** Lionel chose for Story 10.20 (2026-10-22, "A: Only with a sign (Rec.)"): an old key is found only when it carries a sign that no correct name has. Here the sign is an apostrophe or a hyphen that starts a word or follows another one (the orchestrator, 2026-12-31: widened from "a word that starts with an apostrophe or a hyphen" for « Awa Vaupré-'Bavéla » and « J.--C. Vaupré », measured by Story 23.4's SM). Every damaged key among the 42 forms Story 23.4 changes has one (« J.-Vaupré » has none: Known Limitations, 7; a cut right after another character, « .'Bavéla » for « Dr.M'Bavéla », has none either and is not found: Story 23.4's Known limitation 7).
 - **« J.-M. Vaupré » stays as today** (Known Limitations, 7): nothing is in clear, and keying it whole would cut it off from the rows already saved, which carry no sign.
 - **Detection keeps today's pattern,** so the detected names do not change and no accuracy run is needed.
-- **The batch is not changed:** by reading, it already ties each signal to its run (Story 23.5's entry).
+- **The batch is not changed:** by reading, it already ties each signal to its run (Story 23.5's entry; measured by its SM, `b_stale`).
 - **KL-004 stays out of Story 23.5,** as recorded: it is at the write, and the orchestrator's decision covers the analysis only.
 
 ---
@@ -505,7 +505,7 @@ No other question goes to Lionel. The points with a conventional answer are take
 - **Story 23.3** comes after Story 23.2 (the orchestrator, 2026-12-20). It reuses Story 23.2's check, so it starts from main after Story 23.2's merge.
 - **Stories 23.4 and 23.5** come after Story 23.3 (the orchestrator, 2026-12-30): Story 23.4 first, the P0, then Story 23.5.
   - **Story 23.4 touches** `utils/french_patterns.py`, `core/mapping_key.py`, `core/document_processor.py`, `pseudonym/assignment_engine.py`, `validation/workflow.py`, possibly `validation/models.py`, `core/legacy_names.py`, `data/repositories/mapping_repository.py` and `pseudonym/library_manager.py`, also `core/custom_pseudonym.py` (the orchestrator, 2026-12-31: the SM showed the saved-real-name check needs it), and `CHANGELOG.md`.
-  - **Story 23.5 touches** `gui/screens/processing.py`, possibly `gui/workers/detection_worker.py` and `gui/screens/home.py`, and `CHANGELOG.md`.
+  - **Story 23.5 touches** `gui/screens/processing.py` only (its SM, 2026-12-31: `gui/workers/detection_worker.py` and `gui/screens/home.py` need no change), and `CHANGELOG.md`.
   - **Files shared by the two stories:** `CHANGELOG.md` `[Unreleased]` only. Each starts from main after the merge before it.
 
 ---
@@ -551,7 +551,7 @@ Known Limitations 4 and 5 are added (Known Limitations, above).
   - **Story 23.4:** the pattern changed in place, so detection or Story 10.20's replay reads the new one: detection changes, or old rows are lost (`legacy_names.py` raises if the pattern's shape changes);
   - **Story 23.4:** a damaged row found by a lookup for another person, through an old key with no sign;
   - **Story 23.4:** a control's key changed, so a saved name is no longer reused;
-  - **Story 23.5:** one signal of the cancelled analysis left unguarded (its error, its progress, the model download's end).
+  - **Story 23.5:** one signal of the cancelled analysis left unguarded (its error, its progress, the model download's end or its failure).
 - **Mitigation:**
   - the test that compares Qt's document with the Python text in both directions on every test file;
   - QA's 8 failing cases and 2 probes as tests that fail first, and the 11 controls byte for byte;
@@ -568,7 +568,7 @@ Known Limitations 4 and 5 are added (Known Limitations, above).
 - [x] Story 23.2 merged: an output that is the database, a link to it or one of its side files refused on `process`, `batch`, the desktop batch and « Enregistrer sous », with Proposal 1 (English only, needing no approval: the orchestrator, 2026-12-20) and Proposal 2 as Lionel approved it (its French, 2026-12-21: "yes"; the words « would destroy it » kept, 2026-12-21); the database intact; CHANGELOG `[Unreleased]` approved by Lionel. Merged 2026-12-28 as PR #159, squash `ccf0678` (its tree equal to the branch head `468d9cd`'s). Also refused: the Windows spellings of a side file (REL-232-01), a symbolic link to a side file not there yet, a side file of a `--db` given with a trailing dot or space (Codex reviews 1 and 2); Known Limitations, 4 added. The CHANGELOG entry under `### Fixed`, with a clause for the `-wal` case, approved by Lionel on 2026-12-27 ("yes")
 - [x] Story 23.3 merged (its entry under Stories), with Story 23.2's Texts 1 and 2 reused word for word and no new text (the orchestrator, 2026-12-28; Lionel has been told and can overrule it). Merged 2026-12-30 as PR #160, squash `baa750d` (its tree equal to the branch head `fbfdc3d`'s). Four writers refuse the database, a link to it and its side files before writing: `list-mappings --export` and `export` before the passphrase is asked, « Exporter les entités » (against the database shown and the one last opened) and « Exporter le rapport ». The CHANGELOG entry under `### Fixed`, approved by Lionel on 2026-12-30 ("yes")
 - [ ] Story 23.4 merged (its entry under Stories): a surname that starts with a title word followed by an apostrophe or a hyphen is replaced whole, on the command line, in the desktop single document and in the batch with review; the review list and the file agree; the rows saved in the damaged form found for reuse and erasure; detection unchanged; CHANGELOG `[Unreleased]` approved by Lionel
-- [ ] Story 23.5 merged (its entry under Stories): after « Annuler », or when another document is opened, the earlier analysis changes nothing; only the document the header names reaches « Continuer », the review and the write; the batch unchanged; CHANGELOG `[Unreleased]` approved by Lionel
+- [ ] Story 23.5 merged (its entry under Stories): after « Annuler », or when another document is opened, the earlier analysis no longer reaches the screen, the review or the write (it still runs to its end: the orchestrator, 2026-12-31, dropped "changes nothing"); only the document the header names reaches « Continuer », the review and the write; the batch unchanged; CHANGELOG `[Unreleased]` approved by Lionel
 - [ ] Open Question 1 answered by Lionel and done as he chose. (Left open with the epic, PO, 2026-12-30.) Settled by the orchestrator, not by Lionel (2026-12-20): not fixed in Story 23.1, a known limitation until 3.0 removes spreadsheet input (Story 23.1, Known limitation 1; Known Limitations, 5); Lionel was told and can overrule it. recorded as `docs/BACKLOG.md` TD-016 (the orchestrator, 2026-12-30)
 - [ ] Each story: tests first, QA, read-only Codex review under the stopping rule (at most two), full CI green, no accuracy run (left open with the epic, PO, 2026-12-30; met so far by Stories 23.1 to 23.3. Story 23.1: tests first `0f9cf91`, `8cf7ca7`; draft PR #158; QA gate FAIL at `daf82b2` (a review of `22bd10b`), PASS at `cf2e093` (`935e5af`); Codex, one review of `cf2e093`, its P2 handled by a test only; main's CI on `20dc6cd`, Test Matrix run 50752216649, green; `performance.yaml` dispatch 50693872175 on `2fa5cad` success, no push run on `main` (`core/` unchanged). Story 23.2: tests first `56e29d7`, `a21798a`, `e94c9fb`, `1e648a6`; draft PR #159; QA gate PASS at `8646cec` (`3caffa9`), `7186ccd` (`8c6ff8c`) and `2af90c1` (`31391d7`); Codex, two reviews, each P1 fixed, no third review (Lionel, 2026-12-27); main's CI on `ccf0678`, Test Matrix run 52237088974, green; Performance & Stability push run 52237089135 and dispatch 52177767852 on `468d9cd` success. Story 23.3: tests first `10e6020`; draft PR #160; QA gate PASS at `8847b64` (`2de201e`); Codex, one review of `8ccba07`, APPROVE; main's CI on `baa750d`, Test Matrix run 52841522596, green; `performance.yaml` dispatch 52729452595 on `fbfdc3d` success, no push run on `main` (`core/` unchanged). No accuracy run: no detection code changed)
 - [ ] Before the release: Lionel's hand check of both stories passes (five stories now: Acceptance 6 holds Stories 23.1, 23.2, 23.4 and 23.5; Story 23.3's steps are in its « Lionel's hand check (AC6, before the release) »)
@@ -607,7 +607,7 @@ The epic should leave no name added by hand written anywhere but where the user 
   - the damaged rows found through `former_keys`: today's key itself replayed through the old pattern (`_former` skips it today), then the new sign (a word starting with an apostrophe or a hyphen; widened by the orchestrator, 2026-12-31, to an apostrophe or a hyphen that starts a word or follows another one: lines 309 and 491); the saved last name reused too;
   - detection's spans compared on the base and after; re-measure QA's forms on the command line, the desktop single document and the batch with review.
 - **Story 23.5:**
-  - every signal of the analysis (progress, result, error, the model download's end) tied to the document opened, and the result cleared at « Annuler » and at each new document;
+  - every signal of the analysis (progress, result, error, the model download's end) tied to the document opened, and the result cleared at « Annuler » and at each new document (the download's failure and the refused passphrase added by the orchestrator, 2026-12-31: Story 23.5's entry, "What changes");
   - re-measure QA's four orders, a long A with no stand-in, a late error, the end of a model download and an open from the File menu; confirm the batch reading.
 - Proposals 5 and 6 go to Lionel at STOP B. No French text is expected; any new French text goes to him word for word, one at a time.
 - Use QA's invented names only, and run the blind check on your final test strings.

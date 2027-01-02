@@ -1,0 +1,192 @@
+schema: 1
+story: '23.5'
+story_title: 'Cancelling an Analysis Drops Its Result'
+scope: 'Round 2 (2027-01-02): the head 26a0b0e (tests first 84f65cd, base eaa97d5; round 1 at 0aa4479, its gate and block committed verbatim at 1fc9044), on git archive copies under rgpd-analysis/r235/qa (head2 = 26a0b0e, tf2 = 84f65cd, base = eaa97d5, mut2/QM7..QM10 with one QA mutant each), archived by the same paths as round 1. QA''s probe qa235.py, round 1''s cases unchanged, plus a weak reference to every worker the pool starts, the keys of _dropped_workers at named points and at the end of each case, every _end_dropped call, and the order of the stale signals per run; three lifetime cases added (w1 a download that never ends while B is reviewed, w5 the same document cancelled twice, w6 a detection dropped after its own download). Crash modes one process at a time: kept (44 cases per copy), natural (all 44 cases, 3 head processes, 1 base), bare pump (10 head, 4 base, interleaved), bare sleep (2 head), clean qaclean.py (4 head x 8, 1 base x 8). Four QA mutants, the AC commands, the approved CHANGELOG text. Guard after every .bat: 38 round-2 lines (two of them taken by hand, at the start and at the end), all yaml=ok diff_vs_baseline=none head=same, HEAD 26a0b0e.'
+scope_round_1: 'Round 1 (2027-01-02): the head 0aa4479 (base eaa97d5, tests first ef86c14), on git archive copies under rgpd-analysis/r235/qa (head, base, tf = ef86c14, mut/QM1..QM6 with one QA mutant each, cand1 = head keeping the dropped workers, a diagnostic copy). Archived by path (gdpr_pseudonymizer scripts pyproject.toml poetry.lock pytest.ini tests/unit tests/integration tests/conftest.py). QA''s own probe scripts/qa235.py, not sm235.py and not the test file: the real MainWindow with every screen, real detection (spaCy), the real drop zone, File menu QActions (Ouvrir un document, Fichiers récents, Ouvrir un dossier, Paramètres), Annuler, Continuer, Retour, Finaliser, Enregistrer and the batch buttons; stand-ins: the file dialogs, ConfirmDialog.exec, Toast, PassphraseDialog, the model download''s subprocess (replaced first, checked). Three lifetime modes: kept (each worker''s signals held, as the tests do: 41 cases per copy), natural (nothing held, the probe''s recorders connected) and bare (no recorder on any worker; the pool hook, handler wrappers, log proxy and detection gate still installed; pump = events handled at once, sleep = the sender ends first). Also a long A with nothing held (Task 3.1), a minimal PySide6 script with no app code (scripts/qtmin.py), a clean reproduction with no probe hook and a real QEventLoop (scripts/qaclean.py), six QA mutants, the AC commands, the CHANGELOG draft. Guard after every .bat: 71 lines, all yaml=ok diff_vs_baseline=none head=same, HEAD 0aa4479.'
+gate: PASS
+status_reason: 'Round 2 (26a0b0e): the three round-1 findings are closed and measured. No crash in 372 head cases with no worker held by the probe (200 bare pump in 10 processes, 132 natural in 3, 40 bare sleep), against round 1''s 4 crashes in 72 bare pump cases; the clean hook-free run 0 in 32 (it never crashed in either round). Every dropped worker is held until its last signal has been handled and let go after it (weak references and counts in every head case: 0 left, 0 alive, 0 releases that found nothing, no stale signal after a run''s last one), including a worker already finished before the drop (nothing kept), a worker whose result was queued at the drop, two workers cancelled in a row and a download that never ends (held while its thread runs). The 41 round-1 cases give round 1''s head results except k3, k4 and k5, which now follow the passphrase rule (the refused passphrase forgotten silently after « Annuler »). QA''s four new mutants are killed.'
+status_reason_round_1: 'The fix does what the story says in every case QA measured (41 cases through the real screens and a long A with nothing held; every base/head difference a story fix except one low finding). But it brings an access violation (the app dies) that no base run showed. The new functools.partial connections, together with _drop_analysis() dropping the only reference to the running worker, crash the app when the dropped analysis ends while the window handles events: 4 of 6 bare head processes (4 crashes in 72 late-signal cases) and 2 of 3 natural head processes, against 0 of 9 base processes in the same modes and 0 of 6 cand1 processes. A minimal PySide6 6.8.3 script with no app code crashes the same way in 5 of 5 processes. The hook-free run of the hand check''s steps did not crash in 47 iterations, so how often a user hits it is unknown. The tests keep the dropped worker alive in every stale case and cannot see it.'
+gate_round_1: FAIL
+reviewer: 'Quinn (Test Architect)'
+updated: '2027-01-02T16:45:00+01:00'
+updated_round_1: '2027-01-02T11:40:00+01:00'
+
+waiver: { active: false }
+
+history:
+  - at: '2027-01-02T11:40:00+01:00'
+    gate: FAIL
+    note: 'Round 1 (0aa4479): REL-235-01 high (access violation when a dropped analysis ends), TEST-235-03 medium, REQ-235-02 low.'
+  - at: '2027-01-02T16:45:00+01:00'
+    gate: PASS
+    note: 'Round 2 (26a0b0e): the dropped worker kept until its last signal, the refusal of a dropped analysis forgets the passphrase silently, six tests added tests first (84f65cd). All three findings closed, measured.'
+
+risk_summary:
+  totals: { critical: 0, high: 0, medium: 0, low: 0 }
+  recommendations:
+    must_fix: []
+    monitor: ['OBS-235-R2-02: a future DetectionWorker.cancel() call would keep dropped workers forever unless it sends a last signal']
+
+quality_score: 100
+expires: '2027-01-16T00:00:00+01:00'
+
+evidence:
+  tests_reviewed: 39
+  risks_identified: 0
+  crash_counts_round_2:
+    kept: { head: '0 in 44', base: '0 in 44' }
+    natural_all_44_cases: { head: '0 of 3 processes (132 cases)', base: '0 of 1 (44 cases)' }
+    bare_pump: { head: '0 of 10 processes (0 in 200 cases; 1,048 late signals reached the guard)', base: '0 of 4 (80 cases)', round_1_head: '4 of 6 (4 in 72)' }
+    bare_sleep: { head: '0 in 40 (105 late signals per process reached the guard)' }
+    clean_app_reproduction: { head: '0 in 32', base: '0 in 8', round_1_head: '0 in 47' }
+  lifetime_round_2:
+    every_head_case_no_probe_hold: '372 cases: _dropped_workers empty and no detection or download worker alive at the end; every _end_dropped found its worker; no stale signal after a run''s last signal'
+    c4_finished_before_drop: 'after « Annuler »: nothing kept, nothing alive'
+    k1_result_queued_at_drop: 'after « Annuler »: {1}, A alive; at the end: empty, none alive'
+    x1_A_B_cancelled_then_C: 'after the second « Annuler »: {1, 3}, both alive; after both end: empty'
+    w5_same_document_cancelled_twice: '{1, 3}, then {3}, then empty, none alive'
+    w1_download_never_ends: '{1} and its download worker alive through B''s whole review and save; once it ends: empty, none alive'
+    w6_detection_dropped_after_its_download: '{1} (the detection worker; the download worker already let go); at the end: empty'
+  mutants_round_2:
+    QM7: 'killed: w_download (keep only _current_worker)'
+    QM8: 'killed: s_held_passphrase, s_cancel_passphrase, s_cancel_passphrase_batch, w_late_summary (release at the first stale signal)'
+    QM9: 'killed: s_held_passphrase, s_cancel_passphrase, s_cancel_passphrase_batch (no forget)'
+    QM10: 'killed: s_held_passphrase, s_cancel_passphrase, s_cancel_passphrase_batch, w_cancel, w_open, w_download (stored under the next number)'
+  trace:
+    ac_covered: [1, 2, 3, 4, 7, 8, 9, 10]
+    ac_gaps: []
+    ac_pending: [5, 6]
+
+nfr_validation:
+  security: { status: PASS, notes: 'The log event carries numbers only. A refused remembered passphrase is now forgotten after « Annuler » too (REQ-235-02 closed).' }
+  performance: { status: PASS, notes: 'Nothing new; a dropped worker is held only while its thread runs.' }
+  reliability: { status: PASS, notes: 'REL-235-01 closed: 0 crashes in 372 head cases with no worker held, against 4 in 72 at round 1; lifetime measured in every case.' }
+  maintainability: { status: PASS, notes: 'The keep mirrors the batch''s rule (the worker held until its last signal). OBS-235-R2-02 notes its one assumption.' }
+
+observations_round_2:
+  - id: 'OBS-235-R2-01'
+    note: 'The forget on a dropped analysis''s refusal compares the database path only (as Story 11.4''s own rule does), not the passphrase: a correct passphrase re-entered for the same database in the short window before a dropped refusal arrives would be forgotten too. Read, not measured; very low.'
+  - id: 'OBS-235-R2-02'
+    note: 'DetectionWorker''s early returns (behind _cancelled) send no last signal. cancel() is never called today; a future call would leave each dropped worker in _dropped_workers for the life of the screen unless it also sends a last signal.'
+
+recommendations:
+  immediate: []
+  future:
+    - action: 'If DetectionWorker.cancel() is ever called, make its early returns send a last signal (or release the dropped worker another way).'
+      refs: ['gdpr_pseudonymizer/gui/workers/detection_worker.py (the _cancelled returns)', 'gdpr_pseudonymizer/gui/screens/processing.py:_end_dropped']
+
+top_issues:
+  - id: 'REL-235-01'
+    status: 'closed in round 2 (26a0b0e): 0 crashes in 372 head cases with no worker held (200 bare pump, 132 natural, 40 bare sleep); every dropped worker held until its last signal, then let go (weak references)'
+    severity: high
+    finding: >-
+      The app dies with a Windows access violation (exit -1073741819, no message, the open review lost) when an analysis dropped
+      by « Annuler » or by opening another document ends while the window is handling events.
+      Steps: open A; click « Annuler » (or open B from « Ouvrir un document » without it); open B; A ends while B's summary is
+      shown or B's review is open.
+      Observed: six crashes, in bq2 twice (after « Annuler », A ends on B's summary), q3 and bq3 (A ends while B's review is open),
+      and m1 and bm1 (B from the File menu, A ends on B's summary), each while A's late progress and result were being delivered.
+      Exposed by the same mechanism, not observed: A ending while B is still in detection, a late error, a late end or failure
+      of the model download.
+      Base: no crash in any of QA's runs (0 of 9 processes in the matching modes, 0 in 120 bare cases). The story records one
+      base access violation (pt2_base), under four runs at once while the conftest opened a window; QA ran one process at a
+      time, head and base alternating in the bare runs.
+      Head, measured:
+      (1) QA's probe in natural mode (nothing held alive): 2 of 3 processes crashed (q3; m1 after q3), against 0 of 3 on base
+      (36 cases).
+      (2) Bare pump mode (no recorder on any worker; the waits read only the detection gate and the screen): 4 of 6 processes
+      crashed, 4 crashes in 72 late-signal cases (bq3, bq2, bm1, bq2), against 0 crashes in 120 cases on base. The pool hook
+      (recording only), handler wrappers, log proxy and detection gate were still installed; they do not explain it: base with
+      them gave 0 in 120, cand1 with them 0 in 120, and qtmin.py without any of them crashed in 5 of 5 processes.
+      (3) Kept mode (41 cases) and bare sleep mode (the sender already ended before delivery, 20 cases): no crash.
+      (4) Stack, in all six crashes: the GUI thread in QApplication.processEvents; the last log line before the fault is
+      processing_stale_signal_ignored (signal=progress), the dropped worker's late signals being delivered.
+      (5) A minimal PySide6 6.8.3 script with no app code (qtmin.py; a QRunnable with a separate QObject of signals, autoDelete,
+      3 progress and 1 finished): a partial slot with the worker's reference dropped crashed in 3 of 3 processes polling with
+      processEvents (each within its first 500 iterations) and in 2 of 2 processes with a real blocking QEventLoop (one in its
+      first iteration, one within its first 100). A bound method with the reference dropped (2 x 3,000 polling, 3,000 in an
+      event loop), a partial with the reference set to None inside the finished handler (head's normal path, 2 x 3,000), and a
+      partial with the reference kept (2 x 3,000) ran with no crash, every signal handled.
+      (6) cand1 (head, plus a list keeping the workers _drop_analysis drops), the same four cases as (2): 120 cases, 0 crashes,
+      all 630 late signals reached the guard, all reviews B's.
+      (7) The uncancelled document (bc1 normal, bd7 download, pump): 60 cases on head and 60 on base, no crash.
+      (8) The clean reproduction (no probe hook, a real QEventLoop; the 15,000-word A, « Annuler », the short B, « Continuer »
+      while A runs): 0 crashes in 47 iterations on head (161 late signals reached the guard, so A's signals did arrive; the
+      window was idle when A ended), 0 in 15 on base. How often a user hits it is therefore unknown.
+      Reading: with a partial, PySide6 delivers through a receiver tied to the sender. Head drops the screen's only reference
+      to the running worker (_current_worker = None, _download_worker = None in _drop_analysis), so the worker's signals object
+      is destroyed on the pool thread when run() ends, while the GUI thread is delivering its queued calls. Base connected
+      bound methods, so the screen was the receiver. The batch uses partials too, but keeps self._worker until its last signal.
+      The SM's round-4 access violation (mk4_M03, in d_control, an uncancelled document) is unexplained by this finding.
+      The Overfitting Check's exclusion "a race inside Qt's own event delivery" does not dismiss it: the change brings the crash
+      (no base run showed one), the steps are real (« Annuler » or the File menu, then another document, the hand check's steps
+      4 to 6), and B, which is neither cancelled nor replaced, then never reaches its review or file. That is item 1 of the same
+      check and a category of the Codex stopping rule.
+    suggested_action: >-
+      Dev, routed by the orchestrator (either fix departs from AC9's byte-for-byte design): keep each dropped worker, with its
+      signals, until its last signal (finished or error) has been handled, as the batch keeps _worker and as the partial_handler
+      cell measured; or deliver to bound methods of the screen and carry the number another way. Then a regression test
+      (TEST-235-03), and QA's bare pump cases (bp*) re-run on the new head.
+    suggested_owner: dev
+  - id: 'TEST-235-03'
+    status: 'closed in round 2: W-cancel, W-open, W-download, W-late-summary added tests first (84f65cd); each fails at an AssertionError there'
+    severity: medium
+    finding: >-
+      The new tests keep every recorded worker's signals object alive until the test ends (Test Plan, Harness: "the workers
+      recorded and kept alive"), except C-normal, C-download and C-download-error, which have no dropped worker and run once.
+      Every stale case therefore runs with its sender alive, and REL-235-01 cannot show: 33 passed locally and green CI on
+      0aa4479 are no evidence against it. The SM's probe kept the workers alive in the same way (Context 5).
+    suggested_action: 'An access violation kills the pytest process, so an in-process repeat cannot fail at an AssertionError. Either run the no-keep case (« Annuler », B, A ends, nothing holding the dropped worker) in a child process and assert its exit code, repeated (the minimal script crashes within 500 iterations, the app cases about 1 in 18), or assert that the screen still holds each dropped worker until its last signal has been handled.'
+    suggested_owner: dev
+  - id: 'REQ-235-02'
+    status: 'closed in round 2: k4 and k5 measured; the refused passphrase forgotten silently after « Annuler »; S-cancel-passphrase and S-cancel-passphrase-batch added tests first'
+    severity: low
+    finding: >-
+      A remembered passphrase the database refuses, and « Annuler » before the refusal arrives, with no other document yet
+      (k4, k5; new order). Base shows « Phrase secrète incorrecte » at once and forgets the passphrase; the next document asks
+      for one. Head shows nothing and keeps the refused passphrase. The next document is tried with it, refused (one message),
+      then it is forgotten (k4); a batch started next is refused once, then forgets it (k5). Nothing is written. Story 11.4's
+      "the next document asks again" fails once in this order. The CHANGELOG's passphrase clause is about the other order (k3),
+      which head fixes. Plausibility low: the click must fall inside the passphrase check at the first step.
+    suggested_action: 'Orchestrator: accept as a known limitation (name it beside Known limitation 2), or let a cancelled analysis''s passphrase refusal still forget a remembered passphrase for the same database.'
+    suggested_owner: po
+
+risk_summary_round_1:
+  totals: { critical: 0, high: 1, medium: 1, low: 1 }
+  highest: 'REL-235-01 (probability medium: about 1 in 18 late-signal cases at app level, real-world frequency unknown; impact high: the app dies and the review in progress is lost)'
+  recommendations:
+    must_fix: ['REL-235-01']
+    monitor: ['TEST-235-03', 'REQ-235-02']
+
+quality_score_round_1: 70
+expires_round_1: '2027-01-16T00:00:00+01:00'
+
+evidence_round_1:
+  tests_reviewed: 33
+  risks_identified: 3
+  probe_cases: '41 kept per copy, 12 natural per copy (x3), bare pump 4 cases x 5 x 6 processes per copy, bare sleep 20 on head, 60 normal-path bare per copy, 120 on cand1, a long A with nothing held per copy, the clean reproduction'
+  crash_counts:
+    natural: { head: '2 of 3 processes', base: '0 of 3 (36 cases)' }
+    bare_pump: { head: '4 of 6 processes (4 in 72 cases)', base: '0 of 6 (120 cases)', cand1: '0 of 6 (120 cases)' }
+    kept: { head: '0 (41 cases)', base: '0 (41 cases)' }
+    normal_path_bare_pump: { head: '0 (60 cases)', base: '0 (60 cases)' }
+    minimal_pyside6: { partial_drop: '3 of 3 processes (processEvents) and 2 of 2 (real QEventLoop), each early', bound_drop: '0 in 9,000 (6,000 polling, 3,000 event loop)', partial_handler: '0 in 6,000', partial_keep: '0 in 6,000' }
+    clean_app_reproduction: { head: '0 in 47 iterations', base: '0 in 15' }
+  trace:
+    ac_covered: [1, 2, 3, 7, 8, 9]
+    ac_gaps: [4, 10]
+    ac_pending: [5, 6]
+
+nfr_validation_round_1:
+  security: { status: PASS, notes: 'The log event carries numbers only. REQ-235-02 keeps a refused passphrase in memory until the next use; nothing is written.' }
+  performance: { status: PASS, notes: 'Nothing new. The cancelled analysis still runs to its end (Known limitation 2).' }
+  reliability: { status: FAIL, notes: 'REL-235-01: an access violation on head that base does not have.' }
+  maintainability: { status: PASS, notes: 'Small and clear; mirrors the batch''s run number. The lifetime rule the batch follows (keep the worker until its last signal) is what the design misses.' }
+
+recommendations_round_1:
+  immediate:
+    - action: 'Fix REL-235-01 (keep each dropped worker until its thread ends, or deliver to bound methods of the screen), then add a no-keep test and re-run QA''s bare cases on the new head'
+      refs: ['gdpr_pseudonymizer/gui/screens/processing.py:_drop_analysis, _download_model_then_process, _start_processing_worker', 'tests/unit/gui/test_cancel_drops_result.py (Harness keeps every worker)']
+  future:
+    - action: 'REQ-235-02: a known limitation, or forget a remembered passphrase on a cancelled analysis''s refusal'
+      refs: ['gdpr_pseudonymizer/gui/screens/processing.py:_on_error']
