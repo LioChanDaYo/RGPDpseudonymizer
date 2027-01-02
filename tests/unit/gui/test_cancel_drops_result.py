@@ -37,9 +37,10 @@ The harness (the SM's probe ``sm235.py``, with the stand-in detector):
   ``ConfirmDialog`` answers yes, toasts are recorded, the file dialogs return
   the case's path, the passphrase window answers per test.
 
-Each marked case waits only on what the base and the fix both reach, then
-compares one value per step, the run's own outcome first, so it fails at an
-``AssertionError`` on the base. Preconditions call ``pytest.fail("PRE: ...")``
+Each case outside ``TestControls`` (marked xfail at the tests-first commit)
+waits only on what the base and the fix both reach, then compares one value
+per step, the run's own outcome first, so it failed at an ``AssertionError``
+on the base. Preconditions call ``pytest.fail("PRE: ...")``
 (``pre``), never ``assert``. Expected values are computed at run time (the
 documents' texts, the pseudonyms read from the database, the workers' own
 messages). Invented names only (Story 10.3a's rule). Qt offscreen; no spaCy
@@ -710,11 +711,6 @@ def h(
 class TestQAOrders:
     """Q-: a cancelled A that ends during or after B's analysis."""
 
-    @pytest.mark.xfail(
-        strict=True,
-        raises=AssertionError,
-        reason="Story 23.5 tests first: a cancelled or replaced analysis still reaches the screen",
-    )
     def test_q_codex(self, h: Harness) -> None:
         """Q-codex: A ends while B is held; « Continuer » clicked at once."""
         try:
@@ -746,11 +742,6 @@ class TestQAOrders:
         finally:
             h.drain()
 
-    @pytest.mark.xfail(
-        strict=True,
-        raises=AssertionError,
-        reason="Story 23.5 tests first: a cancelled or replaced analysis still reaches the screen",
-    )
     def test_q_summary(self, h: Harness) -> None:
         """Q-summary: B ends first; A ends on B's summary."""
         try:
@@ -776,11 +767,6 @@ class TestQAOrders:
         finally:
             h.drain()
 
-    @pytest.mark.xfail(
-        strict=True,
-        raises=AssertionError,
-        reason="Story 23.5 tests first: a cancelled or replaced analysis still reaches the screen",
-    )
     def test_q_back(self, h: Harness) -> None:
         """Q-back: A ends during B's review; « ◀ Retour », « Continuer »."""
         try:
@@ -805,11 +791,6 @@ class TestQAOrders:
         finally:
             h.drain()
 
-    @pytest.mark.xfail(
-        strict=True,
-        raises=AssertionError,
-        reason="Story 23.5 tests first: a cancelled or replaced analysis still reaches the screen",
-    )
     def test_q_after(self, h: Harness) -> None:
         """Q-after: A ends while B is held; B released; « Continuer »."""
         try:
@@ -869,11 +850,6 @@ class TestLateSignals:
         pre(h.error_of(0) is not None, "A's worker sent its error")
         return gb
 
-    @pytest.mark.xfail(
-        strict=True,
-        raises=AssertionError,
-        reason="Story 23.5 tests first: a cancelled or replaced analysis still reaches the screen",
-    )
     def test_s_error_detect(self, h: Harness) -> None:
         """S-error-detect: A's error arrives while B is held."""
         try:
@@ -892,11 +868,6 @@ class TestLateSignals:
         finally:
             h.drain()
 
-    @pytest.mark.xfail(
-        strict=True,
-        raises=AssertionError,
-        reason="Story 23.5 tests first: a cancelled or replaced analysis still reaches the screen",
-    )
     def test_s_error_summary(self, h: Harness) -> None:
         """S-error-summary: A's error arrives on B's summary."""
         try:
@@ -912,11 +883,6 @@ class TestLateSignals:
         finally:
             h.drain()
 
-    @pytest.mark.xfail(
-        strict=True,
-        raises=AssertionError,
-        reason="Story 23.5 tests first: a cancelled or replaced analysis still reaches the screen",
-    )
     def test_s_error_review(self, h: Harness) -> None:
         """S-error-review: A's error arrives during B's review."""
         try:
@@ -931,11 +897,6 @@ class TestLateSignals:
         finally:
             h.drain()
 
-    @pytest.mark.xfail(
-        strict=True,
-        raises=AssertionError,
-        reason="Story 23.5 tests first: a cancelled or replaced analysis still reaches the screen",
-    )
     def test_s_error_home(self, h: Harness) -> None:
         """S-error-home: A unreadable, held; « Annuler »; A's error arrives."""
         try:
@@ -954,11 +915,6 @@ class TestLateSignals:
         finally:
             h.drain()
 
-    @pytest.mark.xfail(
-        strict=True,
-        raises=AssertionError,
-        reason="Story 23.5 tests first: a cancelled or replaced analysis still reaches the screen",
-    )
     def test_s_error_batch(self, h: Harness) -> None:
         """S-error-batch: A's error arrives while a batch runs."""
         try:
@@ -1007,11 +963,6 @@ class TestLateSignals:
         finally:
             h.drain()
 
-    @pytest.mark.xfail(
-        strict=True,
-        raises=AssertionError,
-        reason="Story 23.5 tests first: a cancelled or replaced analysis still reaches the screen",
-    )
     def test_s_progress(self, h: Harness) -> None:
         """S-progress: B held; A released: B's bar does not move."""
         try:
@@ -1043,11 +994,6 @@ class TestLateSignals:
         finally:
             h.drain()
 
-    @pytest.mark.xfail(
-        strict=True,
-        raises=AssertionError,
-        reason="Story 23.5 tests first: a cancelled or replaced analysis still reaches the screen",
-    )
     def test_s_queued_result(self, h: Harness) -> None:
         """S-queued-result: A ends while no event is handled; « Annuler »;
         B held; then the events."""
@@ -1075,11 +1021,6 @@ class TestLateSignals:
         finally:
             h.drain()
 
-    @pytest.mark.xfail(
-        strict=True,
-        raises=AssertionError,
-        reason="Story 23.5 tests first: a cancelled or replaced analysis still reaches the screen",
-    )
     def test_s_queued_passphrase(self, h: Harness) -> None:
         """S-queued-passphrase: a remembered wrong passphrase; A's and B's
         refusals both queued before any event is handled."""
@@ -1116,11 +1057,6 @@ class TestLateSignals:
         finally:
             h.drain()
 
-    @pytest.mark.xfail(
-        strict=True,
-        raises=AssertionError,
-        reason="Story 23.5 tests first: a cancelled or replaced analysis still reaches the screen",
-    )
     def test_s_held_passphrase(self, h: Harness) -> None:
         """S-held-passphrase: A's refusal queued; « Annuler »; B held inside
         its own passphrase check while A's refusal is handled; then B is
@@ -1209,11 +1145,6 @@ class TestDownload:
         h.wait(h.all_workers_done, "every detection ended")
         h.settle()
 
-    @pytest.mark.xfail(
-        strict=True,
-        raises=AssertionError,
-        reason="Story 23.5 tests first: a cancelled or replaced analysis still reaches the screen",
-    )
     def test_d_end_detect(self, h: Harness) -> None:
         """D-end-detect: A's download ends, then B's."""
         try:
@@ -1232,11 +1163,6 @@ class TestDownload:
         finally:
             h.drain()
 
-    @pytest.mark.xfail(
-        strict=True,
-        raises=AssertionError,
-        reason="Story 23.5 tests first: a cancelled or replaced analysis still reaches the screen",
-    )
     def test_d_end_home(self, h: Harness) -> None:
         """D-end-home: no event handled between A's opening and « Annuler »;
         A's download then ends while the user is home."""
@@ -1260,11 +1186,6 @@ class TestDownload:
         finally:
             h.drain()
 
-    @pytest.mark.xfail(
-        strict=True,
-        raises=AssertionError,
-        reason="Story 23.5 tests first: a cancelled or replaced analysis still reaches the screen",
-    )
     def test_d_error_detect(self, h: Harness) -> None:
         """D-error-detect: A's download fails after B is opened."""
         try:
@@ -1286,11 +1207,6 @@ class TestDownload:
         finally:
             h.drain()
 
-    @pytest.mark.xfail(
-        strict=True,
-        raises=AssertionError,
-        reason="Story 23.5 tests first: a cancelled or replaced analysis still reaches the screen",
-    )
     def test_d_end_menu(self, h: Harness) -> None:
         """D-end-menu: B from the File menu (no « Annuler ») while A's
         download runs; A's ends, then B's."""
@@ -1348,38 +1264,18 @@ class TestOtherRoutes:
         finally:
             h.drain()
 
-    @pytest.mark.xfail(
-        strict=True,
-        raises=AssertionError,
-        reason="Story 23.5 tests first: a cancelled or replaced analysis still reaches the screen",
-    )
     def test_m_open(self, h: Harness) -> None:
         """M-open: « Ouvrir un document » while A is analysed."""
         self._menu(h, "open")
 
-    @pytest.mark.xfail(
-        strict=True,
-        raises=AssertionError,
-        reason="Story 23.5 tests first: a cancelled or replaced analysis still reaches the screen",
-    )
     def test_m_recent(self, h: Harness) -> None:
         """M-recent: « Fichiers récents » while A is analysed."""
         self._menu(h, "recent")
 
-    @pytest.mark.xfail(
-        strict=True,
-        raises=AssertionError,
-        reason="Story 23.5 tests first: a cancelled or replaced analysis still reaches the screen",
-    )
     def test_m_uncached(self, h: Harness) -> None:
         """M-uncached: the passphrase window shown and accepted for B."""
         self._menu(h, "uncached")
 
-    @pytest.mark.xfail(
-        strict=True,
-        raises=AssertionError,
-        reason="Story 23.5 tests first: a cancelled or replaced analysis still reaches the screen",
-    )
     def test_r_edited(self, h: Harness) -> None:
         """R-edited: A held after its detection; « Annuler »; A edited and
         opened again; the first analysis's result arrives last."""
@@ -1416,11 +1312,6 @@ class TestOtherRoutes:
 class TestClearedResult:
     """X-: « Annuler » and each new document clear the result."""
 
-    @pytest.mark.xfail(
-        strict=True,
-        raises=AssertionError,
-        reason="Story 23.5 tests first: a cancelled or replaced analysis still reaches the screen",
-    )
     def test_x_cancel(self, h: Harness) -> None:
         """X-cancel: « Annuler » on A's summary."""
         try:
@@ -1433,11 +1324,6 @@ class TestClearedResult:
         finally:
             h.drain()
 
-    @pytest.mark.xfail(
-        strict=True,
-        raises=AssertionError,
-        reason="Story 23.5 tests first: a cancelled or replaced analysis still reaches the screen",
-    )
     def test_x_start(self, h: Harness) -> None:
         """X-start: A's summary; B from the File menu, held."""
         try:
@@ -1453,11 +1339,6 @@ class TestClearedResult:
         finally:
             h.drain()
 
-    @pytest.mark.xfail(
-        strict=True,
-        raises=AssertionError,
-        reason="Story 23.5 tests first: a cancelled or replaced analysis still reaches the screen",
-    )
     def test_x_home(self, h: Harness) -> None:
         """X-home: A held; « Annuler »; A ends while the user is home."""
         try:
