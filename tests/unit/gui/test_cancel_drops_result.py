@@ -56,6 +56,7 @@ import secrets
 import subprocess
 import threading
 import time
+import weakref
 from collections.abc import Callable, Iterator
 from pathlib import Path
 from types import SimpleNamespace
@@ -69,6 +70,7 @@ from PySide6.QtWidgets import QDialog, QFileDialog
 from pytestqt.exceptions import TimeoutError as QtWaitTimeout
 
 import gdpr_pseudonymizer.data.database as database_module
+import gdpr_pseudonymizer.gui.screens.processing as processing_module
 import gdpr_pseudonymizer.gui.workers.detection_worker as detection_module
 import gdpr_pseudonymizer.gui.workers.model_manager as model_module
 from gdpr_pseudonymizer.core.document_processor import DocumentProcessor
@@ -235,6 +237,8 @@ class Harness:
         self.detections: list[dict[str, Any]] = []
         self.downloads: list[dict[str, Any]] = []
         self._patch_workers()
+        self.stale: list[str] = []
+        self._patch_log()
 
     # -- stand-ins -----------------------------------------------------
 
@@ -371,6 +375,7 @@ class Harness:
                     "file": Path(file_path).name,
                     "emitted": [],
                     "obj": self if harness.keep else None,
+                    "ref": weakref.ref(self.signals),
                 }
                 harness.detections.append(record)
                 self._record = record
@@ -386,6 +391,7 @@ class Harness:
                     "file": None,
                     "emitted": [],
                     "obj": self if harness.keep else None,
+                    "ref": weakref.ref(self.signals),
                 }
                 harness.downloads.append(record)
                 self._record = record
@@ -400,6 +406,25 @@ class Harness:
             model_module.subprocess.run is download,
             "the model download is stood in before the first document",
         )
+
+    def _patch_log(self) -> None:
+        """The processing screen's log: each signal it ignores as stale is
+        recorded by name (the event ``processing_stale_signal_ignored``)."""
+        harness = self
+        real = processing_module.logger
+
+        class _Log:
+            def __getattr__(self, level: str) -> Any:
+                method = getattr(real, level)
+
+                def record(event: str, *args: Any, **fields: Any) -> Any:
+                    if event == "processing_stale_signal_ignored":
+                        harness.stale.append(str(fields.get("signal")))
+                    return method(event, *args, **fields)
+
+                return record
+
+        self.monkeypatch.setattr(processing_module, "logger", _Log())
 
     # -- set-up helpers ------------------------------------------------
 
@@ -645,6 +670,13 @@ class Harness:
         )
         gc.collect()
         self.settle()
+
+    @staticmethod
+    def alive(record: dict[str, Any]) -> bool:
+        """Whether the worker's ``signals`` object still exists (after a
+        garbage collection): something still holds the worker."""
+        gc.collect()
+        return record["ref"]() is not None
 
     def release(self) -> None:
         """The kept workers and signals let go."""
@@ -1113,6 +1145,80 @@ class TestLateSignals:
         finally:
             h.drain()
 
+    def _cancelled_refusal(self, h: Harness) -> None:
+        """A remembered passphrase the database refuses; A's refusal is sent
+        with no event handled; « Annuler »; then the events."""
+        init_database(str(h.db), PASSPHRASE)
+        h.mw.cached_passphrase = (str(h.db), WRONG)
+        h.open_home(h.a)
+        h.spin(
+            lambda: bool(h.detections) and h.detections[0]["obj"].is_passphrase_error,
+            "A refused",
+        )
+        pre(
+            QThreadPool.globalInstance().waitForDone(WAIT_MS),
+            "A's worker ended with no event handled",
+        )
+        pre(h.error_of(0) is not None, "A's refusal sent before « Annuler »")
+        h.cancel()
+        h.settle()
+
+    @pytest.mark.xfail(
+        strict=True,
+        raises=AssertionError,
+        reason="Story 23.5 tests first: a dropped analysis's refusal keeps the passphrase",
+    )
+    def test_s_cancel_passphrase(self, h: Harness) -> None:
+        """S-cancel-passphrase (QA k4): « Annuler » before A's refusal is
+        handled, no other document: the refused passphrase is forgotten,
+        silently; the next document asks for one."""
+        try:
+            self._cancelled_refusal(h)
+            # 1. No message; the refused passphrase forgotten
+            assert (h.messages, h.mw.cached_passphrase) == ([], None)
+            h.open_home(h.b)
+            h.settle()
+            # 2. B asks for a passphrase (the window closed): nothing starts
+            assert (h.passphrase_window["count"], h.started(), h.messages) == (
+                1,
+                [h.a.name],
+                [],
+            )
+        finally:
+            h.drain()
+
+    @pytest.mark.xfail(
+        strict=True,
+        raises=AssertionError,
+        reason="Story 23.5 tests first: a dropped analysis's refusal keeps the passphrase",
+    )
+    def test_s_cancel_passphrase_batch(self, h: Harness) -> None:
+        """S-cancel-passphrase-batch (QA k5): the same, then a batch: it asks
+        for a passphrase instead of running with the refused one."""
+        try:
+            self._cancelled_refusal(h)
+            bs = h.screen("batch")
+            h.home._on_batch_button()
+            lot = h.tmp / "lot"
+            lot.mkdir()
+            x, y = lot / "lettre_X.txt", lot / "lettre_Y.txt"
+            x.write_bytes(TEXT_X.encode("utf-8"))
+            y.write_bytes(TEXT_Y.encode("utf-8"))
+            bs._files = [x, y]
+            bs._output_input.setText(str(h.tmp / "lot_sortie"))
+            bs._validate_checkbox.setChecked(False)
+            bs._start_batch()
+            h.settle()
+            # 1. The batch asks (the window closed): no run, no message
+            assert (
+                h.passphrase_window["count"],
+                bs._worker is None,
+                h.messages,
+                h.mw.cached_passphrase,
+            ) == (1, True, [], None)
+        finally:
+            h.drain()
+
 
 # ---------------------------------------------------------------------------
 # The model download (the model missing; each download held)
@@ -1351,6 +1457,130 @@ class TestClearedResult:
             h.settle()
             # The hidden screen holds no result, no summary, no « Continuer »
             assert h.view() == ("home", h.a.name, False, False, None)
+        finally:
+            h.drain()
+
+
+# ---------------------------------------------------------------------------
+# The dropped analysis's worker (QA, REL-235-01): nothing of the test holds it
+# ---------------------------------------------------------------------------
+
+
+class TestDroppedWorkers:
+    """W-: the screen holds each dropped worker until its last signal is
+    handled, and no longer. No worker is kept alive by the test; no Qt event
+    is handled between the dropped worker's end and the check, so the pool
+    has already let the worker go."""
+
+    def _held_until_last_signal(self, h: Harness, record: dict[str, Any]) -> None:
+        """The dropped worker's thread has ended with no event handled: is
+        its ``signals`` object still held, and let go once its last signal
+        has been handled?"""
+        pre(
+            QThreadPool.globalInstance().waitForDone(WAIT_MS),
+            "the dropped worker's thread ended with no event handled",
+        )
+        kinds = [kind for kind, _ in record["emitted"]]
+        pre(
+            "finished" in kinds or "error" in kinds,
+            "the dropped worker sent its last signal",
+        )
+        held = h.alive(record)
+        h.settle()
+        let_go = not h.alive(record)
+        # 1. Held until its last signal is handled, then let go
+        assert (held, let_go) == (True, True)
+
+    @pytest.mark.xfail(
+        strict=True,
+        raises=AssertionError,
+        reason="Story 23.5 tests first: a dropped analysis's worker is not held",
+    )
+    def test_w_cancel(self, h: Harness) -> None:
+        """W-cancel: A held; « Annuler »; A ends."""
+        try:
+            h.keep = False
+            (ga,) = h.hold(h.a, True)
+            h.open_home(h.a)
+            h.wait(lambda: h.reached_count(h.a) >= 1, "A at its gate")
+            h.cancel()
+            ga.set()
+            self._held_until_last_signal(h, h.detections[0])
+        finally:
+            h.drain()
+
+    @pytest.mark.xfail(
+        strict=True,
+        raises=AssertionError,
+        reason="Story 23.5 tests first: a dropped analysis's worker is not held",
+    )
+    def test_w_open(self, h: Harness) -> None:
+        """W-open: A held; B from the File menu (held); A ends."""
+        try:
+            h.keep = False
+            (ga,) = h.hold(h.a, True)
+            (gb,) = h.hold(h.b, True)
+            h.open_home(h.a)
+            h.wait(lambda: h.reached_count(h.a) >= 1, "A at its gate")
+            h.open_menu(h.b)
+            h.wait(lambda: h.reached_count(h.b) >= 1, "B at its gate")
+            ga.set()
+            h.spin(lambda: h.worker_done(0), "A's last signal")
+            gb.set()
+            self._held_until_last_signal(h, h.detections[0])
+        finally:
+            h.drain()
+
+    @pytest.mark.xfail(
+        strict=True,
+        raises=AssertionError,
+        reason="Story 23.5 tests first: a dropped analysis's worker is not held",
+    )
+    def test_w_download(self, h: Harness) -> None:
+        """W-download: A's model download held; « Annuler »; it ends."""
+        try:
+            h.keep = False
+            (ga,) = h.hold_downloads([0])
+            h.open_home(h.a)
+            h.wait(lambda: len(h.dl_calls) >= 1, "A's download")
+            h.cancel()
+            ga.set()
+            self._held_until_last_signal(h, h.downloads[0])
+        finally:
+            h.drain()
+
+    @pytest.mark.xfail(
+        strict=True,
+        raises=AssertionError,
+        reason="Story 23.5 tests first: a dropped analysis's worker is not held",
+    )
+    def test_w_late_summary(self, h: Harness) -> None:
+        """W-late-summary: A held; « Annuler »; B ends; A ends on B's
+        summary. A's late signals reach the screen and change nothing."""
+        try:
+            h.keep = False
+            (ga,) = h.hold(h.a, True)
+            h.open_home(h.a)
+            h.wait(lambda: h.reached_count(h.a) >= 1, "A at its gate")
+            h.cancel()
+            h.open_home(h.b)
+            h.wait(lambda: h.ps.continue_button.isVisibleTo(h.ps), "B's summary")
+            h.settle()
+            summary_b = h.ps.summary_label.text()
+            h.stale.clear()
+            ga.set()
+            h.released_by_pool()
+            pre(h.worker_done(0), "A's worker sent its result")
+            # 1. B's summary unchanged; A's late signals handled as stale
+            assert (h.view(), h.ps.summary_label.text(), h.messages, h.stale) == (
+                ("processing", h.b.name, True, True, h.b.name),
+                summary_b,
+                [],
+                ["progress", "progress", "progress", "finished"],
+            )
+            h.cont()
+            got = h.outcome()
+            assert got == h.expected_b()
         finally:
             h.drain()
 
